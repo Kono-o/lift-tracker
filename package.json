@@ -33,8 +33,8 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"test:scale": "node scripts/test-scale.mjs",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"test": "vitest run",
-		"test:watch": "vitest"
+		"test": "vitest run --dir src",
+		"test:watch": "vitest --dir src"
 	},
 	"devDependencies": {
 		"@capacitor/cli": "^8.4.0",

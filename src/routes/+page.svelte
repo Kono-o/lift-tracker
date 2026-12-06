@@ -161,7 +161,6 @@
     Link2,
     SlidersHorizontal,
   } from '@lucide/svelte';
-  import AuthBrandIcon from '$lib/components/auth-brand-icons.svelte';
   import {
     APP_VERSION,
   } from '$lib/version';
@@ -1135,7 +1134,7 @@ const getStatIcon = getItemIcon;
     collapseWeekCalendar();
   }
 
-  // Auth state (powered by new db.ts + Supabase OAuth Google/GitHub)
+  // Auth state (username or email + password via Supabase Auth)
   let currentUser = $state<any>(null);
   let isAuthLoading = $state(true);
   let showBootScreen = $derived(isAuthLoading || (currentUser !== null && isLoading));
@@ -6798,66 +6797,6 @@ const getStatIcon = getItemIcon;
     }
   }
 
-  async function handleGoogleSignIn() {
-    signingIn = true;
-    setAuthError(null);
-    authSuccess = null;
-    try {
-      await db.signInWithGoogle();
-      void savePreferredAuthMode('signin');
-    } catch (e) {
-      console.error('Google sign-in failed', e);
-      setAuthError(formatAuthError(e, 'google'));
-    } finally {
-      signingIn = false;
-    }
-  }
-
-  async function handleGitHubSignIn() {
-    signingIn = true;
-    setAuthError(null);
-    authSuccess = null;
-    try {
-      await db.signInWithGitHub();
-      void savePreferredAuthMode('signin');
-    } catch (e) {
-      console.error('GitHub sign-in failed', e);
-      setAuthError(formatAuthError(e, 'github'));
-    } finally {
-      signingIn = false;
-    }
-  }
-
-  async function handleDiscordSignIn() {
-    signingIn = true;
-    setAuthError(null);
-    authSuccess = null;
-    try {
-      await db.signInWithDiscord();
-      void savePreferredAuthMode('signin');
-    } catch (e) {
-      console.error('Discord sign-in failed', e);
-      setAuthError(formatAuthError(e, 'discord'));
-    } finally {
-      signingIn = false;
-    }
-  }
-
-  async function handleXSignIn() {
-    signingIn = true;
-    setAuthError(null);
-    authSuccess = null;
-    try {
-      await db.signInWithX();
-      void savePreferredAuthMode('signin');
-    } catch (e) {
-      console.error('X sign-in failed', e);
-      setAuthError(formatAuthError(e, 'x'));
-    } finally {
-      signingIn = false;
-    }
-  }
-
   function toggleEmailAuth() {
     authCredentialMethod = authCredentialMethod === 'email' ? 'username' : 'email';
     setAuthError(null);
@@ -6877,7 +6816,7 @@ const getStatIcon = getItemIcon;
       await db.sendPasswordResetEmail(email);
       await setAuthSuccess('If an account uses this email, a secure reset link is on its way.');
     } catch (err) {
-      await setAuthError(formatAuthError(err, undefined, 'email'));
+      await setAuthError(formatAuthError(err, 'email'));
     } finally {
       signingIn = false;
     }
@@ -6941,7 +6880,7 @@ const getStatIcon = getItemIcon;
     } catch (e) {
       console.error('Email auth failed', e);
       newcomerBootstrapPending = false;
-      setAuthError(formatAuthError(e, undefined, 'email'));
+      setAuthError(formatAuthError(e, 'email'));
     } finally {
       signingIn = false;
     }
@@ -7005,7 +6944,7 @@ const getStatIcon = getItemIcon;
     } catch (e) {
       console.error('Username auth failed', e);
       newcomerBootstrapPending = false;
-      setAuthError(formatAuthError(e, undefined, 'username'));
+      setAuthError(formatAuthError(e, 'username'));
     } finally {
       signingIn = false;
     }
@@ -12984,12 +12923,6 @@ const getStatIcon = getItemIcon;
         </div>
 
         <div class="p-3 text-left">
-          <button type="button" class="auth-google-button" onclick={handleGoogleSignIn} disabled={signingIn}>
-            <AuthBrandIcon brand="google" class="app-icon-control" />
-            <span>{signingIn ? 'CONNECTING…' : 'CONTINUE WITH GOOGLE'}</span>
-          </button>
-          <div class="auth-divider"><span>OR CONTINUE WITH {authCredentialMethod === 'email' ? 'EMAIL' : 'USERNAME'}</span></div>
-
           <form
             class="flex flex-col gap-2.5"
             onsubmit={(e) => {

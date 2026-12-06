@@ -59,22 +59,11 @@ function getOAuthRedirectUrl(): string {
 	return `${window.location.origin}/auth/callback`;
 }
 
-type AuthProvider = "google" | "github" | "discord" | "x";
-
-function providerLabel(provider: AuthProvider): string {
-	if (provider === "google") return "Google";
-	if (provider === "github") return "GitHub";
-	if (provider === "discord") return "Discord";
-	return "X";
-}
-
 /** Human-readable message for Supabase auth API errors. */
 export function formatAuthError(
 	error: unknown,
-	provider?: AuthProvider,
 	credential?: "email" | "username",
 ): string {
-	const label = provider ? providerLabel(provider) : "OAuth";
 	const raw =
 		error && typeof error === "object"
 			? ("msg" in error && typeof error.msg === "string"
@@ -85,10 +74,6 @@ export function formatAuthError(
 			: typeof error === "string"
 				? error
 				: null;
-
-	if (raw?.toLowerCase().includes("provider is not enabled")) {
-		return `${label} sign-in is not enabled in your Supabase project. Open the Supabase dashboard → Authentication → Providers, enable ${label}, and add your OAuth client ID and secret.`;
-	}
 
 	const code =
 		error && typeof error === "object" && "code" in error
@@ -1103,38 +1088,6 @@ export const db = {
 	/* ==================================================
 		 AUTH
 		 ================================================== */
-
-	async signInWithGitHub() {
-		const { error } = await supabase.auth.signInWithOAuth({
-			provider: "github",
-			options: { redirectTo: getOAuthRedirectUrl() },
-		});
-		if (error) throw error;
-	},
-
-	async signInWithGoogle() {
-		const { error } = await supabase.auth.signInWithOAuth({
-			provider: "google",
-			options: { redirectTo: getOAuthRedirectUrl() },
-		});
-		if (error) throw error;
-	},
-
-	async signInWithDiscord() {
-		const { error } = await supabase.auth.signInWithOAuth({
-			provider: "discord",
-			options: { redirectTo: getOAuthRedirectUrl() },
-		});
-		if (error) throw error;
-	},
-
-	async signInWithX() {
-		const { error } = await supabase.auth.signInWithOAuth({
-			provider: "twitter",
-			options: { redirectTo: getOAuthRedirectUrl() },
-		});
-		if (error) throw error;
-	},
 
 	async isUsernameAvailable(username: string): Promise<boolean> {
 		const validationError = validateUsername(username);

@@ -201,7 +201,7 @@ export type SupabaseHealthSnapshot = Pick<
 	'health' | 'sessionOk' | 'sessionError' | 'expiresAt'
 >;
 
-export const SUPABASE_HEALTH_POLL_MS = 5000;
+export const SUPABASE_HEALTH_POLL_MS = 10_000;
 
 export async function loadSupabaseHealthSnapshot(): Promise<SupabaseHealthSnapshot> {
 	const [health, sessionResult] = await Promise.all([

@@ -1634,6 +1634,8 @@ export const db = {
 			statDays?: number;
 			includeRoutines?: boolean;
 			includeStats?: boolean;
+			/** Override "today" (a session that crossed midnight stays on its start day). */
+			todayStr?: string;
 		} = {},
 	): Promise<{
 		schedule: ScheduleRow[];
@@ -1661,7 +1663,7 @@ export const db = {
 		const sinceStats = new Date();
 		sinceStats.setDate(sinceStats.getDate() - statDays);
 		const sinceStatsStr = localDateString(sinceStats);
-		const todayStr = todayDateString();
+		const todayStr = opts.todayStr ?? todayDateString();
 
 		// RLS exposes every community template; bootstrap must load only this user's own
 		// routine templates. Bookmarked-active templates are fetched separately below.
@@ -2597,9 +2599,10 @@ export const db = {
 	async skipWorkout(
 		templateId: string | null,
 		templateName?: string | null,
+		workoutDate?: string,
 	): Promise<WorkoutHistory> {
 		const { data, error } = await supabase.rpc("skip_workout_log", {
-			p_workout_date: todayDateString(),
+			p_workout_date: workoutDate ?? todayDateString(),
 			p_template_id: templateId,
 			p_template_name: templateName,
 		});
@@ -2611,12 +2614,14 @@ export const db = {
 		template: Template,
 		performanceSnapshot: PerformanceSnapshot,
 		durationSeconds: number,
+		/** Day the session started on — a workout crossing midnight stays on that day. */
+		workoutDate?: string,
 	): Promise<CompleteWorkoutResult> {
 		const duration = normalizeCompletedWorkoutDuration(durationSeconds);
 		const times = performanceSnapshot.times ?? {};
 
 		const { data, error } = await supabase.rpc("complete_workout_session", {
-			p_workout_date: todayDateString(),
+			p_workout_date: workoutDate ?? todayDateString(),
 			p_template_id: template.id,
 			p_template_name: template.name,
 			p_duration_seconds: duration,
@@ -2656,6 +2661,7 @@ export const db = {
 		performanceSnapshot: PerformanceSnapshot,
 		elapsedSeconds: number,
 		startedAtMs: number,
+		workoutDate?: string,
 	): Promise<WorkoutHistory> {
 		const elapsed = Math.max(0, Math.round(elapsedSeconds));
 		const perfMaps: PerformanceSnapshot = stripNullishJson({
@@ -2666,7 +2672,7 @@ export const db = {
 		});
 
 		const { data, error } = await supabase.rpc("save_workout_progress", {
-			p_workout_date: todayDateString(),
+			p_workout_date: workoutDate ?? todayDateString(),
 			p_template_id: template.id,
 			p_template_name: template.name,
 			p_performance_snapshot: perfMaps,

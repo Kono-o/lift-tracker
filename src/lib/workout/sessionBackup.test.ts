@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import {
+	CROSS_MIDNIGHT_IDLE_MS,
+	judgeBackup,
+	parseBackup,
+	type ActiveSessionBackup,
+} from './sessionBackup';
+
+const base: ActiveSessionBackup = {
+	date: '2026-12-05',
+	userId: 'u1',
+	templateId: 't1',
+	trackedReps: { 'e1-0': 8 },
+	completedTimers: {},
+	workoutStartedAt: new Date(2026, 11, 5, 23, 15).getTime(),
+	savedAt: new Date(2026, 11, 5, 23, 58).getTime(),
+};
+
+describe('parseBackup', () => {
+	it('rejects garbage', () => {
+		expect(parseBackup(null)).toBeNull();
+		expect(parseBackup('{')).toBeNull();
+		expect(parseBackup('[]')).toBeNull();
+		expect(parseBackup(JSON.stringify({ ...base, date: 'yesterday' }))).toBeNull();
+		expect(parseBackup(JSON.stringify({ ...base, workoutStartedAt: 'x' }))).toBeNull();
+	});
+
+	it('drops malformed set entries but keeps valid ones', () => {
+		const parsed = parseBackup(
+			JSON.stringify({
+				...base,
+				trackedReps: { a: 5, b: 'x', c: -1 },
+				completedTimers: { t: { result: '1:00', met: true }, bad: 3 },
+			}),
+		);
+		expect(parsed?.trackedReps).toEqual({ a: 5 });
+		expect(Object.keys(parsed?.completedTimers ?? {})).toEqual(['t']);
+	});
+});
+
+describe('judgeBackup', () => {
+	const ctx = (today: string, now: number, userId: string | null = 'u1') => ({ today, now, userId });
+
+	it('accepts a same-day session', () => {
+		expect(judgeBackup(base, ctx('2026-12-05', base.savedAt!))).toBe('ok');
+	});
+
+	it('keeps a session that crossed midnight and is still in use', () => {
+		const now = new Date(2026, 11, 6, 0, 20).getTime();
+		expect(judgeBackup(base, ctx('2026-12-06', now))).toBe('ok');
+	});
+
+	it('drops a session abandoned overnight', () => {
+		const now = base.savedAt! + CROSS_MIDNIGHT_IDLE_MS + 1;
+		expect(judgeBackup(base, ctx('2026-12-06', now))).toBe('stale');
+	});
+
+	it('drops anything older than yesterday', () => {
+		expect(judgeBackup(base, ctx('2026-12-07', base.savedAt!))).toBe('stale');
+	});
+
+	it('never hands one account another account’s sets', () => {
+		expect(judgeBackup(base, ctx('2026-12-05', base.savedAt!, 'u2'))).toBe('foreign');
+	});
+});

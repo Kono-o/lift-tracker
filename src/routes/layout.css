@@ -121,6 +121,7 @@ html {
 	--app-fg-disabled: #52525b;
 	--app-accent: #65e6ac;
 	--app-danger: #f87171;
+	--app-warning: #f59e0b;
 
 	--space-0-5: 0.125rem;
 	--space-1: 0.25rem;
@@ -1037,7 +1038,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 	outline-offset: 3px;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 959px) {
 	.auth-screen { display: flex; justify-content: center; padding: clamp(var(--space-4), 5vw, var(--space-8)); }
 	.auth-story { display: none; }
 	.auth-form-column { max-width: 27rem; }
@@ -1055,14 +1056,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 	.auth-divider { font-size: var(--type-micro); gap: var(--space-2); }
 }
 
-@media (max-height: 680px) and (min-width: 801px) {
+@media (max-height: 680px) and (min-width: 960px) {
 	.auth-screen { padding-block: var(--space-3); }
 	.auth-story { min-height: 0; gap: var(--space-5); padding: var(--space-6); }
 	.auth-story__copy h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
 	.auth-preview { padding-block: var(--space-3); }
 }
 
-@media (max-height: 640px) and (max-width: 800px) {
+@media (max-height: 640px) and (max-width: 959px) {
 	.auth-screen { align-items: flex-start; padding-block: var(--space-3); }
 	.auth-form-column { margin-block: 0; padding-bottom: var(--space-2); }
 	.auth-mobile-brand { margin-bottom: var(--space-3); }
@@ -1269,6 +1270,37 @@ input.prop-num-input::-webkit-outer-spin-button {
 	background-color: #3b82f6;
 	box-shadow: 0 0 0.35rem rgb(59 130 246 / 0.95);
 	opacity: 1;
+}
+
+.db-io-dot--offline {
+	background-color: var(--app-warning, #f59e0b);
+	box-shadow: none;
+	opacity: 1;
+}
+
+.offline-chip {
+	font-family: 'Space Mono', ui-monospace, monospace;
+	font-size: var(--type-micro);
+	letter-spacing: 0.12em;
+	line-height: 1;
+	color: var(--app-warning, #f59e0b);
+	padding: 0.1875rem 0.375rem;
+	border: 1px solid color-mix(in srgb, var(--app-warning, #f59e0b) 45%, transparent);
+	border-radius: 0.25rem;
+	animation: offline-chip-in 180ms ease-out;
+}
+
+@keyframes offline-chip-in {
+	from {
+		opacity: 0;
+		transform: translateY(-2px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.offline-chip {
+		animation: none;
+	}
 }
 
 .db-io-dot-btn {

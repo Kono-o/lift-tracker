@@ -5,6 +5,22 @@
 **Branch:** `master` (working tree; no commit was made)  
 **Status:** All verified functional and security defects fixed in the working tree. Database migrations applied to the linked Supabase project. `svelte-check` reports 0 errors; production build succeeds; browser end-to-end flows pass.
 
+### Robustness pass — 2026-12-06
+
+Focused on the failure modes of a phone used in a gym: bad signal, app killed mid-session, workouts that cross midnight.
+
+- **Late autosave could erase a finished workout (server).** `save_workout_progress` upserted unconditionally, so an autosave that landed after FINISH (or came from a second device) flipped the completed row back to "in progress", dropping duration, PRs and the set snapshot. New `workout_history_guard` trigger (`20261206000000_workout_history_integrity.sql`, mirrored in `setup.sql`) makes completed→in-progress a no-op, rejects implausible dates (before 2000 or more than one day ahead), and caps snapshot payloads at 256 KB. **Not yet applied to the live project** (it was hibernated during this pass).
+- **Workouts crossing midnight split across two days.** Every write used "today" at call time, so finishing after midnight logged the workout on the next day and orphaned an in-progress row on the previous one. Sessions are now pinned to the day they started: the day does not roll over under a live session, all workout RPCs take an explicit date, and a relaunch after midnight resumes the session on its original day.
+- **Browsing another day mid-workout deleted the crash backup.** The local snapshot was removed whenever the viewed day was not today. It is now keyed to the session, not the view.
+- **Failed autosaves were never retried.** Progress saves now retry with backoff (3 s → 60 s) and immediately when the device comes back online.
+- **Network failure at launch showed an empty account.** A failed bootstrap marked the app loaded with no data, which looked like data loss and invited creating duplicate routines. The app now opens from a per-user cached bootstrap (offline mode, with an OFFLINE chip in the header) or stays on the boot screen and retries; it also refreshes when brought back to the foreground after two minutes. Cache is cleared on sign-out. Loads are single-flight.
+- **Health polling every 5 s, forever.** The backend health probe ran continuously while signed in even though it is only shown in the account panel. It now runs only while that panel is open and the app is visible.
+- **Web account deletion route** used a hand-maintained table list with the service-role key. It now calls the same `delete_own_account` RPC as the app and falls back to deleting only the auth user (all tables cascade).
+- **Haptics** rebuilt as one vocabulary (`select`, `impact`, `medium`, `heavy`, `success`, `warning`, `error`) with per-task coalescing (strongest wins), an app-wide selection tick on every control (`data-haptic="off"` / `data-haptic="<kind>"` to override), a Web Vibration fallback on Android browsers, and error haptics on failed finish/skip.
+- **Auth layout** squeezed the brand panel between 801 and ~960 px; it now collapses to one column below 960 px.
+- **Architecture:** date helpers and the session-backup store moved out of the 13k-line page into `src/lib/dates.ts` and `src/lib/workout/sessionBackup.ts` (with structural validation of stored snapshots); added `src/lib/bootCache.ts`. Added Vitest (`npm test`) with 14 tests covering dates, backup validation/freshness and haptic coalescing.
+- `npm run check` → 0 errors, 0 warnings. `npm test` → 14 passed. `npm run build` and the Capacitor build → success. Signed-in flows were not exercised in a browser (no test account; database hibernated).
+
 ### Follow-up audit — 2026-11-01
 
 Reviewed the current uncommitted body-profile / scale work and existing app changes. This addendum supersedes the historical warning count and captures only the follow-up work verified in this tree; it does not assert that the new migration has been applied to a live Supabase project.

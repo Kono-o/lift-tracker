@@ -15,6 +15,21 @@
     userMenuOverlayOut,
   } from '$lib/menuTransitions';
   import { cubicOut } from 'svelte/easing';
+  import { clearBootCache, loadBootCache, saveBootCache } from '$lib/bootCache';
+  import { getISOWeekNumber, shortDateLabel, startOfLocalDay, toDateStr, parseDateStr } from '$lib/dates';
+  import {
+    ACTIVE_SESSION_BACKUP_VERSION,
+    clearBackup,
+    countLoggedSets,
+    loadBackupRaw,
+    judgeBackup,
+    resolveBackup,
+    saveBackup,
+    type ActiveSessionBackup,
+    type ActiveRestBackup,
+    type OngoingTimerBackup,
+    type PendingRestBackup,
+  } from '$lib/workout/sessionBackup';
   import { PUBLIC_SUPABASE_URL } from '$env/static/public';
   import { db, supabase, canChangePassword, formatAccountError, formatAuthError, formatDbError, getAuthDisplayName, getAuthRedirectError, isTemplateAssignable, isUsernameAccount, isWorkoutInProgress, MAX_PASSWORD_LEN, MAX_USERNAME_LEN, sanitizePasswordInput, sanitizeUsernameInput, validateEmail, validatePassword, validateUsername, DEFAULT_PREFERENCES, applyExerciseOverride, resolveRoutineTemplateForDate, type Template, type Exercise, type TrackedStat, type StatLogSnapshotRow, type WorkoutHistory, type RoutineWithOwner, type UserRoutineListItem, type ActiveRoutinePlan, type AppPreferences, type ExerciseOverride, type CatalogExerciseDetail } from '$lib/db';
   import GeneratedAvatar from '$lib/components/GeneratedAvatar.svelte';
@@ -165,7 +180,7 @@
   import { App } from '@capacitor/app';
   import { showUndoToast } from '$lib/undo.svelte';
   import UndoToast from '$lib/components/UndoToast.svelte';
-  import { hapticLight, hapticMedium, hapticPlace, hapticSuccess, hapticWarning, setHapticsEnabled } from '$lib/haptics';
+  import { hapticError, hapticLight, hapticMedium, hapticPlace, hapticSuccess, hapticWarning, setHapticsEnabled } from '$lib/haptics';
   import { playError, playRestEnd, playRestStart, playSetLogged, playWorkoutComplete, setSoundsEnabled } from '$lib/sounds';
   import {
     ensureNotificationPermission,
@@ -199,37 +214,26 @@ const getStatIcon = getItemIcon;
     }
   }
 
-  function shortDateLabel(dateStr: string): string {
-    const d = new Date(dateStr + 'T00:00:00');
-    return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
-  }
-
-  function toDateStr(d: Date): string {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
-  /** ISO-8601 week number (1–53) for the given local calendar date. */
-  function getISOWeekNumber(d: Date): number {
-    const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    const dayNum = date.getUTCDay() || 7;
-    date.setUTCDate(date.getUTCDate() + 4 - dayNum);
-    const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-    return Math.ceil((((date.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-  }
-
-  function startOfLocalDay(source: Date = new Date()): Date {
-    const d = new Date(source);
-    d.setHours(0, 0, 0, 0);
-    return d;
-  }
-
   // "Today" must roll over at midnight. A module-load constant made the whole UI
   // (week strip, past/future gating, stats cutoffs, workout dates) stay on the
   // launch day until a full reload, while DB writes already used the live date.
-  let todayEpoch = $state(Date.now());
+  /**
+   * A workout that crosses midnight stays on the day it started. If the app is
+   * relaunched after midnight with that session still open, keep "today"
+   * pinned to the session's day until it is finished or cancelled.
+   */
+  const INITIAL_TODAY_EPOCH = (() => {
+    const now = Date.now();
+    const backup = loadBackupRaw();
+    if (!backup) return now;
+    const realToday = toDateStr(new Date(now));
+    if (backup.date === realToday) return now;
+    if (judgeBackup(backup, { today: realToday, now, userId: null }) !== 'ok') return now;
+    return parseDateStr(backup.date)?.getTime() ?? now;
+  })();
+  let todayEpoch = $state(INITIAL_TODAY_EPOCH);
+  /** True until the first data load decides whether the pinned session resumes. */
+  let sessionDayPinPending = toDateStr(new Date(INITIAL_TODAY_EPOCH)) !== toDateStr(new Date());
   let REAL_TODAY = $derived(startOfLocalDay(new Date(todayEpoch)));
   let REAL_TODAY_STR = $derived(toDateStr(REAL_TODAY));
   let TODAY_WEEKDAY = $derived(REAL_TODAY.getDay());
@@ -237,6 +241,9 @@ const getStatIcon = getItemIcon;
 
   /** Recompute "today"; move the selection forward only when it was on the old today. */
   function refreshTodayIfNeeded() {
+    // Never roll the day over under a live session: its sets, timer and final
+    // log all belong to the day it started on.
+    if (workoutState === 'active' || finishSyncPending || sessionDayPinPending) return;
     const now = new Date();
     const nextStr = toDateStr(now);
     if (nextStr === REAL_TODAY_STR) return;
@@ -582,7 +589,7 @@ const getStatIcon = getItemIcon;
   }
 
   // State
-  let selectedDate = $state(startOfLocalDay());
+  let selectedDate = $state(startOfLocalDay(new Date(INITIAL_TODAY_EPOCH)));
   let viewedLog = $state<any>(null);
   let weekLogs = $state<Record<string, any | null>>({});
   /** Dates whose log fetch failed — stops the day view from spinning forever. */
@@ -1704,7 +1711,6 @@ const getStatIcon = getItemIcon;
 
   const REP_SET_HOLD_MS = 500;
   const REST_START_DELAY_MS = 1000;
-  const ACTIVE_SESSION_STORAGE_KEY = 'lift-tracker:active-session';
 
   const HEADER_TIMER_FADE_MS = 450;
   let workoutProgressSaveInFlight = false;
@@ -3131,50 +3137,6 @@ const getStatIcon = getItemIcon;
     };
   }
 
-  type OngoingTimerBackup = {
-    exerciseId: string;
-    setIndex: number;
-    countdownSeconds: number;
-    countdownRunning: boolean;
-    timerStartTimestamp: number | null;
-    /** Target seconds for the timed set (stable across template edits). */
-    targetSeconds?: number;
-  };
-
-  type ActiveRestBackup = {
-    exerciseId: string;
-    setIndex: number;
-    remainingSeconds: number;
-    startTimestamp: number | null;
-    targetSeconds?: number;
-  };
-
-  type PendingRestBackup = {
-    exerciseId: string;
-    setIndex: number;
-    targetSeconds: number;
-    /** Wall-clock when the rest fade should finish and the rest timer start. */
-    startAt: number;
-  };
-
-  type ActiveSessionBackup = {
-    v?: number;
-    userId?: string | null;
-    date: string;
-    templateId: string | null;
-    templateName?: string;
-    trackedReps: Record<string, number>;
-    completedTimers: Record<string, { result: string; met: boolean; target?: number }>;
-    workoutStartedAt: number;
-    /** Wall-clock ms when this payload was written (for merge / freshness). */
-    savedAt?: number;
-    ongoingTimer?: OngoingTimerBackup | null;
-    activeRest?: ActiveRestBackup | null;
-    /** Rest fade in progress (1s delay before rest timer). */
-    pendingRest?: PendingRestBackup | null;
-  };
-
-  const ACTIVE_SESSION_BACKUP_VERSION = 2;
   let activeSessionHeartbeat: ReturnType<typeof setInterval> | null = null;
 
   function ongoingTimerBackupFromState(): OngoingTimerBackup | null {
@@ -3227,11 +3189,10 @@ const getStatIcon = getItemIcon;
   }
 
   function writeActiveSessionBackup() {
-    if (typeof localStorage === 'undefined') return;
-    if (workoutState !== 'active' || !isViewingToday) {
-      localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-      stopActiveSessionHeartbeat();
+    // Keyed to the session, not the viewed day: browsing history mid-workout must
+    // never drop the crash-safe snapshot.
+    if (workoutState !== 'active') {
+      clearActiveSessionBackup();
       return;
     }
     const template = activeWorkoutTemplate ?? activeTemplate;
@@ -3244,51 +3205,21 @@ const getStatIcon = getItemIcon;
       trackedReps: { ...trackedReps },
       completedTimers: { ...completedTimers },
       workoutStartedAt: workoutStartedAt ?? Date.now(),
-      savedAt: Date.now(),
       ongoingTimer: ongoingTimerBackupFromState(),
       activeRest: activeRestBackupFromState(),
       pendingRest: activeRestBackupFromState() ? null : pendingRestBackupFromState(),
     };
-    try {
-      localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, JSON.stringify(payload));
-    } catch (err) {
-      console.warn('[session] failed to write active session backup', err);
-    }
-    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+    saveBackup(payload);
     ensureActiveSessionHeartbeat();
   }
 
   function readActiveSessionBackup(): ActiveSessionBackup | null {
-    if (typeof localStorage === 'undefined') return null;
-    try {
-      let raw = localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
-      if (!raw && typeof sessionStorage !== 'undefined') {
-        raw = sessionStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
-        if (raw) {
-          localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, raw);
-          sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-        }
-      }
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as ActiveSessionBackup;
-      if (parsed?.date !== REAL_TODAY_STR) {
-        // Stale day — drop so it cannot revive tomorrow.
-        clearActiveSessionBackup();
-        return null;
-      }
-      if (parsed.userId && currentUser?.id && parsed.userId !== currentUser.id) {
-        return null;
-      }
-      return parsed;
-    } catch {
-      return null;
-    }
+    return resolveBackup({ today: REAL_TODAY_STR, userId: currentUser?.id });
   }
 
   function clearActiveSessionBackup() {
     stopActiveSessionHeartbeat();
-    if (typeof localStorage !== 'undefined') localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+    clearBackup();
   }
 
   function ensureActiveSessionHeartbeat() {
@@ -3297,7 +3228,7 @@ const getStatIcon = getItemIcon;
     if (workoutState !== 'active') return;
     // Periodic local snapshot so force-kills still leave a recent backup (timers use wall-clock).
     activeSessionHeartbeat = setInterval(() => {
-      if (workoutState !== 'active' || !isViewingToday) {
+      if (workoutState !== 'active') {
         stopActiveSessionHeartbeat();
         return;
       }
@@ -3332,13 +3263,6 @@ const getStatIcon = getItemIcon;
       }
     }
     writeActiveSessionBackup();
-  }
-
-  function countLoggedSets(
-    reps: Record<string, number>,
-    times: Record<string, { result: string; met: boolean }>,
-  ) {
-    return Object.keys(reps).length + Object.keys(times).length;
   }
 
   function applyActiveSessionBackup(backup: ActiveSessionBackup): boolean {
@@ -3565,19 +3489,13 @@ const getStatIcon = getItemIcon;
   }
 
   function scheduleWorkoutProgressSave() {
-    if (workoutState !== 'active' || !isViewingToday) return;
+    if (workoutState !== 'active') return;
     writeActiveSessionBackup();
     void persistWorkoutProgressNow();
   }
 
   async function persistWorkoutProgressNow() {
-    if (
-      workoutState !== 'active' ||
-      !isViewingToday ||
-      finishSyncPending
-    ) {
-      return;
-    }
+    if (workoutState !== 'active' || finishSyncPending) return;
     if (workoutProgressSaveInFlight) {
       workoutProgressSavePending = true;
       return;
@@ -3600,7 +3518,15 @@ const getStatIcon = getItemIcon;
 
     workoutProgressSaveInFlight = true;
     try {
-      const refreshed = await db.saveWorkoutProgress(template, perf, workoutElapsedSeconds(), startedAt);
+      const sessionDate = REAL_TODAY_STR;
+      const refreshed = await db.saveWorkoutProgress(
+        template,
+        perf,
+        workoutElapsedSeconds(),
+        startedAt,
+        sessionDate,
+      );
+      progressRetryDelayMs = 0;
       if (
         saveGen !== workoutProgressSaveGen ||
         workoutState !== 'active' ||
@@ -3611,7 +3537,10 @@ const getStatIcon = getItemIcon;
       }
       applyWorkoutLogLocally(refreshed, REAL_TODAY_STR);
     } catch (err) {
-      console.error('workout progress save failed', err);
+      // Local snapshot already holds every set; keep retrying the server copy
+      // with backoff so a flaky gym connection catches up on its own.
+      console.warn('workout progress save failed — will retry', err);
+      scheduleProgressRetry();
     } finally {
       workoutProgressSaveInFlight = false;
       if (workoutProgressSavePending) {
@@ -3619,6 +3548,24 @@ const getStatIcon = getItemIcon;
         void persistWorkoutProgressNow();
       }
     }
+  }
+
+  let progressRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  let progressRetryDelayMs = 0;
+
+  function scheduleProgressRetry() {
+    if (progressRetryTimer || workoutState !== 'active') return;
+    progressRetryDelayMs = Math.min(60_000, progressRetryDelayMs ? progressRetryDelayMs * 2 : 3_000);
+    progressRetryTimer = setTimeout(() => {
+      progressRetryTimer = null;
+      void persistWorkoutProgressNow();
+    }, progressRetryDelayMs);
+  }
+
+  function cancelProgressRetry() {
+    if (progressRetryTimer) clearTimeout(progressRetryTimer);
+    progressRetryTimer = null;
+    progressRetryDelayMs = 0;
   }
 
   function flushWorkoutProgressSave() {
@@ -3804,6 +3751,7 @@ const getStatIcon = getItemIcon;
     stopDeleteAccountHold();
     showSettingsPanel = true;
     void refreshSupabaseUsage();
+    void refreshSupabaseHealth();
   }
 
   function openRoutinesMenu() {
@@ -4643,8 +4591,12 @@ const getStatIcon = getItemIcon;
     void preloadSupabaseBackend();
     // Only poll health aggressively after we have a user (avoids 401 spam while unauthenticated).
     // The initial preload still happens.
+    // Health is only displayed in the settings panel — don't burn battery/data
+    // polling it while the panel is closed or the app is in the background.
     supabaseHealthPollTimer = setInterval(() => {
-      if (currentUser) void refreshSupabaseHealth();
+      if (!currentUser || !showSettingsPanel) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      void refreshSupabaseHealth();
     }, SUPABASE_HEALTH_POLL_MS);
   }
 
@@ -4988,114 +4940,189 @@ const getStatIcon = getItemIcon;
     return sections;
   }
 
- async function loadData(options: { preserveSession?: boolean } = {}) {
-		if (newcomerBootstrapPending && !hasInitialLoad) {
-			bootstrapNewcomerAppState();
-		}
-		const isInitial = !hasInitialLoad;
-		if (isInitial) {
-			isLoading = true;
-			bootMessage = 'Loading your workout data…';
-			bootSections = currentUser ? buildAuthBootSections(currentUser) : [];
-		} else {
-			isSyncing = true;
-		}
-		try {
-			bootMessage = 'Syncing schedule and templates…';
-			if (isInitial && currentUser) {
-				bootSections = buildAuthBootSections(currentUser, 'syncing');
-			}
-			// One coordinated bootstrap (parallel queries + single activity-light flash)
-			const boot = await runDbActivityBatch(() =>
-				db.getSessionBootstrap(currentUser?.id, {
-					historyDays: 21,
-					statDays: 400,
-					includeRoutines: true,
-					includeStats: true,
-				}),
-			);
-			schedule = boot.schedule;
-			templates = boot.templates;
-			exerciseLibrary = boot.exerciseLibrary ?? [];
-			deletedLibraryExerciseIds = new Set(); // server state is now authoritative
-			todayLog = boot.todayLog || null;
-			const recentLogs = boot.recentLogs ?? [];
-			trackedStats = boot.trackedStats ?? [];
-			statLogSnapshots = boot.statLogSnapshots ?? [];
-			statLogs = statLogsFromSnapshots(statLogSnapshots);
-			activeRoutineId = boot.activeRoutineId;
-			activeRoutinePlan = boot.activeRoutinePlan ?? null;
-			preferences = { ...DEFAULT_PREFERENCES, ...(boot.preferences ?? {}) };
-			preloadedRoutineList = boot.routineList ?? [];
-			bodyProfile = boot.bodyProfile;
-			bodyReadings = boot.bodyReadings ?? [];
-			maybePromptBodyProfile();
-	
-			if (isInitial) {
-				bootSections = buildBootSections(currentUser, schedule, templates, todayLog, recentLogs);
-				bootMessage = 'Almost ready…';
-			}
-			if (!options.preserveSession) {
-				const localBackup = readActiveSessionBackup();
-				// Restore when DB says in-progress OR we only have a same-day local snapshot
-				// (offline start / first save never reached the server).
-				// NOTE: previously `if (!todayLog) idle` ran first and made local-only restore dead code.
-				if (logIsSkipped(todayLog)) {
-					workoutState = 'skipped';
-					activeWorkoutTemplate = null;
-					if (localBackup) clearActiveSessionBackup();
-				} else if (isWorkoutInProgress(todayLog) || (!!localBackup && !todayLog)) {
-					if (!tryRestoreActiveSessionFromStorageAndLog()) {
-						workoutState = 'idle';
-						activeWorkoutTemplate = null;
-						clearActiveSessionBackup();
-					}
-				} else if (!todayLog) {
-					workoutState = 'idle';
-					activeWorkoutTemplate = null;
-				} else {
-					// Completed workout for today — drop any leftover active-session snapshot.
-					workoutState = 'done';
-					activeWorkoutTemplate = null;
-					workoutDuration = durationSecondsFromLog(todayLog);
-					clearInterval(workoutTimer);
-					workoutTimer = null;
-					workoutStartedAt = null;
-					if (localBackup) clearActiveSessionBackup();
-				}
-				justFinishedStatus = null;
-			}
-			// sync today + week cache + viewed on (re)load
-			weekLogs = { ...weekLogs, [REAL_TODAY_STR]: todayLog };
-			if (isViewingToday) {
-				viewedLog = todayLog;
-			}
-		} catch (err) {
-			console.error(err);
-			if (isInitial && currentUser) {
-				bootSections = [
-					...buildAuthBootSections(currentUser, 'syncing').filter((s) => s.title !== 'Sync'),
-					{
-						title: 'Backend',
-						lines: buildBackendBootLines(currentUser, {
-							phase: 'error',
-							error: formatDbError(err),
-						}),
-					},
-					{ title: 'Sync', lines: buildSyncBootLines('error') },
-				];
-				bootMessage = 'Sync failed — retrying when ready…';
-			}
-			if (!options.preserveSession) {
-				workoutState = 'idle';
-				justFinishedStatus = null;
-			}
-		} finally {
-			isLoading = false;
-			isSyncing = false;
-			hasInitialLoad = true;
-		}
-	}
+  type SessionBootstrap = Awaited<ReturnType<typeof db.getSessionBootstrap>>;
+
+  /** Showing cached data because the server could not be reached. */
+  let offlineMode = $state(false);
+  let lastSyncAt = 0;
+  /** Refresh from the server when returning to the app after this long (other devices may have written). */
+  const RESUME_SYNC_AFTER_MS = 2 * 60 * 1000;
+  let loadRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  let loadRetryDelayMs = 0;
+  let loadInFlight: Promise<void> | null = null;
+
+  function scheduleLoadRetry() {
+    if (loadRetryTimer || !currentUser) return;
+    loadRetryDelayMs = Math.min(30_000, loadRetryDelayMs ? loadRetryDelayMs * 2 : 2_000);
+    loadRetryTimer = setTimeout(() => {
+      loadRetryTimer = null;
+      if (!currentUser) return;
+      void loadData({ preserveSession: hasInitialLoad });
+    }, loadRetryDelayMs);
+  }
+
+  function cancelLoadRetry() {
+    if (loadRetryTimer) clearTimeout(loadRetryTimer);
+    loadRetryTimer = null;
+    loadRetryDelayMs = 0;
+  }
+
+  /** Reconcile the workout state machine with today's log + local snapshot (initial load only). */
+  function resolveSessionAfterLoad() {
+    const localBackup = readActiveSessionBackup();
+    // Restore when DB says in-progress OR we only have a local snapshot
+    // (offline start / first save never reached the server).
+    if (logIsSkipped(todayLog)) {
+      workoutState = 'skipped';
+      activeWorkoutTemplate = null;
+      if (localBackup) clearActiveSessionBackup();
+    } else if (isWorkoutInProgress(todayLog) || (!!localBackup && !todayLog)) {
+      if (!tryRestoreActiveSessionFromStorageAndLog()) {
+        workoutState = 'idle';
+        activeWorkoutTemplate = null;
+        clearActiveSessionBackup();
+      }
+    } else if (!todayLog) {
+      workoutState = 'idle';
+      activeWorkoutTemplate = null;
+    } else {
+      // Completed workout for today — drop any leftover active-session snapshot.
+      workoutState = 'done';
+      activeWorkoutTemplate = null;
+      workoutDuration = durationSecondsFromLog(todayLog);
+      clearInterval(workoutTimer);
+      workoutTimer = null;
+      workoutStartedAt = null;
+      if (localBackup) clearActiveSessionBackup();
+    }
+    justFinishedStatus = null;
+    if (sessionDayPinPending) {
+      sessionDayPinPending = false;
+      // Pinned session did not resume — move on to the real today.
+      if (workoutState !== 'active') queueMicrotask(refreshTodayIfNeeded);
+    }
+  }
+
+  function applyBootstrap(boot: SessionBootstrap, opts: { isInitial: boolean; preserveSession: boolean }) {
+    schedule = boot.schedule;
+    templates = boot.templates;
+    exerciseLibrary = boot.exerciseLibrary ?? [];
+    deletedLibraryExerciseIds = new Set(); // server state is now authoritative
+    // Don't let a background sync clobber the in-memory log of a live session.
+    if (!(opts.preserveSession && workoutState === 'active' && todayLog && !boot.todayLog)) {
+      todayLog = boot.todayLog || null;
+    }
+    trackedStats = boot.trackedStats ?? [];
+    statLogSnapshots = boot.statLogSnapshots ?? [];
+    statLogs = statLogsFromSnapshots(statLogSnapshots);
+    activeRoutineId = boot.activeRoutineId;
+    activeRoutinePlan = boot.activeRoutinePlan ?? null;
+    preferences = { ...DEFAULT_PREFERENCES, ...(boot.preferences ?? {}) };
+    preloadedRoutineList = boot.routineList ?? [];
+    bodyProfile = boot.bodyProfile;
+    bodyReadings = boot.bodyReadings ?? [];
+
+    if (opts.isInitial) {
+      bootSections = buildBootSections(currentUser, schedule, templates, todayLog, boot.recentLogs ?? []);
+      bootMessage = 'Almost ready…';
+    }
+    if (!opts.preserveSession) resolveSessionAfterLoad();
+    // sync today + week cache + viewed on (re)load
+    weekLogs = { ...weekLogs, [REAL_TODAY_STR]: todayLog };
+    if (isViewingToday) viewedLog = todayLog;
+  }
+
+  /** Single-flight: overlapping triggers (auth events, online, retry) share one request. */
+  function loadData(options: { preserveSession?: boolean } = {}): Promise<void> {
+    if (loadInFlight) return loadInFlight;
+    loadInFlight = loadDataOnce(options).finally(() => {
+      loadInFlight = null;
+    });
+    return loadInFlight;
+  }
+
+  async function loadDataOnce(options: { preserveSession?: boolean } = {}) {
+    if (newcomerBootstrapPending && !hasInitialLoad) {
+      bootstrapNewcomerAppState();
+    }
+    const isInitial = !hasInitialLoad;
+    const preserveSession = !!options.preserveSession;
+    const userId = currentUser?.id ?? null;
+    if (isInitial) {
+      isLoading = true;
+      bootMessage = 'Loading your workout data…';
+      bootSections = currentUser ? buildAuthBootSections(currentUser) : [];
+    } else {
+      isSyncing = true;
+    }
+    try {
+      bootMessage = 'Syncing schedule and templates…';
+      if (isInitial && currentUser) {
+        bootSections = buildAuthBootSections(currentUser, 'syncing');
+      }
+      const todayStr = REAL_TODAY_STR;
+      // One coordinated bootstrap (parallel queries + single activity-light flash)
+      const boot = await runDbActivityBatch(() =>
+        db.getSessionBootstrap(userId, {
+          historyDays: 21,
+          statDays: 400,
+          includeRoutines: true,
+          includeStats: true,
+          todayStr,
+        }),
+      );
+      // Signed out / switched account while the request was in flight.
+      if ((currentUser?.id ?? null) !== userId) return;
+      applyBootstrap(boot, { isInitial, preserveSession });
+      maybePromptBodyProfile();
+      if (userId) saveBootCache(userId, todayStr, boot);
+      offlineMode = false;
+      lastSyncAt = Date.now();
+      cancelLoadRetry();
+      // A session restored from the local snapshot may hold sets the server never saw.
+      if (workoutState === 'active') void persistWorkoutProgressNow();
+    } catch (err) {
+      console.error('bootstrap failed', err);
+      if ((currentUser?.id ?? null) !== userId) return;
+      if (isInitial && userId) {
+        const cached = loadBootCache<SessionBootstrap>(userId);
+        if (cached) {
+          // Open from the last good copy; today's log only if it is still today.
+          const data: SessionBootstrap = {
+            ...cached.data,
+            todayLog: cached.todayStr === REAL_TODAY_STR ? cached.data.todayLog : null,
+          };
+          applyBootstrap(data, { isInitial, preserveSession });
+          offlineMode = true;
+        } else {
+          bootSections = [
+            ...buildAuthBootSections(currentUser, 'syncing').filter((s) => s.title !== 'Sync'),
+            {
+              title: 'Backend',
+              lines: buildBackendBootLines(currentUser, { phase: 'error', error: formatDbError(err) }),
+            },
+            { title: 'Sync', lines: buildSyncBootLines('error') },
+          ];
+          bootMessage = navigator.onLine === false ? 'Offline — waiting for a connection…' : 'Can’t reach the server — retrying…';
+          // Stay on the boot screen: an empty app would look like lost data and invite
+          // duplicate routines. Retry until we have real data.
+          scheduleLoadRetry();
+          return;
+        }
+      } else if (!isInitial) {
+        offlineMode = true;
+      }
+      scheduleLoadRetry();
+    } finally {
+      isSyncing = false;
+      if (isInitial && (hasInitialLoad || offlineMode || workoutState !== 'idle' || !loadRetryTimer)) {
+        isLoading = false;
+        hasInitialLoad = true;
+      } else if (!isInitial) {
+        isLoading = false;
+      }
+    }
+  }
 
   onMount(() => {
     // Load the persisted auth preference (signup for first install, signin thereafter)
@@ -5164,7 +5191,12 @@ const getStatIcon = getItemIcon;
           bootMessage = 'Checking session…';
           bootSections = [];
           // Don't leak in-progress sets across accounts on this device.
-          if (event === 'SIGNED_OUT') clearActiveSessionBackup();
+          if (event === 'SIGNED_OUT') {
+            clearActiveSessionBackup();
+            clearBootCache();
+          }
+          cancelLoadRetry();
+          offlineMode = false;
         }
       })();
     });
@@ -5199,6 +5231,20 @@ const getStatIcon = getItemIcon;
       } else if (document.visibilityState === 'visible') {
         refreshTodayIfNeeded();
         resyncActiveSessionFromWallClock();
+        if (currentUser && hasInitialLoad && Date.now() - lastSyncAt > RESUME_SYNC_AFTER_MS) {
+          void loadData({ preserveSession: true });
+        }
+      }
+    };
+    const onOnline = () => {
+      if (!currentUser) return;
+      if (loadRetryTimer || offlineMode) {
+        cancelLoadRetry();
+        void loadData({ preserveSession: hasInitialLoad });
+      }
+      if (workoutState === 'active') {
+        cancelProgressRetry();
+        void persistWorkoutProgressNow();
       }
     };
     const onPageHide = () => {
@@ -5217,6 +5263,7 @@ const getStatIcon = getItemIcon;
     // Page Lifecycle API (Chrome): fire when the page is frozen in the background.
     document.addEventListener('freeze', onFreeze);
     window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('online', onOnline);
 
     return () => {
       stopSupabaseBackgroundSync();
@@ -5232,6 +5279,9 @@ const getStatIcon = getItemIcon;
       window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('freeze', onFreeze);
       window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('online', onOnline);
+      cancelLoadRetry();
+      cancelProgressRetry();
       // Last chance while the component tears down.
       writeActiveSessionBackup();
       stopActiveSessionHeartbeat();
@@ -5302,6 +5352,7 @@ const getStatIcon = getItemIcon;
     stopSkipHold();
     activeWorkoutTemplate = template;
     workoutProgressSaveGen++;
+    cancelProgressRetry();
     finishSyncPending = false;
     workoutState = 'active';
     trackedReps = {}; 
@@ -5352,6 +5403,7 @@ const getStatIcon = getItemIcon;
   function applyCancelWorkoutState() {
     workoutProgressSavePending = false;
     workoutProgressSaveGen++;
+    cancelProgressRetry();
     finishSyncPending = false;
     clearActiveSessionBackup();
     workoutState = 'idle';
@@ -5364,7 +5416,7 @@ const getStatIcon = getItemIcon;
       todayLog = null;
       weekLogs = { ...weekLogs, [REAL_TODAY_STR]: null };
       viewedLog = null;
-      void db.deleteWorkoutLog().catch((err) => console.error('cancel draft delete failed', err));
+      void db.deleteWorkoutLog(REAL_TODAY_STR).catch((err) => console.error('cancel draft delete failed', err));
     }
     resetHeaderWorkoutTimer();
     finishedHeaderDuration = 0;
@@ -5434,6 +5486,7 @@ const getStatIcon = getItemIcon;
     justFinishedStatus = justFinished;
     workoutProgressSavePending = false;
     workoutProgressSaveGen++;
+    cancelProgressRetry();
     finishSyncPending = true;
     clearActiveSessionBackup();
     stopRestTimer();
@@ -5450,14 +5503,15 @@ const getStatIcon = getItemIcon;
     rollbackBackup: ActiveSessionBackup,
   ) {
     const opGen = workoutProgressSaveGen;
+    const sessionDate = rollbackBackup.date;
     let succeeded = false;
     try {
-      const result = await db.submitWorkoutSession(template, snapshot, duration);
+      const result = await db.submitWorkoutSession(template, snapshot, duration, sessionDate);
       if (opGen !== workoutProgressSaveGen) {
-        await db.deleteWorkoutLog().catch((err) => console.error('finish undo after erase failed', err));
+        await db.deleteWorkoutLog(sessionDate).catch((err) => console.error('finish undo after erase failed', err));
         return;
       }
-      applyWorkoutLogLocally(result.workout, REAL_TODAY_STR);
+      applyWorkoutLogLocally(result.workout, sessionDate);
       const overrideIds = new Set(
         (template.exercises || []).filter((ex) => !!ex.override).map((ex) => ex.id),
       );
@@ -5480,6 +5534,7 @@ const getStatIcon = getItemIcon;
       if (opGen !== workoutProgressSaveGen) return;
       console.error('finish workout failed', err);
       playError();
+      void hapticError();
       workoutActionError = formatDbError(err);
       if (applyActiveSessionBackup(rollbackBackup)) {
         writeActiveSessionBackup();
@@ -5979,14 +6034,15 @@ const getStatIcon = getItemIcon;
     weekLog: any;
   }) {
     const opGen = workoutProgressSaveGen;
+    const skipDate = REAL_TODAY_STR;
     try {
       workoutActionError = null;
-      const log = await db.skipWorkout(activeTemplate?.id || null, activeTemplate?.name || null);
+      const log = await db.skipWorkout(activeTemplate?.id || null, activeTemplate?.name || null, skipDate);
       if (opGen !== workoutProgressSaveGen) {
-        await db.deleteWorkoutLog().catch((err) => console.error('skip undo after erase failed', err));
+        await db.deleteWorkoutLog(skipDate).catch((err) => console.error('skip undo after erase failed', err));
         return;
       }
-      applyWorkoutLogLocally(log, REAL_TODAY_STR);
+      applyWorkoutLogLocally(log, skipDate);
       if (opGen !== workoutProgressSaveGen) return;
       if (logIsSkipped(todayLog)) {
         workoutState = 'skipped';
@@ -5994,6 +6050,7 @@ const getStatIcon = getItemIcon;
     } catch (err) {
       if (opGen !== workoutProgressSaveGen) return;
       console.error('skip workout failed', err);
+      void hapticError();
       workoutActionError = formatDbError(err);
       workoutState = 'idle';
       // The optimistic skip is not persisted — put the previous day state back so the
@@ -6047,6 +6104,7 @@ const getStatIcon = getItemIcon;
   function applyEraseLocalReset() {
     workoutProgressSavePending = false;
     workoutProgressSaveGen++;
+    cancelProgressRetry();
     finishSyncPending = false;
     justFinishedStatus = null;
     finishedHeaderDuration = 0;
@@ -9838,17 +9896,21 @@ const getStatIcon = getItemIcon;
           {/if}
         </button>
         <span class="header-clock-group shrink-0">
+          {#if offlineMode}
+            <span class="offline-chip" role="status" title="Showing saved data — changes sync when you're back online">OFFLINE</span>
+          {/if}
           <HeaderClock />
           <button
             type="button"
             class="db-io-dot-btn"
-            aria-label="Account and backend"
+            aria-label={offlineMode ? 'Offline — account and backend' : 'Account and backend'}
             title="Account and backend"
             onclick={openSettingsPanel}
           >
             <span
               class="db-io-dot"
-              class:db-io-dot--active={dbIoFlash}
+              class:db-io-dot--active={dbIoFlash && !offlineMode}
+              class:db-io-dot--offline={offlineMode}
               aria-hidden="true"
             ></span>
           </button>

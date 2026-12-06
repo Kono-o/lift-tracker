@@ -1194,6 +1194,33 @@ begin
 end;
 $function$;
 
+-- Guards workout_history: plausible dates, payload caps, finished rows are never
+-- downgraded to in-progress by a late autosave.
+create or replace function public.workout_history_guard()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+  if new.workout_date < date '2000-01-01' or new.workout_date > current_date + 1 then
+    raise exception 'Invalid workout date' using errcode = '22008';
+  end if;
+
+  if pg_column_size(new.performance_snapshot) > 262144
+     or pg_column_size(new.workout_snapshot) > 262144 then
+    raise exception 'Workout payload too large' using errcode = '54000';
+  end if;
+
+  -- Completed (0) → in progress (3): keep the finished row untouched.
+  -- Returning OLD makes the UPDATE a no-op and RETURNING yields the stored row.
+  if tg_op = 'UPDATE' and old.workout_status = 0 and new.workout_status = 3 then
+    return old;
+  end if;
+
+  return new;
+end;
+$$;
+
 CREATE OR REPLACE FUNCTION public.exercise_personal_bests_validate()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -2716,6 +2743,7 @@ CREATE TRIGGER routine_bookmarks_validate_trg BEFORE INSERT OR UPDATE OF user_id
 CREATE TRIGGER exercises_cleanup_template_refs_trg AFTER DELETE ON public.exercises FOR EACH ROW EXECUTE FUNCTION public.exercises_cleanup_template_refs();
 CREATE TRIGGER templates_cleanup_cycle_slots_trg AFTER DELETE ON public.templates FOR EACH ROW EXECUTE FUNCTION public.templates_cleanup_cycle_slots();
 CREATE TRIGGER routine_schedules_mark_weekly_trg BEFORE INSERT OR UPDATE ON public.routine_schedules FOR EACH ROW EXECUTE FUNCTION public.routine_schedules_mark_weekly();
+CREATE TRIGGER workout_history_guard BEFORE INSERT OR UPDATE ON public.workout_history FOR EACH ROW EXECUTE FUNCTION public.workout_history_guard();
 
 -- -----------------------------------------------------------------------------
 -- 7. Row level security
@@ -2868,6 +2896,7 @@ grant execute on function public.delete_workout_log(p_workout_date date) to auth
 revoke all on function public.ensure_username_row(p_user_id uuid, p_base text) from public, anon, authenticated;
 grant execute on function public.ensure_username_row(p_user_id uuid, p_base text) to service_role;
 revoke all on function public.exercise_personal_bests_validate() from public, anon, authenticated;
+revoke all on function public.workout_history_guard() from public, anon, authenticated;
 revoke all on function public.exercises_cleanup_template_refs() from public, anon, authenticated;
 revoke all on function public.templates_cleanup_cycle_slots() from public, anon, authenticated;
 revoke all on function public.routine_schedules_mark_weekly() from public, anon, authenticated;

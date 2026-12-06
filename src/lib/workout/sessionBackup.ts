@@ -1,0 +1,219 @@
+/**
+ * Crash-safe local snapshot of an in-progress workout.
+ *
+ * The server keeps an "in progress" row too, but a gym has bad signal: sets
+ * logged offline, a force-killed WebView, or a phone that dies mid-session
+ * must never lose work. This snapshot is written on every change and on a
+ * heartbeat, and reconciled with the server row on next launch.
+ *
+ * A session belongs to the calendar day it *started* on. A workout that
+ * crosses midnight keeps writing to that day (see `resolveBackup`).
+ */
+import { addDays } from '$lib/dates';
+
+export const ACTIVE_SESSION_STORAGE_KEY = 'lift-tracker:active-session';
+export const ACTIVE_SESSION_BACKUP_VERSION = 3;
+
+/** A session that crossed midnight is still resumable for this long after its last write. */
+export const CROSS_MIDNIGHT_IDLE_MS = 3 * 60 * 60 * 1000;
+/** …and only while the session itself is younger than this. */
+export const CROSS_MIDNIGHT_MAX_SESSION_MS = 8 * 60 * 60 * 1000;
+
+export type TimedSetResult = { result: string; met: boolean; target?: number };
+
+export type OngoingTimerBackup = {
+	exerciseId: string;
+	setIndex: number;
+	countdownSeconds: number;
+	countdownRunning: boolean;
+	timerStartTimestamp: number | null;
+	/** Target seconds for the timed set (stable across template edits). */
+	targetSeconds?: number;
+};
+
+export type ActiveRestBackup = {
+	exerciseId: string;
+	setIndex: number;
+	remainingSeconds: number;
+	startTimestamp: number | null;
+	targetSeconds?: number;
+};
+
+export type PendingRestBackup = {
+	exerciseId: string;
+	setIndex: number;
+	targetSeconds: number;
+	/** Wall-clock when the rest fade should finish and the rest timer start. */
+	startAt: number;
+};
+
+export type ActiveSessionBackup = {
+	v?: number;
+	userId?: string | null;
+	/** Local calendar day the session started on (YYYY-MM-DD). */
+	date: string;
+	templateId: string | null;
+	templateName?: string;
+	trackedReps: Record<string, number>;
+	completedTimers: Record<string, TimedSetResult>;
+	workoutStartedAt: number;
+	/** Wall-clock ms when this payload was written (for merge / freshness). */
+	savedAt?: number;
+	ongoingTimer?: OngoingTimerBackup | null;
+	activeRest?: ActiveRestBackup | null;
+	/** Rest fade in progress (short delay before rest timer). */
+	pendingRest?: PendingRestBackup | null;
+};
+
+export type BackupVerdict = 'ok' | 'stale' | 'foreign' | 'invalid';
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+	return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** Structural validation — localStorage can hold anything (old versions, manual edits). */
+export function parseBackup(raw: string | null): ActiveSessionBackup | null {
+	if (!raw) return null;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		return null;
+	}
+	if (!isRecord(parsed)) return null;
+	if (typeof parsed.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) return null;
+	if (typeof parsed.workoutStartedAt !== 'number' || !Number.isFinite(parsed.workoutStartedAt)) {
+		return null;
+	}
+	if (parsed.templateId != null && typeof parsed.templateId !== 'string') return null;
+	const reps: Record<string, number> = {};
+	if (isRecord(parsed.trackedReps)) {
+		for (const [k, v] of Object.entries(parsed.trackedReps)) {
+			if (typeof v === 'number' && Number.isFinite(v) && v >= 0) reps[k] = Math.round(v);
+		}
+	}
+	const timers: Record<string, TimedSetResult> = {};
+	if (isRecord(parsed.completedTimers)) {
+		for (const [k, v] of Object.entries(parsed.completedTimers)) {
+			if (isRecord(v) && typeof v.result === 'string') {
+				timers[k] = {
+					result: v.result,
+					met: !!v.met,
+					...(typeof v.target === 'number' ? { target: v.target } : {}),
+				};
+			}
+		}
+	}
+	return {
+		...(parsed as unknown as ActiveSessionBackup),
+		trackedReps: reps,
+		completedTimers: timers,
+	};
+}
+
+/**
+ * Decide whether a stored snapshot may be resumed.
+ * - `foreign`: written by another account on this device.
+ * - `ok`: started today, or started yesterday and still being actively used
+ *   (a workout that crossed midnight).
+ * - `stale`: anything older — must be discarded so it cannot revive later.
+ */
+export function judgeBackup(
+	backup: ActiveSessionBackup,
+	ctx: { today: string; now: number; userId: string | null | undefined },
+): BackupVerdict {
+	if (backup.userId && ctx.userId && backup.userId !== ctx.userId) return 'foreign';
+	if (backup.date === ctx.today) return 'ok';
+	if (backup.date === addDays(ctx.today, -1)) {
+		const lastWrite = backup.savedAt ?? backup.workoutStartedAt;
+		const idle = ctx.now - lastWrite;
+		const age = ctx.now - backup.workoutStartedAt;
+		if (idle >= 0 && idle <= CROSS_MIDNIGHT_IDLE_MS && age <= CROSS_MIDNIGHT_MAX_SESSION_MS) {
+			return 'ok';
+		}
+	}
+	return 'stale';
+}
+
+type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+function storages(): { local: StorageLike | null; session: StorageLike | null } {
+	try {
+		return {
+			local: typeof localStorage !== 'undefined' ? localStorage : null,
+			session: typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+		};
+	} catch {
+		// Some privacy modes throw on access.
+		return { local: null, session: null };
+	}
+}
+
+/** Raw read (no freshness checks). Migrates legacy sessionStorage copies. */
+export function loadBackupRaw(): ActiveSessionBackup | null {
+	const { local, session } = storages();
+	if (!local) return null;
+	try {
+		let raw = local.getItem(ACTIVE_SESSION_STORAGE_KEY);
+		if (!raw && session) {
+			raw = session.getItem(ACTIVE_SESSION_STORAGE_KEY);
+			if (raw) {
+				local.setItem(ACTIVE_SESSION_STORAGE_KEY, raw);
+				session.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+			}
+		}
+		return parseBackup(raw);
+	} catch {
+		return null;
+	}
+}
+
+export function saveBackup(backup: ActiveSessionBackup): boolean {
+	const { local, session } = storages();
+	if (!local) return false;
+	try {
+		local.setItem(
+			ACTIVE_SESSION_STORAGE_KEY,
+			JSON.stringify({ ...backup, v: ACTIVE_SESSION_BACKUP_VERSION, savedAt: Date.now() }),
+		);
+		session?.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+		return true;
+	} catch (err) {
+		console.warn('[session] failed to write active session backup', err);
+		return false;
+	}
+}
+
+export function clearBackup(): void {
+	const { local, session } = storages();
+	try {
+		local?.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+		session?.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+	} catch {
+		/* ignore */
+	}
+}
+
+/**
+ * Read + judge in one step. Stale snapshots are deleted; foreign ones are
+ * left alone (the other account may sign back in) but not returned.
+ */
+export function resolveBackup(ctx: {
+	today: string;
+	now?: number;
+	userId: string | null | undefined;
+}): ActiveSessionBackup | null {
+	const backup = loadBackupRaw();
+	if (!backup) return null;
+	const verdict = judgeBackup(backup, { ...ctx, now: ctx.now ?? Date.now() });
+	if (verdict === 'ok') return backup;
+	if (verdict === 'stale' || verdict === 'invalid') clearBackup();
+	return null;
+}
+
+export function countLoggedSets(
+	reps: Record<string, number>,
+	times: Record<string, unknown>,
+): number {
+	return Object.keys(reps).length + Object.keys(times).length;
+}

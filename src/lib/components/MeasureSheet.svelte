@@ -730,12 +730,12 @@
 
   .measure-sheet__primary {
     border: 1px solid var(--app-outline);
-    background: #fff;
-    color: #000;
+    background: var(--app-fg-primary);
+    color: var(--app-canvas);
   }
 
   .measure-sheet__primary:hover:not(:disabled) {
-    background: #e4e4e7;
+    background: var(--app-fg-secondary-strong);
   }
 
   .measure-sheet__primary:disabled {
@@ -751,7 +751,7 @@
 
   .measure-sheet__ghost:hover {
     background: var(--app-surface-2);
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .measure-sheet__note {
@@ -768,7 +768,7 @@
   .measure-sheet__alert {
     font-size: var(--type-micro);
     line-height: 1.45;
-    color: #fca5a5;
+    color: var(--app-danger);
   }
 
   .measure-sheet__nudge {
@@ -790,7 +790,7 @@
 
   .measure-sheet__nudge:hover {
     border-color: var(--app-outline-strong);
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .measure-sheet__manual-link {
@@ -809,7 +809,7 @@
   }
 
   .measure-sheet__manual-link:hover span {
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .measure-devices {
@@ -842,7 +842,7 @@
 
   .device-picker-fallback:hover {
     background: var(--app-surface-2);
-    color: #fff;
+    color: var(--app-fg-primary);
     border-color: var(--app-outline-strong);
   }
 
@@ -865,7 +865,7 @@
   }
 
   .measure-readout__weight--live {
-    color: #4ade80;
+    color: var(--w-green-fg);
   }
 
   .measure-readout__unit {
@@ -882,7 +882,7 @@
   }
 
   .measure-readout__status--error {
-    color: #fca5a5;
+    color: var(--app-danger);
   }
 
   .measure-phases {
@@ -959,7 +959,7 @@
   }
 
   .measure-phase[data-state='locked'] .measure-phase__text {
-    color: #7ee0ab;
+    color: var(--w-green-fg);
   }
 
   .measure-result {
@@ -1025,11 +1025,11 @@
   }
 
   .metric-cell__tier[data-tier='measured'] {
-    color: #7ee0ab;
+    color: var(--w-green-fg);
   }
 
   .metric-cell__tier[data-tier='bia'] {
-    color: #93b4f5;
+    color: var(--app-accent);
   }
 
   .tier-legend {
@@ -1051,12 +1051,12 @@
   }
 
   .tier-legend__chip[data-tier='measured'] {
-    color: #7ee0ab;
+    color: var(--w-green-fg);
     border-color: rgb(101 230 172 / 0.35);
   }
 
   .tier-legend__chip[data-tier='bia'] {
-    color: #93b4f5;
+    color: var(--app-accent);
     border-color: rgb(147 180 245 / 0.35);
   }
 
@@ -1090,7 +1090,7 @@
     background: var(--app-canvas);
     padding: 0 var(--space-2-5);
     font-size: var(--type-caption);
-    color: #fff;
+    color: var(--app-fg-primary);
     outline: none;
     font-variant-numeric: tabular-nums;
   }

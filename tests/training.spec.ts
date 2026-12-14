@@ -39,6 +39,7 @@ test('phone session, large set count, interrupted save and local recovery',async
   await expect(page.locator('.set-dock')).toContainText('42.5 KG');
   await page.getByRole('button',{name:'Log 8 reps'}).dblclick();
   await expect(page.locator('.set-bubble--logged')).toHaveCount(2);
+  await expect(page.getByRole("progressbar",{name:"Sets completed"})).toHaveAttribute("aria-valuenow","2");
   await page.route('**/rpc/complete_workout_session',route=>route.abort());
   await page.getByText('FINISH WORKOUT',{exact:true}).click();
   await expect(first).toBeEnabled();
@@ -48,9 +49,14 @@ test('phone session, large set count, interrupted save and local recovery',async
 });
 
 test('wide workspace navigation',async ({page})=>{
+  await page.setViewportSize({width:1366,height:900});
   await signIn(page);
   await expect(page.getByText('Next seven days')).toBeVisible();
+  const current = page.locator('aside nav [aria-current=page]');
+  await expect(current).toHaveText('Overview');
+  await page.screenshot({path:test.info().outputPath('dashboard.png'), animations:'disabled'});
   await page.getByRole('button',{name:'History',exact:true}).click();
+  await expect(current).toHaveText('History');
   await expect(page.locator('.history-state')).toBeVisible();
   await page.locator('aside nav').getByText('Schedule').click();
   await expect(page.locator('.app-view-shell').last()).toContainText(/WEEKLY|Weekly/);
@@ -120,6 +126,8 @@ test('compact signup, starter program and timed set', async ({browser}) => {
   expect(tables.schedule.filter(row=>row.template_id)).toHaveLength(3);
   expect(tables.exercises).toHaveLength(4);
   await page.getByText('START WORKOUT',{exact:true}).tap();
+  await expect(page.locator('.set-dock')).toBeVisible();
+  await page.screenshot({path:test.info().outputPath('workout.png'), animations:'disabled'});
   await page.getByRole('button',{name:/Start plank, set 1/i}).tap();
   await expect(page.getByRole('button',{name:'Save time'})).toBeVisible();
   await page.getByRole('button',{name:'Pause timer'}).tap();
@@ -127,6 +135,54 @@ test('compact signup, starter program and timed set', async ({browser}) => {
   await expect(page.locator('.set-dock strong')).toHaveText(/0:0[1-9]/);
   await page.getByRole('button',{name:'Save time'}).tap();
   await expect(page.locator('.set-bubble--logged')).toHaveCount(1);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+test('paper controls, appearance switch, mobile progress and exercise editor', async ({browser}) => {
+  const page = await browser.newPage({
+    viewport: {width: 360, height: 740}, hasTouch: true, isMobile: true, reducedMotion: 'reduce'
+  });
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/');
+  const toggle = page.getByRole('group', {name: 'Authentication mode'});
+  await expect(toggle).toBeVisible();
+  const controls = page.locator('.auth-screen [role=group], .auth-screen input, .auth-screen button[type=submit]');
+  expect(await controls.evaluateAll(nodes => nodes.map(n => getComputedStyle(n).borderRadius))).toEqual(Array(5).fill('10px'));
+  await signIn(page);
+  await expect(page.locator('html')).toHaveClass(/paper-theme/);
+  await expect(page.locator('.session-print')).toHaveCSS('border-radius', '10px');
+  await expect(page.locator('.day-btn[aria-pressed=true]')).toHaveCount(1);
+  const card = page.locator('.session-print');
+  await card.hover({ position: { x: 210, y: 45 } });
+  await page.mouse.down();
+  await page.mouse.move(70, (await card.boundingBox())!.y + 45, { steps: 5 });
+  await page.mouse.up();
+  await page.getByText('GO TO TODAY', {exact:true}).tap();
+  await expect(page.getByText('START WORKOUT', {exact:true})).toBeVisible();
+  await page.route('**/rest/v1/usernames?select=user_id&limit=0', route => route.fulfill({status:503}));
+  await page.getByRole('button',{name:'Account and settings',exact:true}).tap();
+  await expect(page.locator('.sync-state')).toHaveText('Unavailable');
+  await expect(page.getByTitle('Rename username')).toBeVisible();
+  for (const [name,theme] of [['OLED','oled-theme'],['Paper','paper-theme']]) {
+    const option = page.getByRole('radio',{name,exact:true});
+    await option.tap();
+    await expect(option).toHaveAttribute('aria-checked','true');
+    await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+  }
+  await page.getByRole('button',{name:'Close',exact:true}).first().tap();
+  await page.getByText('STATS',{exact:true}).first().tap();
+  for (const name of ['Body','History','Metrics']) {
+    const tab = page.getByRole('tab',{name,exact:true});
+    await tab.tap();
+    await expect(tab).toHaveAttribute('aria-selected','true');
+  }
+  await page.getByTitle('Go back').first().tap();
+  await page.getByRole('button',{name:'Edit exercises',exact:true}).tap();
+  const reps = page.getByRole('group',{name:'Exercise type'}).getByRole('button',{name:'REPS'});
+  await expect(reps).toHaveAttribute('aria-pressed','true');
+  await expect(reps).toHaveCSS('color','rgb(243, 242, 236)');
   expect(errors).toEqual([]);
   await page.close();
 });

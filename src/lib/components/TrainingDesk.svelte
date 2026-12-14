@@ -2,8 +2,8 @@
   import { addDays, parseDateStr } from '$lib/dates';
   import type { WorkoutHistory } from '$lib/db';
   import { LayoutDashboard, CalendarDays, ChartNoAxesCombined, History, Settings2, Library, Scale } from '@lucide/svelte';
-  let { today, logs, account, busy, plan, navigate, select }: {
-    today: string; logs: Record<string, WorkoutHistory | null>; account: string; busy: boolean;
+  let { active, today, logs, account, busy, plan, navigate, select }: {
+    active: string; today: string; logs: Record<string, WorkoutHistory | null>; account: string; busy: boolean;
     plan: string; navigate: (to: string) => void; select: (date: Date) => void
   } = $props();
   const actions = [
@@ -19,7 +19,7 @@
   const minutes = $derived(Math.round(sessions.reduce((sum, log) => sum + (log.duration_seconds ?? 0), 0) / 60));
 </script>
 <aside>
-  <header><i></i> LIFT <span>TRACKER</span></header>
+  <header class="desk-brand">[Lift Tracker]</header>
   <button class="account" onclick={() => navigate('Settings')}><span>@{account}</span><Settings2 size={18}/></button>
   <section>
     <small>LAST 21 DAYS</small>
@@ -36,7 +36,7 @@
   <small>WORKSPACE</small>
   <nav>
     {#each actions as [label,Icon]}
-      <button disabled={busy} onclick={() => navigate(label)}><Icon size={17}/>{label}</button>
+      <button aria-current={active === label ? "page" : undefined} disabled={busy} onclick={() => navigate(label)}><Icon size={17}/>{label}</button>
     {/each}
   </nav>
   <footer><small>ACTIVE ROUTINE</small><p>{plan}</p><a href="/api" target="_blank" rel="noreferrer">Developer API ↗</a></footer>
@@ -44,18 +44,21 @@
 <style>
   aside{display:flex;flex-direction:column;gap:16px;min-height:0;overflow:auto;padding:12px 24px 12px 4px;border-right:1px solid var(--app-outline);font-size:14px}
   header,button{display:flex;align-items:center;gap:10px}header{font-weight:750;letter-spacing:.14em;font-size:18px;padding:8px 0}
-  header span{font-weight:400;color:var(--app-fg-secondary)}
-  i{width:24px;height:24px;background:radial-gradient(var(--app-accent) 2px,transparent 2.5px) 0 0/8px 8px;transform:skewY(-14deg)}
-  button{width:100%;min-height:42px;padding:0 12px;border-radius:9px;transition:background .18s;color:var(--app-fg-secondary-strong)}
+
+  header.desk-brand{font-size:30px;letter-spacing:-.075em;font-weight:590}
+  button{width:100%;min-height:42px;padding:0 12px;border-radius:var(--box-radius);transition:background .18s;color:var(--app-fg-secondary-strong)}
   .account{justify-content:space-between;border:1px solid var(--app-outline)}.account span{overflow:hidden;text-overflow:ellipsis}
-  section{padding:16px;border-radius:14px;border:1px solid var(--app-outline);background:var(--app-surface-1)}
+  section{padding:16px;border-radius:var(--box-radius);border:1px solid var(--app-outline);background:var(--app-surface-1)}
   small,a{color:var(--app-fg-muted);font:11px var(--font-mono);letter-spacing:.08em}
   .totals{display:flex;justify-content:space-between;color:var(--app-fg-secondary);font-size:12px;margin:10px 0 16px}
-  b{display:block;color:var(--app-fg-primary);font-size:26px;font-weight:550;font-variant-numeric:tabular-nums}
-  .activity{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
-  .activity button{min-height:22px;padding:0;background:var(--app-surface-3);border-radius:5px}
-  .activity .logged{background:var(--app-accent)}.today{outline:1px solid white;outline-offset:1px}
-  button:enabled:hover{background:var(--app-outline-strong);color:white}
+  b{display:block;color:var(--app-fg-primary);font:30px var(--matrix);font-variant-numeric:tabular-nums}
+  .activity{display:grid;grid-template-columns:repeat(7,1fr);gap:0}
+  .activity button {justify-content:center;min-height:25px;padding:0}
+  .activity button::before {content:"";width:13px;height:13px;border-radius:50%;background:var(--app-outline-strong)}
+  .activity .logged::before {background:var(--app-accent)}
+  .activity .today::before {outline:1px solid var(--app-fg-primary);outline-offset:2px}
+  button:enabled:hover {background:var(--app-surface-3);color:var(--app-fg-primary)}
+  nav [aria-current] {background:var(--app-surface-1);color:var(--app-accent);font-weight:600}
   button:disabled{cursor:default}nav button:disabled{opacity:.5}
   footer{margin-top:auto}p{margin:6px 0 18px;overflow-wrap:anywhere}a:hover{color:var(--app-accent)}
   @media (max-height:800px) {

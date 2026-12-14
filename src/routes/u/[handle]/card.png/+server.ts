@@ -13,16 +13,16 @@ export const GET: RequestHandler = async ({ params }) => {
 	const profile = await publicProfile(params.handle);
 	const canvas = createCanvas(1200, 630);
 	const ctx = canvas.getContext('2d');
-	ctx.fillStyle = '#101113';
+	ctx.fillStyle = '#f3f2ec';
 	ctx.fillRect(0, 0, canvas.width, canvas.height);
-	const label = (text: string, x: number, y: number, size: number, color = '#fafafa') => {
+	const label = (text: string, x: number, y: number, size: number, color = '#191a1c') => {
 		ctx.fillStyle = color;
 		ctx.font = 'bold ' + size + 'px "' + family + '"';
 		ctx.fillText(text, x, y);
 	};
-	const mint = '#83e8b9';
-	label('LIFT TRACKER   /   TRAINING RECORD', 72, 100, 28, mint);
-	ctx.fillStyle = mint;
+	const blue = '#284d98';
+	label('[Lift Tracker]   /   TRAINING RECORD', 72, 100, 28, blue);
+	ctx.fillStyle = blue;
 	for (let i = 0; i < 12; i++) {
 		for (let j = 0; j < 5; j++) {
 			ctx.globalAlpha = (i + j + 1) / 16;
@@ -39,7 +39,7 @@ export const GET: RequestHandler = async ({ params }) => {
 		const x = 72 + 360 * index;
 		const value = String(counts[index]);
 		label(value, x, 488, Math.min(68, Math.floor(520 / value.length)));
-		label(title, x, 548, 26, '#acaeb6');
+		label(title, x, 548, 26, '#515968');
 	});
 	return new Response(new Uint8Array(await canvas.encode('png')), {
 		headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, no-store' }

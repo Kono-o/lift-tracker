@@ -4,6 +4,8 @@ Workout logging app with day templates, rep and timed exercises, live timers, st
 
 **[Live demo](https://lift-tracker-self.vercel.app)** · **[Android releases](https://github.com/Kono-o/lift-tracker/releases)**
 
+[Account setup](docs/screenshots/account.png) · [Live workout](docs/screenshots/workout.png) · [Desktop dashboard](docs/screenshots/dashboard.png)
+
 ## Features
 
 - **Workout templates** — build routines with drag-and-drop ordering and a shared exercise library
@@ -14,7 +16,7 @@ Workout logging app with day templates, rep and timed exercises, live timers, st
 - **Progressive overload** — meet every target set to advance the next load or timed target. Set the increment to zero to keep it fixed
 - **Built-in exercise catalog** — 900+ movements from [wger](https://wger.de) with search, category/equipment/muscle filters, instructions, and an interactive muscle diagram
 - **Workout history & stats** — full session archive with per-exercise set details, plus custom metrics with charts
-- **Settings** — dark/OLED themes, haptics, sound effects, reduced motion, rest notifications, and weekly workout reminders
+- **Settings** — Paper, Dark and OLED themes, haptics, sound effects, reduced motion, rest notifications, and weekly workout reminders
 - **Accounts** — username and password through Supabase Auth
 - **PWA & Android** — installable web app and sideloadable APK via Capacitor with in-app updates
 - **Personal dashboard** — review your next seven days, 21-day activity, recent sessions and latest weigh-in on desktop
@@ -27,6 +29,8 @@ Choose the three-day starter routine or build your own schedule. For an exercise
 
 Your session belongs to the local day it started. The app stores a recovery snapshot on the device while you train. If finishing fails, reconnect and finish again. Signing out removes the local recovery copy. There is one workout record per day.
 
+Swipe the workout card to review adjacent days before starting. During a session, the circular counter tracks completed sets. On desktop, use Overview to review the next week or open Schedule to edit your routine.
+
 ## Scale notes
 
 Android uses Capacitor Bluetooth LE. Compatible browsers use Web Bluetooth over HTTPS. The app supports the protocol implemented in [the scale module](src/lib/scale/protocol.ts). It cannot read every Bluetooth scale. Use manual entry if yours is unsupported. Composition estimates depend on the profile and on which measurements the scale actually sends.
@@ -38,6 +42,8 @@ Android uses Capacitor Bluetooth LE. Compatible browsers use Web Bluetooth over 
 | UI | [SvelteKit](https://kit.svelte.dev/) 3, [Svelte](https://svelte.dev/) 5, [Tailwind CSS](https://tailwindcss.com/) 4 |
 | Backend | [Supabase](https://supabase.com/) (Postgres, Auth, RLS) |
 | Mobile | [Capacitor](https://capacitorjs.com/) 8 (Android) |
+
+The halftone plate illustration ships as a static WebP. Run `node scripts/render-plates.mjs` from the project root to regenerate it. The app only draws the live progress marks at runtime.
 
 ## Quick start (web)
 

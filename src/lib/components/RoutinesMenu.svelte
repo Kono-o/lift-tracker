@@ -1109,7 +1109,7 @@
             <button
               type="button"
               class="w-6 h-9 shrink-0 flex items-center justify-center border rounded-md text-app-micro font-medium leading-none transition-colors {isActive ? '' : 'bg-app-surface-1 border-app-outline-subtle text-app-fg-secondary hover:border-app-outline hover:text-app-fg-secondary-strong'}"
-              style={isActive ? `background-color: color-mix(in srgb, white 15%, #141414); border-color: white; color: white` : ''}
+              style={isActive ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary)` : ''}
               title={isActive ? 'Assigned' : undefined}
               aria-label={isActive ? `Assigned routine ${index + 1}` : `Routine ${index + 1}`}
               onclick={() => handleRowClick(routine)}
@@ -1123,7 +1123,7 @@
 
             <div
               class="flex-1 h-9 min-w-0 px-1.5 border rounded-md text-xs flex items-center transition-colors cursor-pointer {isActive ? '' : 'bg-app-surface-0 border-app-outline-subtle hover:bg-app-surface-1 hover:border-app-outline'}"
-              style={isActive ? `background-color: color-mix(in srgb, white 8%, #0d0d0d); border-color: white; color: white` : ''}
+              style={isActive ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary)` : ''}
               role="button"
               tabindex="0"
               onclick={() => handleRowClick(routine)}
@@ -1139,13 +1139,13 @@
                 {#if renamingId === routine.id && isOwned}
                   <div
                     class="flex items-center min-w-0 flex-1 font-medium text-xs uppercase leading-none"
-                    style={isActive ? `color: white` : `color: #aaa`}
+                    style={isActive ? `color: var(--app-fg-primary)` : `color: var(--app-fg-secondary)`}
                   >
                     <span class="shrink-0 select-none">[</span>
                     <input
                       autocomplete="off"
                       class="font-medium bg-transparent border-0 p-0 m-0 focus:outline-none focus:ring-0 text-xs uppercase flex-1 min-w-0 truncate leading-none"
-                      style={isActive ? `color: white` : `color: #aaa`}
+                      style={isActive ? `color: var(--app-fg-primary)` : `color: var(--app-fg-secondary)`}
                       bind:value={renameValue}
                       bind:this={renameInputEl}
                       onclick={(e) => e.stopPropagation()}
@@ -1208,8 +1208,8 @@
                 <span
                   class="text-app-micro shrink-0 px-1.5 py-0.5 rounded-md border leading-none"
                   style={isActive
-                    ? `background-color: color-mix(in srgb, white 20%, #1e1e1e); border-color: white; color: white;`
-                    : `background-color: #1e1e1e; border-color: #2a2a2a; color: #aaa;`}
+                    ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary);`
+                    : `background-color: var(--app-surface-1); border-color: var(--app-outline); color: var(--app-fg-secondary);`}
                 >
                   {tc} TEMPLATE{tc === 1 ? '' : 'S'}
                 </span>
@@ -1219,7 +1219,7 @@
                     <button
                       type="button"
                       class="w-7 h-7 shrink-0 flex items-center justify-center rounded-md border transition-colors"
-                      style="background-color: color-mix(in srgb, white 20%, #1e1e1e); color: white; border-color: white;"
+                      style="background-color: var(--app-surface-1); color: var(--app-fg-primary); border-color: var(--app-outline);"
                       title="Open routine editor"
                       onclick={(e) => { e.stopPropagation(); handleEdit(routine.id); }}
                       disabled={busyAction !== null}
@@ -1255,7 +1255,7 @@
                     <button
                       type="button"
                       class="w-7 h-7 shrink-0 flex items-center justify-center rounded-md border transition-colors"
-                      style="background-color: color-mix(in srgb, white 20%, #1e1e1e); color: white; border-color: white;"
+                      style="background-color: var(--app-surface-1); color: var(--app-fg-primary); border-color: var(--app-outline);"
                       title="View routine (read-only)"
                       onclick={(e) => { e.stopPropagation(); handleEdit(routine.id); }}
                       disabled={busyAction !== null}
@@ -1349,21 +1349,21 @@
                 >
                   <div
                     class="w-6 h-9 shrink-0 flex items-center justify-center border rounded-md text-app-micro font-medium leading-none transition-colors {isSelected ? '' : 'bg-app-surface-1 border-app-outline-subtle text-app-fg-secondary'}"
-                    style={isSelected ? `background-color: color-mix(in srgb, white 15%, #141414); border-color: white; color: white` : ''}
+                    style={isSelected ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary)` : ''}
                   >
                     {index + 1}
                   </div>
                   <div
                     class="flex-1 h-9 min-w-0 px-1.5 border rounded-md text-xs flex items-center transition-colors {isSelected ? '' : 'bg-app-surface-0 border-app-outline-subtle'}"
-                    style={isSelected ? `background-color: color-mix(in srgb, white 8%, #0d0d0d); border-color: white; color: white` : ''}
+                    style={isSelected ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary)` : ''}
                   >
                     <div class="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
                       <span class="font-medium text-xs truncate leading-none min-w-0 flex-1 uppercase {isSelected ? 'text-app-fg-primary' : 'text-app-fg-secondary'}">[{routine.name}]</span>
                       <span
                         class="text-app-micro shrink-0 px-1.5 py-0.5 rounded-md border leading-none"
                         style={isSelected
-                          ? `background-color: color-mix(in srgb, white 20%, #1e1e1e); border-color: white; color: white;`
-                          : `background-color: #1e1e1e; border-color: #2a2a2a; color: #aaa;`}
+                          ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary);`
+                          : `background-color: var(--app-surface-1); border-color: var(--app-outline); color: var(--app-fg-secondary);`}
                       >
                         {allTc} TEMPLATE{allTc === 1 ? '' : 'S'}
                       </span>

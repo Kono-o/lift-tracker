@@ -352,7 +352,7 @@
 
   .profile-field__error {
     font-size: var(--type-micro);
-    color: #fca5a5;
+    color: var(--app-danger);
   }
 
   .profile-choice {
@@ -377,9 +377,9 @@
   }
 
   .profile-choice--on {
-    background: #fff;
-    border-color: #fff;
-    color: #000;
+    background: var(--app-fg-primary);
+    border-color: var(--app-fg-primary);
+    color: var(--app-canvas);
   }
 
   .profile-choice--row {
@@ -435,7 +435,7 @@
     border: 0;
     padding: 0 var(--space-2-5);
     font-size: var(--type-caption);
-    color: #fff;
+    color: var(--app-fg-primary);
     outline: none;
     font-variant-numeric: tabular-nums;
   }
@@ -454,7 +454,7 @@
   }
 
   .profile-input__readout--on {
-    color: #4ade80;
+    color: var(--w-green-fg);
   }
 
   .profile-btn {
@@ -475,19 +475,19 @@
 
   .profile-btn:hover:not(:disabled) {
     background: var(--app-surface-2);
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .profile-btn--go {
-    background: #fff;
-    border-color: #fff;
-    color: #000;
+    background: var(--app-fg-primary);
+    border-color: var(--app-fg-primary);
+    color: var(--app-canvas);
   }
 
   .profile-btn--go:hover:not(:disabled) {
-    background: #e4e4e7;
+    background: var(--app-fg-secondary-strong);
     border-color: var(--app-outline-strong);
-    color: #000;
+    color: var(--app-canvas);
   }
 
   .profile-btn:disabled {

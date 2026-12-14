@@ -57,6 +57,6 @@ do {
   article{max-width:52rem;margin:auto;padding:clamp(20px,6vw,64px) 20px 100px}
   a,dt{color:var(--app-accent)}h1,h2{color:var(--app-fg-primary);letter-spacing:-.035em;margin:2rem 0 .75rem;font-weight:600}
   h1{font-size:clamp(2rem,6vw,3.5rem)}h2{font-size:1.4rem}p{margin:1rem 0;overflow-wrap:anywhere}
-  pre{padding:18px;background:var(--app-surface-1);border:1px solid var(--app-outline);border-radius:14px;overflow:auto;font:13px/1.7 var(--font-mono)}
+  pre{padding:18px;background:var(--app-surface-1);border:1px solid var(--app-outline);border-radius:var(--box-radius);overflow:auto;font:13px/1.7 var(--font-mono)}
   dl div{display:grid;grid-template-columns:minmax(6rem,25%) 1fr;border-top:1px solid var(--app-outline);padding:.9rem 0;gap:8px;font-size:14px}dt{font-family:var(--font-mono)}
 </style>

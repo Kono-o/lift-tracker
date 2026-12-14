@@ -789,7 +789,7 @@ export interface AppPreferences {
 }
 
 export const DEFAULT_PREFERENCES: Required<AppPreferences> = {
-	theme: "dark",
+	theme: "light",
 	accent: 242,
 	week_starts_on: 0,
 	haptics: true,

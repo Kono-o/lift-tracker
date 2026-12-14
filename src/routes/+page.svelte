@@ -23,7 +23,7 @@
   } from '$lib/menuTransitions';
   import { cubicOut } from 'svelte/easing';
   import { clearBootCache, loadBootCache, saveBootCache } from '$lib/bootCache';
-  import { getISOWeekNumber, shortDateLabel, startOfLocalDay, toDateStr, parseDateStr } from '$lib/dates';
+  import { shortDateLabel, startOfLocalDay, toDateStr, parseDateStr } from '$lib/dates';
   import {
     ACTIVE_SESSION_BACKUP_VERSION,
     clearBackup,
@@ -40,7 +40,6 @@
   import { PUBLIC_SUPABASE_URL } from '$lib/publicConfig';
   import { db, supabase, canChangePassword, formatAccountError, formatAuthError, formatDbError, getAuthDisplayName, isTemplateAssignable, isUsernameAccount, isWorkoutInProgress, MAX_PASSWORD_LEN, MAX_USERNAME_LEN, sanitizePasswordInput, sanitizeUsernameInput, validatePassword, validateUsername, DEFAULT_PREFERENCES, applyExerciseOverride, resolveRoutineTemplateForDate, type Template, type Exercise, type TrackedStat, type StatLogSnapshotRow, type WorkoutHistory, type RoutineWithOwner, type UserRoutineListItem, type ActiveRoutinePlan, type AppPreferences, type ExerciseOverride, type CatalogExerciseDetail } from '$lib/db';
   import GeneratedAvatar from '$lib/components/GeneratedAvatar.svelte';
-  import HeaderClock from '$lib/components/HeaderClock.svelte';
   import RoutinesMenu from '$lib/components/RoutinesMenu.svelte';
   import TemplateColorPicker from '$lib/components/TemplateColorPicker.svelte';
   import ItemIconPicker from '$lib/components/ItemIconPicker.svelte';
@@ -60,20 +59,11 @@
     getItemIcon,
     ITEM_ICON_STROKE,
   } from '$lib/itemIcons';
+  import SetDial from '$lib/components/SetDial.svelte';
   import { horizontalSwipe } from '$lib/horizontalSwipe';
   import { scrollEdgeFade } from '$lib/scrollEdgeFade';
   import { getDbActivitySnapshot, runDbActivityBatch, subscribeDbActivity, subscribeDbActivitySnapshot } from '$lib/dbActivity';
-  import {
-    formatBytes,
-    formatSessionExpiry,
-    formatSupabaseLatencyMs,
-    fetchUserDataUsage,
-    getSupabaseProjectInfo,
-    loadSupabaseHealthSnapshot,
-    loadSupabasePanelSnapshot,
-    SUPABASE_HEALTH_POLL_MS,
-    type SupabasePanelSnapshot,
-  } from '$lib/supabaseStatus';
+  import { checkConnection } from '$lib/supabaseStatus';
   import {
     clampTrackedRepsFieldInput,
     clampBaseKgFieldInput,
@@ -181,7 +171,7 @@
     UpdaterNative,
     type UpdateInfo,
   } from '$lib/updater';
-  import { isNativeApp } from '$lib/native';
+  import { isNativeApp, applyChrome } from '$lib/native';
   import { App } from '@capacitor/app';
   import { showUndoToast } from '$lib/undo.svelte';
   import UndoToast from '$lib/components/UndoToast.svelte';
@@ -342,7 +332,10 @@ const getStatIcon = getItemIcon;
   $effect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
-    root.classList.toggle('oled-theme', preferences.theme === 'oled');
+    const paper = !currentUser || preferences.theme === 'light';
+    root.classList.toggle('paper-theme', paper);
+    root.classList.toggle('oled-theme', !paper && preferences.theme === 'oled');
+    void applyChrome(paper);
     root.classList.toggle('reduce-motion', preferences.reduce_motion === true);
     setHapticsEnabled(preferences.haptics !== false);
     setSoundsEnabled(preferences.sounds !== false);
@@ -595,9 +588,7 @@ const getStatIcon = getItemIcon;
     return () => { cancelled = true; };
   });
 
-  let supabasePanelLoading = $state(false);
-  let supabasePanel = $state<SupabasePanelSnapshot | null>(null);
-  let supabaseHealthPollTimer: ReturnType<typeof setInterval> | null = null;
+  let connectionOk = $state<boolean | null>(null);
 
   function flashDbIoIndicator() {
     // Longer pulse so coalesced boot/refocus traffic reads as one calm blink
@@ -653,7 +644,7 @@ const getStatIcon = getItemIcon;
   let profileSheetOnboarding = $state(false);
   let bodySaveError = $state<string | null>(null);
 
-  const ROW_TOTAL = 36;
+  const ROW_TOTAL = 48;
   function dragShift(draggedIdx: number | null, overIdx: number | null, itemIdx: number): number {
       if (draggedIdx == null || overIdx == null || draggedIdx === overIdx) return 0;
       if (itemIdx === draggedIdx) return 0;
@@ -717,10 +708,7 @@ const getStatIcon = getItemIcon;
     return { nice, sci };
   });
 
-  let weekBarLabel = $derived.by(() => {
-    const week = getISOWeekNumber(selectedDate);
-    return `${selectedDateDisplay.nice} · ${DAY_NAMES[selectedWeekday].toUpperCase()} · W${week}`;
-  });
+  let weekBarLabel = $derived(`${DAY_NAMES[selectedDate.getDay()].slice(0, 3).toUpperCase()} · ${selectedDateDisplay.nice.slice(0, -5)}`);
 
   // Load persisted avatar seed whenever we have a logged in user.
   $effect(() => {
@@ -1143,7 +1131,7 @@ const getStatIcon = getItemIcon;
 
   }
 
-  let weekCalendarCollapsed = $state(true);
+  let weekCalendarCollapsed = $state(false);
   let weekCalendarClosing = $state(false);
   const WEEK_CALENDAR_MS = 260;
 
@@ -1407,7 +1395,7 @@ const getStatIcon = getItemIcon;
   let workoutState = $state<'idle' | 'active' | 'done' | 'skipped'>('idle');
   let weekCalendarLocked = $derived(workoutState === 'active');
   let weekCalendarDisplayCollapsed = $derived(
-    weekCalendarLocked || weekCalendarCollapsed,
+    weekCalendarLocked || weekCalendarCollapsed || currentView !== 'track' || !activeRoutineId,
   );
 
   $effect(() => {
@@ -1494,7 +1482,7 @@ const getStatIcon = getItemIcon;
         const loggedEx = getLoggedEx(viewedLog, ex.id);
         if (loggedEx) {
           const sets = ex.target_sets || 0;
-          if (ex.exercise_type === 'reps' || loggedEx.performed_sets || loggedEx.sets) {
+          if (ex.exercise_type === 'reps') {
             const target = (loggedEx.target_reps ?? ex.target_reps) || 0;
             let performed: (number | null)[] = [];
             if (loggedEx.sets && Array.isArray(loggedEx.sets)) {
@@ -1525,7 +1513,7 @@ const getStatIcon = getItemIcon;
             }
             for (let s = 0; s < sets; s++) {
               const secs = performedSecs[s];
-              if (secs != null) {
+              if (secs != null && secs > 0) {
                 done++;
                 if (secs >= target) green++;
               }
@@ -1578,14 +1566,6 @@ const getStatIcon = getItemIcon;
     if (isPerfectDay) return 'green';
     if (setCounts.done > 0) return 'yellow';
     return 'neutral';
-  });
-
-  let progressBarColor = $derived.by(() => {
-    const barStatus = workoutState === 'active' ? sessionStatus : headerSurfaceStatus;
-    if (barStatus === 'green') return 'var(--w-green-fg)';
-    if (barStatus === 'yellow') return 'var(--w-yellow-fg)';
-    if (barStatus === 'skipped') return 'var(--w-skipped-fg)';
-    return '#ffffff';
   });
 
   function logIsSkipped(log: { is_skipped?: boolean; workout_snapshot?: { skipped?: boolean } } | null) {
@@ -3778,17 +3758,6 @@ const getStatIcon = getItemIcon;
     return `${m}m ${s.toString().padStart(2, '0')}s`;
   }
 
-  function authProviderLabel(user: any): string {
-    if (isUsernameAccount(user)) return 'Username';
-    const id = user?.identities?.[0]?.provider ?? user?.app_metadata?.provider;
-    if (!id || id === 'email') return 'Email';
-    return String(id).charAt(0).toUpperCase() + String(id).slice(1);
-  }
-
-  function supabaseProjectLabel(): string {
-    return getSupabaseProjectInfo().host;
-  }
-
   function openSettingsPanel() {
     accountError = null;
     editingAccountName = false;
@@ -3796,7 +3765,6 @@ const getStatIcon = getItemIcon;
     stopSignOutHold();
     stopDeleteAccountHold();
     showSettingsPanel = true;
-    void preloadSupabaseBackend();
   }
 
   function openRoutinesMenu() {
@@ -4611,94 +4579,34 @@ const getStatIcon = getItemIcon;
     });
   }
 
-  function applySupabaseHealthError(e: unknown) {
-    const message = formatDbError(e);
-    supabasePanel = {
-      project: getSupabaseProjectInfo(),
-      health: {
-        ok: false,
-        latencyMs: null,
-        server: null,
-        projectRef: null,
-        region: null,
-        error: message,
-      },
-      sessionOk: false,
-      sessionError: message,
-      expiresAt: null,
-      usage: supabasePanel?.usage ?? null,
+  $effect(() => {
+    if (!showSettingsPanel || !currentUser || offlineMode) return;
+    connectionOk = null;
+    let poll: ReturnType<typeof setTimeout>;
+    let request: AbortController | undefined;
+    function refresh() {
+      clearTimeout(poll);
+      request?.abort();
+      if (document.hidden) return;
+      const controller = new AbortController();
+      request = controller;
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      void checkConnection(controller.signal).then(ok => {
+        clearTimeout(timeout);
+        if (controller !== request || document.hidden) return;
+        connectionOk = ok;
+        poll = setTimeout(refresh, 30000);
+      });
+    }
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      clearTimeout(poll);
+      request?.abort();
+      request = undefined;
     };
-  }
-
-  async function refreshSupabaseHealth() {
-    try {
-      const update = await loadSupabaseHealthSnapshot();
-      supabasePanel = supabasePanel
-        ? { ...supabasePanel, ...update }
-        : {
-            project: getSupabaseProjectInfo(),
-            ...update,
-            usage: null,
-          };
-    } catch (e) {
-      if (!supabasePanel) applySupabaseHealthError(e);
-      else {
-        supabasePanel = {
-          ...supabasePanel,
-          health: {
-            ok: false,
-            latencyMs: null,
-            server: null,
-            projectRef: null,
-            region: null,
-            error: formatDbError(e),
-          },
-        };
-      }
-    }
-  }
-
-  async function refreshSupabaseUsage() {
-    if (!currentUser) return;
-    try {
-      const usage = await fetchUserDataUsage();
-      if (supabasePanel) supabasePanel = { ...supabasePanel, usage };
-    } catch {
-      /* keep cached usage */
-    }
-  }
-
-  async function preloadSupabaseBackend() {
-    const showLoading = supabasePanel === null;
-    if (showLoading) supabasePanelLoading = true;
-    try {
-      supabasePanel = await loadSupabasePanelSnapshot();
-    } catch (e) {
-      applySupabaseHealthError(e);
-    } finally {
-      if (showLoading) supabasePanelLoading = false;
-    }
-  }
-
-  function startSupabaseBackgroundSync() {
-    if (supabaseHealthPollTimer) return;
-    // Health is only displayed in the settings panel — don't burn battery/data
-    // polling it while the panel is closed or the app is in the background.
-    supabaseHealthPollTimer = setInterval(() => {
-      if (!currentUser || !showSettingsPanel) return;
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      void refreshSupabaseHealth();
-    }, SUPABASE_HEALTH_POLL_MS);
-  }
-
-  function stopSupabaseBackgroundSync() {
-    if (supabaseHealthPollTimer) {
-      clearInterval(supabaseHealthPollTimer);
-      supabaseHealthPollTimer = null;
-    }
-    supabasePanel = null;
-    supabasePanelLoading = false;
-  }
+  });
 
   type SessionBootstrap = Awaited<ReturnType<typeof db.getSessionBootstrap>>;
 
@@ -4905,7 +4813,6 @@ const getStatIcon = getItemIcon;
 
         if (currentUser && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
           void savePreferredAuthMode('signin');
-          startSupabaseBackgroundSync();
           if (newcomerBootstrapPending) {
             bootstrapNewcomerAppState();
             void loadData({ preserveSession: true });
@@ -4919,10 +4826,6 @@ const getStatIcon = getItemIcon;
 
         if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
           resetSettingsPanelUi();
-        }
-
-        if (event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && !currentUser)) {
-          stopSupabaseBackgroundSync();
         }
 
         if (!currentUser && (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION')) {
@@ -5048,7 +4951,6 @@ const getStatIcon = getItemIcon;
     window.addEventListener('online', onOnline);
 
     return () => {
-      stopSupabaseBackgroundSync();
       unsubDbActivity();
       unsubDbActivitySnapshot();
       if (dbIoFlashTimer) clearTimeout(dbIoFlashTimer);
@@ -5383,7 +5285,7 @@ const getStatIcon = getItemIcon;
     const isLastSet = setIndex >= Math.max(0, (ex.target_sets || 0) - 1);
     const linked =
       Array.isArray(t?.superset_with_next) && (t!.superset_with_next as string[]).includes(exerciseId);
-    return !(linked && upcoming && upcoming.exercise.id !== exerciseId && upcoming.index === setIndex) && !(linked && isLastSet);
+    return !(linked && upcoming && upcoming.exercise.id !== exerciseId && upcoming?.index === setIndex) && !(linked && isLastSet);
   }
 
   const upcoming = $derived(workoutExercisesEditable && activeWorkoutTemplate
@@ -8509,29 +8411,10 @@ const getStatIcon = getItemIcon;
       >
         <div class="settings-panel-header">
           <div class="settings-panel-header__title">
-            <div class="settings-panel-brand" aria-hidden="true">
-              <span class="settings-panel-brand__lift">LIFT</span>
-              <span class="settings-panel-brand__dash">—</span>
-              <span class="settings-panel-brand__tracker">TRACKER</span>
-            </div>
+            <h2 class="page-heading">Settings</h2>
           </div>
           <div class="flex items-center gap-2">
-            <div class="settings-panel-header__supabase" aria-label="Supabase connection">
-              <span class="settings-panel-header__supabase-label">Supabase</span>
-              <span class="settings-panel-header__dot-wrap" aria-hidden="true">
-                <span
-                  class="db-io-dot settings-panel-header__dot"
-                  class:db-io-dot--active={!!supabasePanel && supabasePanel.health.ok && supabasePanel.sessionOk}
-                ></span>
-              </span>
-              <span class="settings-panel-header__latency">
-                {#if supabasePanel?.health.latencyMs != null}
-                  {formatSupabaseLatencyMs(supabasePanel.health.latencyMs)}
-                {:else}
-                  {'--- ms'}
-                {/if}
-              </span>
-            </div>
+            <span class="sync-state">{offlineMode ? 'Offline' : connectionOk === null ? 'Checking…' : connectionOk ? 'Connected' : 'Unavailable'}</span>
             <button
               type="button"
               aria-label="Close"
@@ -8551,19 +8434,15 @@ const getStatIcon = getItemIcon;
                 onclick={shuffleAvatarSeed}
                 disabled={avatarShuffleCooldown}
                 class="cursor-pointer hover:opacity-90 active:scale-[0.96] transition-all focus:outline-none {avatarShuffleCooldown ? 'opacity-60 cursor-default' : ''}"
-                title="Click to shuffle to a new random identicon seed (saved)"
+                title="Change avatar"
               >
                 {#key avatarSeed}
-                  <GeneratedAvatar userId={currentUser.id} seed={avatarSeed} size={80} />
+                  <GeneratedAvatar userId={currentUser.id} seed={avatarSeed} size={58} />
                 {/key}
               </button>
             </div>
           {/if}
           <div class="settings-panel-stats">
-            {#if supabasePanelLoading && !supabasePanel}
-              <p class="settings-panel-loading">Loading account…</p>
-            {:else if supabasePanel}
-              {@const panel = supabasePanel}
               {#if currentUser}
                 <div class="settings-panel-header__identity">
                   {#if editingAccountName && isUsernameAccount(currentUser)}
@@ -8594,60 +8473,18 @@ const getStatIcon = getItemIcon;
                     <button
                       type="button"
                       class="settings-panel-header__name settings-panel-header__name--editable"
-                      title="Click to rename username"
+                      title="Rename username"
                       disabled={accountBusy}
                       onclick={beginAccountNameEdit}
                     >
-                      {accountDisplayName}
+                      @{accountDisplayName} <Pencil size={14} />
                     </button>
                   {:else}
                     <span class="settings-panel-header__name">{accountDisplayName}</span>
                   {/if}
-                  <span class="text-app-micro text-app-fg-muted">joined {accountMemberSince}</span>
-                  <span class="text-app-micro text-app-fg-muted">Session · {formatSessionExpiry(panel.expiresAt)}</span>
-                  <span class="settings-panel-header__user-id" title={currentUser.id}>{currentUser.id}</span>
-                </div>
-              {:else}
-                <span class="settings-panel-header__name text-app-fg-secondary">Backend</span>
-              {/if}
-              {#if panel.usage}
-                <div class="mt-1 mb-2">
-                  <div class="text-app-micro uppercase tracking-[1px] text-app-fg-muted text-center mb-1">Data usage</div>
-                  <div class="grid grid-cols-3 gap-1 text-app-micro text-app-fg-secondary">
-                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-app-surface-3 rounded-md border border-app-outline justify-center">
-                      <Repeat class="app-icon-small shrink-0" aria-hidden="true" />
-                      <span class="leading-none">{panel.usage.routines ?? 0} rtn</span>
-                    </span>
-                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-app-surface-3 rounded-md border border-app-outline justify-center">
-                      <List class="app-icon-small shrink-0" aria-hidden="true" />
-                      <span class="leading-none">{panel.usage.templates} tpl</span>
-                    </span>
-                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-app-surface-3 rounded-md border border-app-outline justify-center">
-                      <Dumbbell class="app-icon-small shrink-0" aria-hidden="true" />
-                      <span class="leading-none">{panel.usage.exercises} ex</span>
-                    </span>
-                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-app-surface-3 rounded-md border border-app-outline justify-center">
-                      <History class="app-icon-small shrink-0" aria-hidden="true" />
-                      <span class="leading-none">{panel.usage.workout_history} wrk logs</span>
-                    </span>
-                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-app-surface-3 rounded-md border border-app-outline justify-center">
-                      <Dna class="app-icon-small shrink-0" aria-hidden="true" />
-                      <span class="leading-none">{panel.usage.tracked_stats ?? 0} sts</span>
-                    </span>
-                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-app-surface-3 rounded-md border border-app-outline justify-center">
-                      <HardDrive class="app-icon-small shrink-0" aria-hidden="true" />
-                      <span class="leading-none">{panel.usage.exact ? '' : '~'}{formatBytes(panel.usage.estimated_bytes)}</span>
-                    </span>
-                  </div>
+                  <span class="text-app-micro text-app-fg-muted">Member since {accountMemberSince}</span>
                 </div>
               {/if}
-
-              {#if panel.health.error || panel.sessionError}
-                <p class="settings-panel-alert">
-                  {panel.sessionError ?? panel.health.error}
-                </p>
-              {/if}
-            {/if}
           </div>
 
           {#if currentUser && isUsernameAccount(currentUser)}
@@ -8667,28 +8504,15 @@ const getStatIcon = getItemIcon;
                 <span>Theme</span>
               </span>
               <div class="settings-prefs__segment" role="radiogroup" aria-label="Theme">
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={preferences.theme !== 'oled'}
-                  class="settings-prefs__segment-btn"
-                  class:settings-prefs__segment-btn--on={preferences.theme !== 'oled'}
-                  onclick={() => {
-                    setPreference('theme', 'dark');
-                    void hapticLight();
-                  }}
-                >DARK</button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={preferences.theme === 'oled'}
-                  class="settings-prefs__segment-btn"
-                  class:settings-prefs__segment-btn--on={preferences.theme === 'oled'}
-                  onclick={() => {
-                    setPreference('theme', 'oled');
-                    void hapticLight();
-                  }}
-                >OLED</button>
+                {#each ['light', 'dark', 'oled'] as theme}
+                  <button type="button" role="radio" aria-checked={preferences.theme === theme}
+                    class="settings-prefs__segment-btn"
+                    class:settings-prefs__segment-btn--on={preferences.theme === theme}
+                    onclick={() => {
+                      setPreference('theme', theme as Required<AppPreferences>['theme']);
+                      void hapticLight();
+                    }}>{theme === 'light' ? 'Paper' : theme === 'dark' ? 'Dark' : 'OLED'}</button>
+                {/each}
               </div>
             </div>
 
@@ -9299,7 +9123,12 @@ const getStatIcon = getItemIcon;
   <div class="app-stage flex-1 flex flex-col min-h-0 w-full relative overflow-hidden">
   {#if currentUser && desktop.current && !isNativeApp()}
     <div class="desk-column">
-      <TrainingDesk today={REAL_TODAY_STR} logs={weekLogs} account={accountDisplayName}
+      <TrainingDesk active={showOverview ? 'Overview'
+        : currentView === 'stats' ? ({ history: 'History', body: 'Body', tracked: 'Metrics' })[statsTab]
+        : currentView === 'routines_menu' ? 'Routines'
+        : currentView === 'edit_stats' ? 'Metrics'
+        : currentView === 'track' ? '' : 'Schedule'}
+        today={REAL_TODAY_STR} logs={weekLogs} account={accountDisplayName}
         busy={starterBusy || workoutState === 'active' || finishSyncPending || !['track','stats'].includes(currentView)}
         plan={preloadedRoutineList.find(row => row.id === activeRoutineId)?.name ?? 'No routine selected'}
         navigate={navigateDesk} select={reviewDay} />
@@ -9316,7 +9145,7 @@ const getStatIcon = getItemIcon;
       weight={bodyReadings.length ? formatBodyMass(bodyReadings[0].weight_kg, preferences.body_units) : ''}
       navigate={navigateDesk} select={reviewDay} offline={offlineMode} />
   {:else if currentUser}
-  <div class:desk-editor={desktop.current && !isNativeApp() && currentView !== 'track'} class="app-stage-sticky app-stack-gap shrink-0 flex flex-col">
+  <div class:desk-editor={currentView !== 'track'} class="app-stage-sticky app-stack-gap shrink-0 flex flex-col">
   <!-- Week box: collapsible header + compact day strip -->
   <div
     class="week-calendar-swipe rounded-xl border border-app-outline-subtle bg-app-surface-1 overflow-hidden"
@@ -9326,12 +9155,13 @@ const getStatIcon = getItemIcon;
       disabled: () => weekCalendarLocked,
     }}
   >
-    <div class="flex items-center gap-2 min-h-8 px-2 py-1.5 border-b border-app-outline-subtle bg-app-surface-0 text-app-micro tracking-[1px]">
+    <div class="day-masthead">
+      <strong>[Lift Tracker]</strong>
       <button
         type="button"
         title="Account and settings"
         aria-label="Account and settings"
-        class="w-8 h-8 shrink-0 rounded-md bg-emerald-950/40 flex items-center justify-center hover:bg-emerald-900/40 transition"
+        class="avatar-control w-8 h-8 shrink-0 rounded-md bg-emerald-950/40 flex items-center justify-center hover:bg-emerald-900/40 transition"
         onclick={(e) => { e.stopPropagation(); openSettingsPanel(); }}
       >
         {#key avatarSeed}
@@ -9343,13 +9173,13 @@ const getStatIcon = getItemIcon;
           type="button"
           class="flex-1 flex items-center gap-2 min-w-0 py-0.5 -my-0.5 px-1 rounded-md transition-colors {weekCalendarLocked ? 'text-app-fg-disabled cursor-default' : 'text-app-fg-muted hover:text-app-fg-secondary-strong hover:bg-app-surface-2'}"
           onclick={toggleWeekCalendar}
-          disabled={weekCalendarLocked}
+          disabled={weekCalendarLocked || !activeRoutineId}
           aria-expanded={!weekCalendarDisplayCollapsed}
           aria-disabled={weekCalendarLocked}
           title={weekCalendarLocked ? 'Week calendar locked during workout' : weekCalendarCollapsed ? 'Expand week' : 'Collapse week'}
         >
           <span class="min-w-0 flex-1 truncate text-left leading-none font-bold text-app-fg-secondary-strong pointer-events-none">{weekBarLabel}</span>
-          {#if !weekCalendarLocked}
+          {#if !weekCalendarLocked && activeRoutineId}
             {#if weekCalendarDisplayCollapsed}
               <ChevronDown class="app-icon-small shrink-0 text-app-fg-secondary pointer-events-none" aria-hidden="true" />
             {:else}
@@ -9361,21 +9191,8 @@ const getStatIcon = getItemIcon;
           {#if offlineMode}
             <span class="offline-chip" role="status" title="Showing saved data — changes sync when you're back online">OFFLINE</span>
           {/if}
-          <HeaderClock />
-          <button
-            type="button"
-            class="db-io-dot-btn"
-            aria-label={offlineMode ? 'Offline — account and backend' : 'Account and settings'}
-            title="Account and settings"
-            onclick={openSettingsPanel}
-          >
-            <span
-              class="db-io-dot"
-              class:db-io-dot--active={dbIoFlash && !offlineMode}
-              class:db-io-dot--offline={offlineMode}
-              aria-hidden="true"
-            ></span>
-          </button>
+          <span class="db-io-dot" class:db-io-dot--active={dbIoFlash && !offlineMode}
+            class:db-io-dot--offline={offlineMode} aria-hidden="true"></span>
         </span>
       </div>
     </div>
@@ -9405,6 +9222,7 @@ const getStatIcon = getItemIcon;
             {#each weekDayData as data (data.dayInfo.key)}
               {@const d = data.dayInfo}
               <button 
+                aria-pressed={data.isSelected} aria-current={data.isRealToday ? "date" : undefined}
                 class="day-btn aspect-square w-full flex flex-col items-center justify-center gap-0 rounded-md text-app-micro font-bold tracking-wide border-none bg-transparent text-app-fg-disabled hover:text-app-fg-primary relative origin-center {data.dynamicClasses}"
                 onclick={() => selectDate(d.date)}
                 disabled={workoutState === 'active'}
@@ -9436,8 +9254,8 @@ const getStatIcon = getItemIcon;
     </div>
   </div>
 
-  {#if ctaBarVisible}
-    <div class="app-stage-cta shrink-0">
+  {#if ctaBarVisible && currentView === 'track' && workoutState === 'active'}
+    <div class="app-stage-cta live-actions shrink-0">
       {@render ctaBar(ctaBarEditorDisabled)}
     </div>
   {/if}
@@ -9524,7 +9342,7 @@ const getStatIcon = getItemIcon;
     {:else if templates.length === 0 && !activeRoutineId}
       <!-- First-run guide: one clear next action with just enough context to make the builder feel familiar. -->
       <div class="first-run-onboarding">
-        <div class="first-run-onboarding__mark"><Dumbbell class="size-7" aria-hidden="true" /></div>
+        <div class="starter-print" aria-hidden="true">[Lift Tracker]</div>
         <div class="first-run-onboarding__heading">
           <p>GETTING STARTED</p>
           <h1>Start your first week</h1>
@@ -9645,13 +9463,6 @@ const getStatIcon = getItemIcon;
       {@const workoutCrossVisible = showWorkoutHeaderCross()}
       {@const headerSkipped = headerSurfaceStatus === 'skipped'}
       {@const showHeaderTimers = headerTimerInDom}
-      {@const headerTimerTheme = headerSkipped
-        ? 'tpl-workout-timer--skipped'
-        : headerSurfaceStatus === 'green'
-          ? 'tpl-workout-timer--green'
-          : headerSurfaceStatus === 'yellow'
-            ? 'tpl-workout-timer--yellow'
-            : 'tpl-workout-timer--neutral'}
       {@const liveTplForColor = dispTemplate?.id ? templates.find((t) => t.id === dispTemplate.id) : null}
       {@const dispTplColorHex = getTemplateColor(
         typeof liveTplForColor?.color === 'number'
@@ -9665,117 +9476,44 @@ const getStatIcon = getItemIcon;
       {#if templateSaveError}
         <p class="text-app-micro text-red-300 leading-snug px-2.5 py-2 rounded-lg border border-red-900/50 bg-red-950/30">{templateSaveError}</p>
       {/if}
-      <div
-        class="tpl-header status-surface status-surface--prompt rounded-lg px-3 py-1 flex flex-col gap-0.5 {headerSurfaceStatus === 'green'
-          ? 'status-surface--green'
-          : headerSurfaceStatus === 'yellow'
-            ? 'status-surface--yellow'
-            : headerSkipped
-              ? 'status-surface--skipped'
-              : 'status-surface--neutral'} {isFuture ? 'opacity-80' : ''}"
-      >
-        <div class="text-center leading-none">
-          <div class="workout-label-row text-xs uppercase tracking-[1.5px] {headerSkipped ? 'w-fg-skipped' : headerSurfaceStatus === 'green' ? 'w-fg-green' : headerSurfaceStatus === 'yellow' ? 'w-fg-yellow' : 'text-app-fg-muted'}">
-            <span class="workout-label-text">{workoutLabel}</span>
-            <span
-              class="workout-tick-slot"
-              class:workout-tick-slot--visible={workoutTickVisible || workoutCrossVisible}
-              aria-hidden={!workoutTickVisible && !workoutCrossVisible}
-            >
-              {#if workoutCrossVisible}
-                <X class="workout-complete-tick w-fg-skipped" strokeWidth={2.5} />
-              {:else if workoutTickVisible}
-                <Check
-                  class="workout-complete-tick {tickStatus === 'green' ? 'w-fg-green' : 'w-fg-yellow'}"
-                  strokeWidth={2.5}
-                />
-              {/if}
-            </span>
-          </div>
+      {#key selectedDateStr}
+      <section class="session-print" class:running={showHeaderTimers} class:live-dial={workoutExercisesEditable} aria-label={workoutLabel}
+        use:horizontalSwipe={{ onSwipeLeft: goNextDay, onSwipeRight: goPrevDay, disabled: () => weekCalendarLocked }}>
+        <div class="session-caption">
+          <i style:background={dispTplColorHex}></i>
+          {headerSkipped ? 'SKIPPED' : workoutLabel}
+          {#if workoutCrossVisible}<X size={14} />{:else if workoutTickVisible}<Check size={14} />{/if}
         </div>
-        <div class="tpl-header-body">
-          <div class="tpl-header-toolbar min-h-[3.25rem] shrink-0 w-full">
-            <div class="tpl-toolbar-side tpl-toolbar-side--start">
-              {#if showHeaderEditActions}
-                <button
-                  type="button"
-                  class="w-10 h-10 rounded-md shrink-0 flex items-center justify-center border bg-transparent self-center hover:bg-app-surface-2 hover:text-app-fg-primary {headerSurfaceStatus === 'green' ? 'w-hdr-icon-green' : headerSurfaceStatus === 'yellow' ? 'w-hdr-icon-yellow' : headerSurfaceStatus === 'skipped' ? 'w-hdr-icon-skipped' : 'border-app-outline-subtle text-app-fg-muted'}"
-                  onclick={() => enterRoutineBuilder()}
-                  title="Routine editor"
-                ><CalendarDays class="app-icon-nav" /></button>
-              {/if}
-              {#if showHeaderTimers}
-                <span
-                  class="tpl-workout-timer tpl-workout-timer--min shrink-0 {headerTimerTheme} {headerTimerShown ? 'tpl-workout-timer--visible' : ''}"
-                  aria-hidden={!headerTimerShown}
-                >{headerTimerMinutes}</span>
-              {/if}
-            </div>
-            <div class="tpl-name-stack inline-flex flex-col items-stretch min-w-0 max-w-full gap-[3px]">
-              <span class="tpl-name min-w-0 text-xl font-semibold tracking-tight leading-none text-center {headerSkipped ? 'w-fg-skipped' : headerSurfaceStatus === 'green' ? 'w-fg-green' : headerSurfaceStatus === 'yellow' ? 'w-fg-yellow' : 'text-app-fg-primary'}">[ {dispTemplate?.name || 'Workout'} ]</span>
-              {#if dispTemplate}
-                <div
-                  class="tpl-name-color-segs flex gap-[1px] h-[3px] w-full shrink-0"
-                  style="--tpl-underline-color: {dispTplColorHex}"
-                  aria-hidden="true"
-                >
-                  {#each Array(6) as _, i}
-                    <div
-                      class="tpl-name-color-seg flex-1 min-w-0 rounded-[1px]"
-                      style="--seg-i: {i}"
-                    ></div>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-            <div class="tpl-toolbar-side tpl-toolbar-side--end">
-              {#if showHeaderTimers}
-                <span
-                  class="tpl-workout-timer tpl-workout-timer--sec shrink-0 {headerTimerTheme} {headerTimerShown ? 'tpl-workout-timer--visible' : ''}"
-                  aria-hidden={!headerTimerShown}
-                >{headerTimerSecondsPart}</span>
-              {/if}
-              {#if showHeaderEditActions}
-                <button
-                  type="button"
-                  class="w-10 h-10 rounded-md shrink-0 flex items-center justify-center border bg-transparent self-center hover:bg-app-surface-2 hover:text-app-fg-primary {headerSurfaceStatus === 'green' ? 'w-hdr-icon-green' : headerSurfaceStatus === 'yellow' ? 'w-hdr-icon-yellow' : headerSurfaceStatus === 'skipped' ? 'w-hdr-icon-skipped' : 'border-app-outline-subtle text-app-fg-muted'}"
-                  onclick={() => openTemplateEditor()}
-                  title="Edit Exercises"
-                ><Pencil class="app-icon-nav" /></button>
-              {/if}
-            </div>
+        <h1 title={dispTemplate?.name}>{dispTemplate?.name || 'Workout'}</h1>
+        {#if showHeaderTimers}
+          <div class="session-time" class:visible={headerTimerShown} aria-hidden={!headerTimerShown}>{headerTimerMinutes}<span>:</span>{headerTimerSecondsPart}</div>
+        {/if}
+        <div class="session-details">
+          {#if !useHistorical && isUntouchedDay}No sets logged
+          {:else if !useHistorical && isPerfectDay}Targets met
+          {:else}{exCount} {exCount === 1 ? 'exercise' : 'exercises'} · {setCount} sets{estTime && !showHeaderTimers ? ' · ~' + estTime : ''}{/if}
+        </div>
+        {#if showHeaderEditActions}
+          <div class="print-tools">
+            <button type="button" onclick={() => enterRoutineBuilder()} title="Routine editor" aria-label="Routine editor"><CalendarDays size={18}/></button>
+            <button type="button" onclick={() => openTemplateEditor()} title="Edit Exercises" aria-label="Edit exercises"><Pencil size={17}/></button>
           </div>
-          <div class="tpl-header-slot">
-            {#if !useHistorical && isUntouchedDay}
-              <span class="untouched-badge">NO SETS LOGGED</span>
-            {:else if !useHistorical && isPerfectDay}
-              <span class="perfect-day-badge">TARGETS MET</span>
-            {:else}
-              <div class="tpl-header-meta text-xs uppercase tracking-wide leading-none {headerSkipped ? 'w-fg-skipped-muted' : headerSurfaceStatus === 'green' ? 'w-fg-green' : headerSurfaceStatus === 'yellow' ? 'w-fg-yellow' : 'text-app-fg-muted'}">
-                {exCount} {exCount === 1 ? 'EXERCISE' : 'EXERCISES'} · {workoutState === 'active' && isViewingToday ? setCounts.done + ' / ' : ''}{setCount} SETS{estTime ? ` • ~${estTime}` : ''}
-              </div>
-            {/if}
-          </div>
-          {#if useHistorical}
-            <div class="h-1 w-full w-bg-green rounded-[1px] shrink-0"></div>
-          {:else}
-            {@const progressCounts = setCounts}
-            <div class="flex gap-[1px] h-1 w-full shrink-0">
-            {#each Array(progressCounts.total) as _, i}
-              <div
-                class="tpl-progress-seg flex-1 rounded-[1px]"
-                class:tpl-progress-seg--lit={i < progressCounts.done}
-                style={i < progressCounts.done ? `background-color: ${progressBarColor}` : undefined}
-              ></div>
+        {/if}
+        {#if workoutExercisesEditable}
+          <SetDial logged={setCounts.done} total={setCounts.total} />
+        {:else if showHeaderTimers}
+          <div class="print-progress" aria-hidden="true">
+            {#each Array(setCounts.total) as _, i}
+              <span class:lit={useHistorical || i < setCounts.done}></span>
             {/each}
-            </div>
-          {/if}
-        </div>
-      </div>
+          </div>
+        {/if}
+      </section>
+      {/key}
       </div>
 
       {#if workoutExercisesEditable && setCounts.done === 0}
-        <p class="set-guide">Tap a set to edit reps. Hold to log the target.</p>
+        <p class="set-guide">Tap a set to edit. Hold to log the target.</p>
       {/if}
       <!-- Exercises in one shared box separated by horizontal dividers, with list numbers on left (like editor list) -->
       <!-- Outer scroll scroller; card border lives on a non-overflow shell so radius corners aren't clipped. -->
@@ -9824,7 +9562,7 @@ const getStatIcon = getItemIcon;
             <div
               class={`exercise-index w-6 flex-shrink-0 flex items-center justify-center rounded-sm text-app-micro font-medium status-surface ${exSurfaceClass} ${(hasActiveRestThis || isFadingToRestThis) ? (isFadingToRestThis ? 'transition-colors duration-1000 ' : '') + '!bg-orange-800 text-orange-400' : ''} ${exRed ? 'text-current' : 'text-app-fg-secondary'}`}
             >
-              {index + 1}
+              {String(index + 1).padStart(2, '0')}
             </div>
             <div class="flex-1 min-w-0 flex flex-col gap-1.5 {hasActiveRestThis ? 'text-orange-200' : ''}">
               <div class="ex-top flex justify-between gap-3 {isTimeEx ? 'ex-top--time items-center' : 'items-start'}">
@@ -9851,7 +9589,7 @@ const getStatIcon = getItemIcon;
                 </div>
                 <div class="ex-meta text-xs mt-0.5 tracking-wide transition-colors {isFadingToRestThis ? 'duration-1000' : ''} {exRed ? 'w-fg-skipped-muted' : (hasActiveRestThis || isFadingToRestThis) ? 'text-orange-400' : 'text-app-fg-secondary'}">
                   {#if exercise.exercise_type === 'reps'}
-                    {exercise.target_sets} × {exercise.target_reps} reps{exercise.increment ? ` · +${displayIncrementKg} kg` : ''}
+                    {exercise.target_sets} × {exercise.target_reps} reps{exercise.increment ? ` · +${displayIncrementKg} kg` : ''}
                     {#if shownWeight !== null && loggedEx?.weight_after > shownWeight} · Next {loggedEx.weight_after} kg{/if}
                   {:else}
                     {exercise.target_sets}× {exercise.target_minutes}m {exercise.target_seconds.toString().padStart(2, '0')}s{exercise.increment ? ` +${exercise.increment}s` : ''}
@@ -9937,6 +9675,11 @@ const getStatIcon = getItemIcon;
 
             <!-- sets lane: set boxes crossfade to the rest progress bar during the 1s fade-to-orange -->
             <div class="workout-set-lane relative w-full">
+              {#if !workoutExercisesEditable && !hasLog && !headerSkipped && !useHistorical}
+                <div class="planned-sets" aria-hidden="true">
+                  {#each Array(exercise.target_sets) as _}<i></i>{/each}
+                </div>
+              {:else}
               <!-- Set boxes layer (crossfades out during fade/rest) -->
               <div
                 class="relative transition-opacity duration-300"
@@ -9959,6 +9702,7 @@ const getStatIcon = getItemIcon;
                         {@const isFutureLocked = isFutureSetLockedByOrder(exercise.id, s, false)}
                         {@const canLogThisSet = isSetUnlockedForLogging(exercise.id, s, false)}
                         <div
+                          class:next-set={workoutExercisesEditable && upcoming?.exercise.id === exercise.id && upcoming?.index === s}
                           class="set-bubble relative h-9 rounded-md flex flex-col items-center justify-center overflow-hidden text-app-micro status-surface
                             {setBubbleSkipped
                               ? 'set-bubble--empty status-surface--skipped'
@@ -10098,7 +9842,8 @@ const getStatIcon = getItemIcon;
                           {@const isFutureLocked = isFutureSetLockedByOrder(exercise.id, s, true)}
                           {@const canLogThisSet = isSetUnlockedForLogging(exercise.id, s, true)}
                           <div
-                            class="set-bubble relative h-9 rounded-md flex flex-col items-center justify-center overflow-hidden text-app-micro status-surface
+                            class:next-set={workoutExercisesEditable && upcoming?.exercise.id === exercise.id && upcoming?.index === s}
+                          class="set-bubble relative h-9 rounded-md flex flex-col items-center justify-center overflow-hidden text-app-micro status-surface
                               {setBubbleSkipped
                                 ? 'set-bubble--empty status-surface--skipped'
                                 : bubbleStatus === 'empty'
@@ -10140,6 +9885,7 @@ const getStatIcon = getItemIcon;
                 {/if}
               </div>
 
+              {/if}
               <!-- Rest progress bar layer (crossfades in) -->
               {#if hasActiveRestThis || isFadingToRestThis}
                 {@const s = activeRestSetIndex ?? 0}
@@ -10220,7 +9966,7 @@ const getStatIcon = getItemIcon;
 
   {:else if currentView === 'swap_template'}
     <!-- Routine editor: assign templates to full SMTWTFS week -->
-    <div class="bg-app-surface-1 border border-app-outline-subtle rounded-xl p-3 space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
+    <div class="editor-sheet bg-app-surface-1 border border-app-outline-subtle rounded-xl p-3 space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
       <div class="flex items-center gap-2 border-b border-app-outline-subtle pb-2 min-h-8">
         <button
           type="button"
@@ -10243,7 +9989,7 @@ const getStatIcon = getItemIcon;
           onclick={() => openRoutinesMenu()}
         >
           <List class="app-icon-small shrink-0" />
-          <span class="shrink-0">MY ROUTINES</span>
+          <span class="shrink-0">Routines</span>
         </button>
       </div>
       <div
@@ -10252,14 +9998,14 @@ const getStatIcon = getItemIcon;
           : 'justify-center'}"
       >
         <span
-          class="text-app-micro uppercase tracking-[2px] text-app-fg-muted leading-none shrink-0 {activeRoutineIsReadonly
+          class="schedule-help text-app-caption text-app-fg-muted leading-snug {activeRoutineIsReadonly
             ? 'text-left'
             : 'text-center'}"
         >
           {#if activeRoutineIsReadonly}
             {builderScheduleMode === 'cycle' ? 'CYCLE OVERVIEW' : 'WEEK OVERVIEW'}
           {:else}
-            {builderScheduleMode === 'cycle' ? 'TAP A DAY TO ASSIGN' : 'CLICK DAY TO ASSIGN'}
+            Select a day, then choose a workout
           {/if}
         </span>
         {#if activeRoutineIsReadonly}
@@ -10316,15 +10062,15 @@ const getStatIcon = getItemIcon;
               <button
                 type="button"
                 class="flex flex-col items-center gap-0.5 shrink-0 min-w-10 transition-all duration-150"
-                onclick={() => { builderEditingDay = i; }}
+                aria-pressed={isDaySelected} onclick={() => { builderEditingDay = i; }}
                 aria-label={`Cycle day ${i + 1}`}
               >
                 <div class="text-app-micro font-medium leading-none flex items-center gap-0.5 {isDaySelected ? 'text-app-fg-primary' : isCycleToday ? 'text-emerald-400' : 'text-app-fg-muted'}">
                   D{i + 1}{#if isCycleToday}<span class="size-1 rounded-full bg-emerald-400"></span>{/if}
                 </div>
                 <div
-                  class="w-10 aspect-square rounded-lg flex items-center justify-center transition-all duration-150 {isDaySelected ? (dayColor ? '' : 'bg-white') : (dayColor ? '' : 'border border-app-outline hover:border-app-outline-strong')} {isDaySelected ? '' : 'scale-90'}"
-                  style={dayColor ? `background-color: ${dayColor};` : isDaySelected ? 'background-color: white;' : ''}
+                  class="day-choice w-10 aspect-square rounded-lg flex items-center justify-center transition-all duration-150 {isDaySelected ? (dayColor ? '' : 'bg-white') : (dayColor ? '' : 'border border-app-outline hover:border-app-outline-strong')} {isDaySelected ? '' : 'scale-90'}"
+                  class:chosen={isDaySelected} style:--workout-color={dayColor ?? 'var(--app-outline-strong)'}
                 >
                   {#if dayAssignedId}
                     <DayIcon class={isDaySelected ? 'app-icon-nav' : 'app-icon-control'} strokeWidth={ITEM_ICON_STROKE} style={isDaySelected && dayColor ? 'color: color-mix(in srgb, ' + dayColor + ' 20%, black)' : 'color: black'} />
@@ -10393,12 +10139,12 @@ const getStatIcon = getItemIcon;
           <button
             type="button"
             class="flex flex-col items-center gap-0.5 transition-all duration-150"
-            onclick={() => { builderEditingDay = i; }}
+            aria-pressed={isDaySelected} onclick={() => { builderEditingDay = i; }}
           >
             <div class="text-app-micro font-medium leading-none {isDaySelected ? 'text-app-fg-primary' : 'text-app-fg-secondary'}">{d}</div>
             <div
-              class="w-full aspect-square rounded-lg flex items-center justify-center transition-all duration-150 {isDaySelected ? (dayColor ? '' : 'bg-white') : (dayColor ? '' : 'border border-app-outline hover:border-app-outline-strong')} {isDaySelected ? '' : 'scale-90'}"
-              style={dayColor ? `background-color: ${dayColor};` : isDaySelected ? 'background-color: white;' : ''}
+              class="day-choice w-full aspect-square rounded-lg flex items-center justify-center transition-all duration-150 {isDaySelected ? (dayColor ? '' : 'bg-white') : (dayColor ? '' : 'border border-app-outline hover:border-app-outline-strong')} {isDaySelected ? '' : 'scale-90'}"
+              class:chosen={isDaySelected} style:--workout-color={dayColor ?? 'var(--app-outline-strong)'}
             >
               {#if hasTemplate}
                 <DayIcon class={isDaySelected ? 'app-icon-nav' : 'app-icon-control'} strokeWidth={ITEM_ICON_STROKE} style={iconStyle} />
@@ -10490,7 +10236,7 @@ const getStatIcon = getItemIcon;
               <button
                 type="button"
                 class="w-6 h-8 shrink-0 flex items-center justify-center border rounded-md text-app-micro font-medium leading-none transition-colors {isSelected ? '' : 'bg-app-surface-1 border-app-outline-subtle text-app-fg-secondary hover:border-app-outline hover:text-app-fg-secondary-strong'}"
-                style={isSelected ? `background-color: color-mix(in srgb, white 15%, #141414); border-color: white; color: white;` : ''}
+                style={isSelected ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary);` : ''}
                 title={isRealAssigned ? 'Assigned' : undefined}
                 aria-label={isRealAssigned ? `Assigned template ${index + 1}` : `Template ${index + 1}`}
                 onclick={() => {
@@ -10506,7 +10252,7 @@ const getStatIcon = getItemIcon;
               </button>
               <div
                 class="flex-1 h-8 min-w-0 px-1.5 border rounded-md text-xs flex items-center transition-colors cursor-pointer hover:bg-app-surface-2 {isSelected ? '' : 'bg-app-surface-0 border-app-outline-subtle hover:bg-app-surface-1 hover:border-app-outline'}"
-                style={isSelected ? `background-color: color-mix(in srgb, white 10%, #0d0d0d); border-color: white; color: white;` : ''}
+                style={isSelected ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary);` : ''}
                 role="button"
                 tabindex="0"
                 onclick={() => assignTemplateToBuilderDay(template.id)}
@@ -10522,7 +10268,7 @@ const getStatIcon = getItemIcon;
                     <TplIcon class="size-2.5 text-black/80" strokeWidth={ITEM_ICON_STROKE} />
                   </span>
                   {#if editingRoutineTemplateNameId === template.id}
-                    <span class="shrink-0" style={isSelected ? `color: white` : `color: #aaa`}>[</span>
+                    <span class="shrink-0" style={isSelected ? `color: var(--app-fg-primary)` : `color: var(--app-fg-secondary)`}>[</span>
                     <input
                       type="text"
                       autocomplete="off"
@@ -10542,16 +10288,16 @@ const getStatIcon = getItemIcon;
                         }
                       }}
                       class="font-medium bg-transparent border-0 p-0 m-0 focus:outline-none focus:ring-0 text-xs uppercase flex-1 min-w-0 truncate leading-none"
-                      style={isSelected ? `color: white` : `color: #aaa`}
+                      style={isSelected ? `color: var(--app-fg-primary)` : `color: var(--app-fg-secondary)`}
                     />
-                    <span class="shrink-0" style={isSelected ? `color: white` : `color: #aaa`}>]</span>
+                    <span class="shrink-0" style={isSelected ? `color: var(--app-fg-primary)` : `color: var(--app-fg-secondary)`}>]</span>
                   {:else}
                     <span
                       class="font-medium truncate leading-none flex-1 min-w-0 select-none"
                       role="button"
                       tabindex="0"
                       aria-label="Rename template {template.name}"
-                      style={isSelected ? `color: white` : `color: #aaa`}
+                      style={isSelected ? `color: var(--app-fg-primary)` : `color: var(--app-fg-secondary)`}
                       title="Tap to rename"
                       onclick={(e) => {
                         // Selected row: single tap on the name renames it
@@ -10572,20 +10318,20 @@ const getStatIcon = getItemIcon;
                           beginRoutineTemplateNameEdit(template.id);
                         }
                       }}
-                    >[ {template.name} ]</span>
+                    >{template.name}</span>
                   {/if}
                   {#if !isEmpty}
                     {@const exCount = template.exercises.length}
-                    <span class="text-app-micro shrink-0 px-1.5 py-0.5 rounded-md border leading-none" style={isSelected ? `background-color: color-mix(in srgb, white 20%, #1e1e1e); border-color: white; color: white;` : `background-color: var(--app-surface-3); border-color: var(--app-outline); color: #aaa;`}>{exCount} EXERCISE{exCount === 1 ? '' : 'S'}</span>
+                    <span class="text-app-micro shrink-0 px-1.5 py-0.5 rounded-md border leading-none" style={isSelected ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary);` : `background-color: var(--app-surface-3); border-color: var(--app-outline); color: #aaa;`}>{exCount} EXERCISE{exCount === 1 ? '' : 'S'}</span>
                   {:else}
-                    <span class="text-app-micro shrink-0 px-1.5 py-0.5 rounded-md border leading-none" style={isSelected ? `background-color: color-mix(in srgb, white 20%, #1e1e1e); border-color: white; color: white;` : `background-color: var(--app-surface-3); border-color: var(--app-outline); color: #aaa;`}>EMPTY</span>
+                    <span class="text-app-micro shrink-0 px-1.5 py-0.5 rounded-md border leading-none" style={isSelected ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary);` : `background-color: var(--app-surface-3); border-color: var(--app-outline); color: #aaa;`}>EMPTY</span>
                   {/if}
                   {#if isSelected && !activeRoutineIsReadonly}
                     <button
                       type="button"
                       data-no-drag
                       class="w-6 h-6 shrink-0 flex items-center justify-center rounded-md border transition-colors"
-                      style={`background-color: color-mix(in srgb, white 20%, #1e1e1e); color: white; border-color: white;`}
+                      style={`background-color: var(--app-surface-1); color: var(--app-fg-primary); border-color: var(--app-outline);`}
                       title="Edit template"
                       onmousedown={(e) => e.stopPropagation()}
                       onclick={(e) => {
@@ -10614,7 +10360,7 @@ const getStatIcon = getItemIcon;
                       type="button"
                       data-no-drag
                       class="w-6 h-6 shrink-0 flex items-center justify-center rounded-md border transition-colors"
-                      style={`background-color: color-mix(in srgb, white 20%, #1e1e1e); color: white; border-color: white;`}
+                      style={`background-color: var(--app-surface-1); color: var(--app-fg-primary); border-color: var(--app-outline);`}
                       title="View template (read-only)"
                       onmousedown={(e) => e.stopPropagation()}
                       onclick={(e) => {
@@ -10661,16 +10407,7 @@ const getStatIcon = getItemIcon;
           <ArrowLeft class="app-icon-control" />
         </button>
         <div class="flex-1 min-w-0">
-          <div class="text-app-caption font-medium tracking-[0.14em] text-app-fg-secondary leading-none">STATS</div>
-          <div class="text-app-micro text-app-fg-disabled leading-none mt-1 tabular-nums">
-            {#if statsTab === 'tracked'}
-              {trackedStats.length} tracked
-            {:else if statsTab === 'body'}
-              {bodyReadings.length} weigh-ins
-            {:else}
-              {historyEntries.length} logged
-            {/if}
-          </div>
+          <h1 class="page-heading">Progress</h1>
         </div>
         {#if statsTab === 'tracked'}
           <button
@@ -10680,7 +10417,7 @@ const getStatIcon = getItemIcon;
             title="Edit stats"
           >
             <Pencil class="app-icon-small shrink-0" />
-            <span>EDIT</span>
+            <span>Edit</span>
           </button>
         {:else if statsTab === 'body'}
           <button
@@ -10694,7 +10431,7 @@ const getStatIcon = getItemIcon;
             title="Sex, birthday and height"
           >
             <User class="app-icon-small shrink-0" />
-            <span>PROFILE</span>
+            <span>Profile</span>
           </button>
         {/if}
       </div>
@@ -10707,7 +10444,7 @@ const getStatIcon = getItemIcon;
           class="stats-tabs__btn"
           class:stats-tabs__btn--on={statsTab === 'tracked'}
           onclick={() => selectStatsTab('tracked')}
-        >TRACKED STATS</button>
+        >Metrics</button>
         <button
           type="button"
           role="tab"
@@ -10715,7 +10452,7 @@ const getStatIcon = getItemIcon;
           class="stats-tabs__btn"
           class:stats-tabs__btn--on={statsTab === 'body'}
           onclick={() => selectStatsTab('body')}
-        >BODY</button>
+        >Body</button>
         <button
           type="button"
           role="tab"
@@ -10723,7 +10460,7 @@ const getStatIcon = getItemIcon;
           class="stats-tabs__btn"
           class:stats-tabs__btn--on={statsTab === 'history'}
           onclick={() => selectStatsTab('history')}
-        >WORKOUT HISTORY</button>
+        >History</button>
       </div>
 
       {#if statSaveError}
@@ -10739,13 +10476,15 @@ const getStatIcon = getItemIcon;
       <div class="stats-screen__body flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar p-2.5 space-y-2">
       {#if trackedStats.length === 0}
         <div class="stats-empty flex flex-col items-center justify-center gap-3 py-12 px-4 text-center border border-dashed border-app-outline-subtle rounded-lg bg-app-surface-0">
-          <div class="text-xs text-app-fg-muted leading-snug">No stats yet.<br />Track weight, sleep, or anything you log often.</div>
+          <div class="metric-print" aria-hidden="true"></div>
+          <h2>Track a metric</h2>
+          <p>Choose a number you want to follow, like hours of sleep or daily steps.</p>
           <button
             type="button"
             class="h-8 px-3 border border-app-outline bg-app-surface-1 text-app-micro font-medium tracking-wide rounded-md text-app-fg-secondary-strong hover:border-app-outline-strong hover:text-app-fg-primary"
             onclick={openStatsEditor}
           >
-            CREATE STAT
+            Add metric
           </button>
         </div>
       {:else}
@@ -11166,8 +10905,10 @@ const getStatIcon = getItemIcon;
           </div>
         {:else if historyEntries.length === 0}
           <div class="history-state">
-            <History class="app-icon-nav text-app-fg-disabled" aria-hidden="true" />
-            <span>No finished workouts yet.<br />Finish a session and it will appear here.</span>
+            <div class="metric-print history-print" aria-hidden="true"></div>
+            <h2>Workout history</h2>
+            <p>Finish your first session to see your sets, loads and personal records here.</p>
+            <button onclick={exitStatsView}>Back to training</button>
           </div>
         {:else}
           <div class="history-list">
@@ -11279,7 +11020,7 @@ const getStatIcon = getItemIcon;
     </div>
 
   {:else if currentView === 'edit_stats'}
-    <div class="bg-app-surface-1 border border-app-outline-subtle rounded-xl p-3 space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
+    <div class="editor-sheet bg-app-surface-1 border border-app-outline-subtle rounded-xl p-3 space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
       <div class="flex items-center gap-2 border-b border-app-outline-subtle pb-2 min-h-8">
         <button
           type="button"
@@ -11432,7 +11173,7 @@ const getStatIcon = getItemIcon;
                 <button
                   type="button"
                   class="w-6 h-8 shrink-0 flex items-center justify-center border rounded-md text-app-micro font-medium leading-none transition-colors {isSelected ? '' : 'bg-app-surface-1 border-app-outline-subtle text-app-fg-secondary hover:border-app-outline hover:text-app-fg-secondary-strong'}"
-                  style={isSelected ? `background-color: color-mix(in srgb, white 15%, #141414); border-color: white; color: white` : ''}
+                  style={isSelected ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary)` : ''}
                   onclick={() => {
                     if (statRowDragged) return;
                     selectDraftStat(stat.id);
@@ -11442,7 +11183,7 @@ const getStatIcon = getItemIcon;
                 </button>
                 <div
                   class="flex-1 h-8 min-w-0 px-1.5 border rounded-md text-xs flex items-center cursor-pointer transition-colors {isSelected ? '' : 'bg-app-surface-0 border-app-outline-subtle hover:bg-app-surface-1 hover:border-app-outline'}"
-                  style={isSelected ? `background-color: color-mix(in srgb, white 8%, #0d0d0d); border-color: white; color: white` : ''}
+                  style={isSelected ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary)` : ''}
                   role="button"
                   tabindex="0"
                   aria-pressed={isSelected}
@@ -11703,7 +11444,7 @@ const getStatIcon = getItemIcon;
   {:else if currentView === 'edit_template'}
     {@const templateEditorColor = getTemplateColor(draftTemplateColor)}
     {@const TemplateEditorIcon = getItemIcon(draftTemplateIcon)}
-    <div class="bg-app-surface-1 border border-app-outline-subtle rounded-xl p-3 space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
+    <div class="editor-sheet bg-app-surface-1 border border-app-outline-subtle rounded-xl p-3 space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
       <div class="flex items-center gap-2 border-b border-app-outline-subtle pb-2 min-h-8">
         <button
           type="button"
@@ -11719,7 +11460,7 @@ const getStatIcon = getItemIcon;
           <input
             autocomplete="off"
             class="w-full h-8 bg-app-canvas border text-xs font-medium uppercase text-center px-2 rounded-md outline-none placeholder:text-app-fg-disabled"
-            style={`border-color: ${templateEditorColor}; color: ${templateEditorColor}; transition: none;`}
+            style={`box-shadow: inset 4px 0 ${templateEditorColor};`}
             placeholder="Template name"
             disabled={!editingTemplate}
             use:clampedTemplateNameProp={{
@@ -11735,7 +11476,7 @@ const getStatIcon = getItemIcon;
             type="button"
             bind:this={templateIconBtnEl}
             class="w-8 h-8 rounded-md bg-app-canvas border flex items-center justify-center"
-            style="border-color: {templateEditorColor}; color: {templateEditorColor}; transition: none;"
+            style="border-color: var(--app-outline); color:var(--app-fg-primary)"
             onclick={() => {
               showTemplateIconPicker = !showTemplateIconPicker;
               if (showTemplateIconPicker) showTemplateColorPicker = false;
@@ -11748,7 +11489,7 @@ const getStatIcon = getItemIcon;
             type="button"
             bind:this={templateColorBtnEl}
             class="w-8 h-8 rounded-md bg-app-canvas border flex items-center justify-center relative"
-            style="border-color: {templateEditorColor}; transition: none;"
+            style="border-color: var(--app-outline)"
             onclick={() => {
               showTemplateColorPicker = !showTemplateColorPicker;
               if (showTemplateColorPicker) showTemplateIconPicker = false;
@@ -11851,7 +11592,7 @@ const getStatIcon = getItemIcon;
                   <button
                     type="button"
                     class="w-6 h-8 shrink-0 flex items-center justify-center border rounded-md text-app-micro font-medium leading-none transition-colors {isSelected ? '' : 'bg-app-surface-1 border-app-outline-subtle text-app-fg-secondary hover:border-app-outline hover:text-app-fg-secondary-strong'}"
-                    style={isSelected ? `background-color: color-mix(in srgb, white 15%, #141414); border-color: white; color: white` : ''}
+                    style={isSelected ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary)` : ''}
                     onclick={() => {
                       if (exerciseRowDragged) return;
                       selectExercise(exercise.id);
@@ -11861,7 +11602,7 @@ const getStatIcon = getItemIcon;
                   </button>
                   <div 
                     class="flex-1 h-8 min-w-0 px-1.5 border rounded-md text-xs flex items-center cursor-pointer transition-colors {isSelected ? '' : 'bg-app-surface-0 border-app-outline-subtle hover:bg-app-surface-1 hover:border-app-outline'}"
-                    style={isSelected ? `background-color: color-mix(in srgb, white 8%, #0d0d0d); border-color: white; color: white` : ''}
+                    style={isSelected ? `background-color: var(--selected-fill); border-color: var(--selected-line); color: var(--app-fg-primary)` : ''}
                     role="button"
                     tabindex="0"
                     aria-pressed={isSelected}
@@ -11871,9 +11612,9 @@ const getStatIcon = getItemIcon;
                   >
                     <div class="flex items-center gap-1 min-w-0 flex-1">
                       {#if exercise.exercise_type === 'reps'}
-                        <Dumbbell class="app-icon-small shrink-0" style={isSelected ? 'color: white' : 'color: #aaa'} />
+                        <Dumbbell class="app-icon-small shrink-0" style={isSelected ? 'color: var(--app-accent)' : 'color: var(--app-fg-muted)'} />
                       {:else}
-                        <Timer class="app-icon-small shrink-0" style={isSelected ? 'color: white' : 'color: #aaa'} />
+                        <Timer class="app-icon-small shrink-0" style={isSelected ? 'color: var(--app-accent)' : 'color: var(--app-fg-muted)'} />
                       {/if}
                       {#if editingExerciseNameId === exercise.id}
                         <input
@@ -12123,6 +11864,7 @@ const getStatIcon = getItemIcon;
                       <button
                         type="button"
                         class="relative z-10 h-7 flex items-center justify-center gap-1 text-app-micro font-black tracking-[0.1em] transition-colors {isReps ? 'text-black' : 'text-app-fg-muted hover:text-app-fg-secondary-strong'}"
+                        aria-pressed={isReps}
                         onclick={() => switchDraftExerciseType(ex, 'reps')}
                       >
                         <Dumbbell class="app-icon-small" strokeWidth={ITEM_ICON_STROKE} />
@@ -12131,6 +11873,7 @@ const getStatIcon = getItemIcon;
                       <button
                         type="button"
                         class="relative z-10 h-7 flex items-center justify-center gap-1 text-app-micro font-black tracking-[0.1em] transition-colors {!isReps ? 'text-black' : 'text-app-fg-muted hover:text-app-fg-secondary-strong'}"
+                        aria-pressed={!isReps}
                         onclick={() => switchDraftExerciseType(ex, 'time')}
                       >
                         <Timer class="app-icon-small" strokeWidth={ITEM_ICON_STROKE} />
@@ -12399,7 +12142,7 @@ const getStatIcon = getItemIcon;
       {/if}
     </div>
   {:else if currentView === 'routines_menu'}
-    <div class="bg-app-surface-1 border border-app-outline-subtle rounded-xl p-3 space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
+    <div class="editor-sheet bg-app-surface-1 border border-app-outline-subtle rounded-xl p-3 space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
       <RoutinesMenu
         onBack={closeRoutinesMenu}
         onEditRoutine={handleEditRoutineFromMenu}
@@ -12419,49 +12162,27 @@ const getStatIcon = getItemIcon;
   </div>
   {/key}
   </div>
+  {#if ctaBarVisible && currentView === 'track' && workoutState !== 'active'}
+    <div class="app-stage-cta">{@render ctaBar(ctaBarEditorDisabled)}</div>
+  {/if}
   {:else if !bootOverlayVisible}
     <div class="auth-screen">
-      <section class="auth-story" aria-label="Lift Tracker overview">
-        <div class="auth-story__brand">
-          <span class="auth-story__mark"><Dumbbell class="app-icon-control" aria-hidden="true" /></span>
-          <span>LIFT<span class="auth-story__brand-light">TRACKER</span></span>
-          <span class="auth-story__version">v{APP_VERSION}</span>
+      <section class="imprint" aria-label="Lift Tracker overview">
+        <header><h1>[Lift Tracker]</h1><a href="/api" target="_blank" rel="noreferrer">Data API ↗</a></header>
+        <div class="press-print" aria-hidden="true">
+          <img src="/plates.webp" alt="" width="1200" height="960" fetchpriority="high" />
+          <span>V. {APP_VERSION}</span><i></i>
         </div>
-        <div class="auth-story__copy">
-          <p class="auth-story__eyebrow"><span></span> OPEN SOURCE · ANDROID + WEB</p>
-          <h1>Plan the week.<br /><em>Track every set.</em></h1>
-          <p class="auth-story__description">
-            Build a weekly routine or a rolling cycle. Log sets on your phone and review your progress here.
-          </p>
+        <div class="imprint-caption">
+          <h2>Training log</h2><small>ANDROID &nbsp; / &nbsp; WEB</small>
+          <p>Plan a week or build a cycle. Log each set and see how your lifts change over time.</p>
         </div>
-        <div class="auth-preview" aria-hidden="true">
-          <div class="auth-preview__top"><span>EXAMPLE · WEEK 06</span><span>WORKOUT LOG</span></div>
-          <div class="auth-preview__days">
-            <span class="auth-preview__day auth-preview__day--done">M</span>
-            <span class="auth-preview__day">T</span>
-            <span class="auth-preview__day auth-preview__day--done">W</span>
-            <span class="auth-preview__day">T</span>
-            <span class="auth-preview__day auth-preview__day--today">F</span>
-            <span class="auth-preview__day auth-preview__day--rest">S</span>
-            <span class="auth-preview__day auth-preview__day--rest">S</span>
-          </div>
-          <div class="auth-preview__rule"></div>
-          <div class="auth-preview__lift"><span>BACK SQUAT</span><span>3 <small>SETS</small></span></div>
-          <div class="auth-preview__chart"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><svg viewBox="0 0 320 46" preserveAspectRatio="none"><path d="M0 38 C24 35 28 29 50 32 S78 33 96 25 S128 32 145 22 S171 25 191 18 S226 24 243 12 S276 20 294 8 S312 12 320 3" /></svg></div>
-          <div class="auth-preview__bottom"><span>LOAD · KG</span><strong>80 → 92.5</strong></div>
-        </div>
-        <div class="auth-story__foot"><span>ROUTINES</span><span>·</span><span>WORKOUT LOG</span><span>·</span><a href="/api" target="_blank" rel="noreferrer">DEVELOPER API ↗</a></div>
       </section>
-
       <section class="auth-form-column" aria-label="Sign in or create an account">
-      <div class="auth-mobile-brand">
-        <div class="auth-mobile-brand__icon"><Dumbbell class="size-7 text-app-fg-secondary-strong" aria-hidden="true" /></div>
-        <div class="auth-mobile-brand__wordmark"><b>LIFT</b><span>TRACKER</span></div>
-      </div>
       <div class="auth-form-heading">
 
-        <h2>{authMode === 'signup' ? 'Create your account' : 'Sign in to your account'}</h2>
-        <p>{authMode === 'signup' ? 'Sync routines and workout history across devices.' : 'Pick up where you left off.'}</p>
+        <h2>{authMode === 'signup' ? 'Create account' : 'Welcome back'}</h2>
+        <p>{authMode === 'signup' ? 'Keep your training log in sync across devices.' : 'Pick up where you left off.'}</p>
       </div>
 
       <div class="auth-panel-card rounded-xl border border-app-outline-subtle bg-app-surface-1 overflow-hidden">
@@ -12482,7 +12203,7 @@ const getStatIcon = getItemIcon;
               aria-pressed={authMode === 'signup'}
               onclick={() => setAuthMode('signup')}
             >
-              SIGN UP
+              Sign up
             </button>
             <button
               type="button"
@@ -12491,7 +12212,7 @@ const getStatIcon = getItemIcon;
               aria-pressed={authMode === 'signin'}
               onclick={() => setAuthMode('signin')}
             >
-              SIGN IN
+              Sign in
             </button>
           </div>
         </div>
@@ -12583,7 +12304,7 @@ const getStatIcon = getItemIcon;
                 {#if signingIn}
                   <RefreshCw class="app-icon-control shrink-0 animate-spin" aria-hidden="true" />
                 {:else}
-                  {authMode === 'signup' ? 'CREATE ACCOUNT' : 'SIGN IN'}
+                  {authMode === 'signup' ? 'Create account →' : 'Sign in →'}
                 {/if}
               </button>
               {#if authCrossfadeShowFeedback}
@@ -12625,18 +12346,6 @@ const getStatIcon = getItemIcon;
   {/if}
   </div>
 
-  <div class="app-footer flex items-baseline justify-center gap-x-1 text-center text-app-micro tracking-[0.5px] text-app-fg-muted shrink-0 leading-none">
-    <a
-      href="https://github.com/Kono-o/lift-tracker"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="hover:text-app-fg-secondary-strong active:text-app-fg-primary transition-colors"
-      aria-label="Lift Tracker source code on GitHub"
-      title="View Lift Tracker on GitHub"
-    >
-      LIFT-TRACKER v{APP_VERSION} — All rights reserved by Arya.
-    </a>
-  </div>
 
 </div>
 

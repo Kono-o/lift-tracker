@@ -245,35 +245,28 @@
   <div class="flex gap-2">
     <button type="button" class="body-action body-action--go" onclick={onMeasure} disabled={!canMeasure}>
       <Scale class="app-icon-control" />
-      <span>{canMeasure ? 'MEASURE' : 'LOADING…'}</span>
+      <span>{canMeasure ? 'Use scale' : 'Loading…'}</span>
     </button>
     <button type="button" class="body-action" onclick={onAddManual} title="Type in a weigh-in">
       <Plus class="app-icon-control" />
-      <span>MANUAL</span>
+      <span>Enter weight</span>
     </button>
   </div>
 
   {#if rows.length === 0}
-    <div class="flex flex-col items-center gap-2.5 rounded-lg border border-dashed border-app-outline-subtle bg-app-surface-0 px-4 py-8 text-center">
+    <div class="body-empty flex flex-col items-center gap-2.5 rounded-lg border border-dashed border-app-outline-subtle bg-app-surface-0 px-4 py-8 text-center">
       <span class="w-9 h-9 rounded-lg border border-app-outline-subtle bg-app-canvas flex items-center justify-center text-app-fg-muted">
         <Bluetooth class="app-icon-control" />
       </span>
-      <div class="text-xs leading-snug text-app-fg-secondary">
-        The scale sends weight, pulse and — on hardware that measures it — body resistance. Everything else here is calculated from those plus your profile.
-      </div>
-      <div class="max-w-[22rem] text-app-micro leading-snug text-app-fg-disabled">
-        Every value is tagged: SCALE means the hardware reported it, BIA means it came from a real resistance reading, DERIVED means weight, height, age and sex only.
-      </div>
-      <div class="max-w-[22rem] text-app-micro leading-snug text-app-fg-disabled">
-        No Bluetooth on this device? Use MANUAL and type in what the display shows.
-      </div>
+      <h2>Log your first weigh-in</h2>
+      <p class="text-sm text-app-fg-secondary">Enter a weight or pair a compatible Bluetooth scale. Your profile helps estimate body composition.</p>
       {#if profileMissing}
         <button
           type="button"
           class="mt-1 h-8 px-3 rounded-md border border-app-outline bg-app-surface-1 text-app-micro font-medium tracking-wide text-app-fg-secondary-strong hover:border-app-outline-strong hover:text-app-fg-primary"
           onclick={onEditProfile}
         >
-          SET UP PROFILE
+          Set up profile
         </button>
       {/if}
     </div>
@@ -495,19 +488,19 @@
 
   .body-action:hover {
     border-color: var(--app-outline-strong);
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .body-action--go {
-    background: #fff;
-    border-color: #fff;
-    color: #000;
+    background: var(--app-fg-primary);
+    border-color: var(--app-fg-primary);
+    color: var(--app-canvas);
   }
 
   .body-action--go:hover:not(:disabled) {
-    background: #e4e4e7;
+    background: var(--app-fg-secondary-strong);
     border-color: var(--app-outline-strong);
-    color: #000;
+    color: var(--app-canvas);
   }
 
   .body-action:disabled {
@@ -519,7 +512,7 @@
     flex-shrink: 0;
     height: 1.75rem;
     padding: 0 var(--space-2-5);
-    border-radius: 999px;
+    border-radius: var(--box-radius);
     border: 1px solid var(--app-outline-subtle);
     background: var(--app-canvas);
     font-size: var(--type-micro);
@@ -536,13 +529,13 @@
   }
 
   .body-pill--on {
-    background: #fff;
-    border-color: #fff;
-    color: #000;
+    background: var(--app-fg-primary);
+    border-color: var(--app-fg-primary);
+    color: var(--app-canvas);
   }
 
   .body-pill--on:hover {
-    color: #000;
+    color: var(--app-canvas);
   }
 
   .body-row {

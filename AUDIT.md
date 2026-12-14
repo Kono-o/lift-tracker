@@ -12,15 +12,17 @@ This pass covers phone logging, planning, account access, sharing and data expor
 | Planning | Delayed saves could cross a schedule switch. New accounts had to build a library first. | Serialize saves, align cycles to the selected day and offer an editable three-day starter. |
 | Desktop | A stretched gym view left high-value planning actions buried. | Add a desktop dashboard and navigation for editing, review and body measurements. |
 | Access | Multiple login paths made the username contract inconsistent. | Keep username and password in the client and enforce the internal account format for new registrations. |
+| Visual consistency | Account controls, workout tiles and editors used different shapes. Fixed colors lost contrast in light mode. | Use a shared 10 px corner radius, inset segments, theme-aware labels and separate Paper, Dark and OLED treatments. |
+| Settings | A slow connection delayed account controls. | Render identity immediately and check connectivity only while settings are visible. |
 | Sharing | Profile data and exports need separate access rules. | Publish totals only by explicit opt-in. Require a verified session and owner filters for exports. |
 
 ## Verification
 
-Reproduce the checks using the [project guide](README.md). Browser tests use Chrome and a local Supabase fixture. They cover 320, 360, 412 and 448 CSS-pixel widths, a short viewport with reduced motion, reload recovery, interrupted completion, timed sets, desktop navigation, scheduling, share metadata, PNG output and API paging. Database tests use disposable PostgreSQL via PGlite with a minimal Auth schema. They exercise setup, incremental migration, access across accounts, revoked sharing, late writes and progression. Scale checks use recorded or simulated inputs.
+Reproduce the checks using the [project guide](README.md). Browser tests use Chrome and a local Supabase fixture. They cover 320, 360, 412 and 448 CSS-pixel widths, a short viewport with reduced motion, reload recovery, interrupted completion, timed sets, desktop navigation, scheduling, share metadata, PNG output, API paging, theme switching, account controls during a service outage and the exercise editor. Database tests use disposable PostgreSQL via PGlite with a minimal Auth schema. They exercise setup, incremental migration, access across accounts, revoked sharing, late writes and progression. Scale checks use recorded or simulated inputs.
 
 ### Results on this branch
 
-- Svelte checks passed with zero errors and warnings. All 21 unit tests, 42 scale checks, four browser scenarios and the database checks passed.
+- Svelte checks passed with zero errors and warnings. All 21 unit tests, 42 scale checks, five browser scenarios and the database checks passed.
 - The hosted build includes the Linux x64 share-image renderer. The adapter warns about optional binaries for other platforms. Capacitor generates the single-page fallback over the prerendered index.
 - A clean export passed npm ci, type checks, the Capacitor build, plugin sync and Android debug assembly without release credentials. A release dry run correctly refused to proceed without signing configuration. The main debug APK passed signature verification.
 - npm audit reported zero known vulnerabilities after upgrading the toolchain, Android bridge and sanitizer. The npm overrides select patched glob and tar versions for build tools. Review these overrides when upgrading Capacitor and the Vercel adapter.

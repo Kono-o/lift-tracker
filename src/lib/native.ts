@@ -13,17 +13,7 @@ export async function initNativeShell(): Promise<void> {
 	if (!isNativeApp() || nativeShellReady) return;
 	nativeShellReady = true;
 
-	const [{ StatusBar, Style }, { Keyboard }] = await Promise.all([
-		import('@capacitor/status-bar'),
-		import('@capacitor/keyboard'),
-	]);
-
-	try {
-		await StatusBar.setStyle({ style: Style.Dark });
-		await StatusBar.setBackgroundColor({ color: '#000000' });
-	} catch {
-		/* Status bar APIs vary by platform/version */
-	}
+	const { Keyboard } = await import('@capacitor/keyboard');
 
 	try {
 		await Keyboard.setAccessoryBarVisible({ isVisible: false });
@@ -31,4 +21,17 @@ export async function initNativeShell(): Promise<void> {
 		/* iOS-only */
 	}
 
+}
+
+export async function applyChrome(paper: boolean) {
+	const color = paper ? '#f3f2ec' : '#101113';
+	document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+	if (!isNativeApp()) return;
+	try {
+		const { StatusBar, Style } = await import('@capacitor/status-bar');
+		await StatusBar.setStyle({ style: paper ? Style.Light : Style.Dark });
+		await StatusBar.setBackgroundColor({ color });
+	} catch {
+		// Android may draw edge-to-edge and ignore a requested bar color.
+	}
 }

@@ -233,7 +233,7 @@
 
   .device-board__scan:hover:not(:disabled) {
     background: var(--app-surface-2);
-    color: #fff;
+    color: var(--app-fg-primary);
     border-color: var(--app-outline-strong);
   }
 

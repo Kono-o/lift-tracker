@@ -43,7 +43,7 @@
 	{#if message}<p role="status">{message}</p>{/if}
 </section>
 <style>
-	section{padding:14px;border:1px solid var(--app-outline);border-radius:12px;font-size:14px}
+	section{padding:14px;border:1px solid var(--app-outline);border-radius:var(--box-radius);font-size:14px}
 	p{font-size:13px;color:var(--app-fg-secondary);margin:6px 0;overflow-wrap:anywhere;user-select:text}
-	div{display:flex;gap:8px;flex-wrap:wrap}button,a{display:grid;place-items:center;min-height:44px;padding:0 12px;background:var(--app-surface-3);border-radius:9px}
+	div{display:flex;gap:8px;flex-wrap:wrap}button,a{display:grid;place-items:center;min-height:44px;padding:0 12px;background:var(--app-surface-3);border-radius:var(--box-radius)}
 </style>

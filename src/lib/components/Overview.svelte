@@ -20,9 +20,10 @@
   const dateLabel = (date: Date) => date.toLocaleDateString('en-US',{month:'short',day:'numeric'});
 </script>
 <main>
-  <header>
-    <div><small>{cycle} {offline ? ' · OFFLINE' : ''}</small><h1>{plan}</h1></div>
-    <button class="primary" onclick={() => navigate('Schedule')}>Edit schedule <ArrowUpRight size={17}/></button>
+  <header class="desk-print">
+    <div><small>{cycle} {offline ? ' · OFFLINE' : ''}</small><h1>{plan}</h1>
+      <button class="primary" onclick={() => navigate('Schedule')}>Edit schedule <ArrowUpRight size={17}/></button>
+    </div>
   </header>
   <section>
     <h2>Next seven days</h2>
@@ -74,15 +75,20 @@
 <style>
   main{overflow:auto;display:flex;flex-direction:column;gap:18px;min-height:0;padding:8px 8px 20px 0}
   main > *{flex-shrink:0}header,.axis,.entry{display:flex;justify-content:space-between;align-items:center;gap:12px}
-  h1{font-size:clamp(30px,3.6vw,52px);line-height:1.1;letter-spacing:-.045em;font-weight:550;overflow-wrap:anywhere}
+  .desk-print{padding:24px 30px;min-height:192px}
+  .desk-print>div{max-width:62%}
+  .desk-print::after{inset:-40% -4% -40% 45%}
+  .desk-print small{color:var(--blueprint)}
+  .desk-print .primary{background:var(--ink);color:var(--paper);border-radius:var(--box-radius);margin-top:20px}
+  h1{font-size:clamp(30px,3.6vw,52px);line-height:1.1;letter-spacing:-.063em;font-weight:550;overflow-wrap:anywhere}
   h2{font-size:21px;font-weight:550;letter-spacing:-.02em}
   small{font:11px var(--font-mono);text-transform:uppercase;letter-spacing:.09em;color:var(--app-fg-secondary)}
-  section{padding:22px;background:var(--app-surface-1);border:1px solid var(--app-outline);border-radius:18px;min-width:0}
-  .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:16px}
-  .week button{display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px 10px;border-radius:11px;background:var(--app-surface-2);border:1px solid var(--app-outline)}
-  .week button.today{border-color:var(--app-accent)}
-  b{font-variant-numeric:tabular-nums;font-size:26px;font-weight:500}
-  .week i{width:100%;height:4px;background:var(--tint);border-radius:1px;margin:8px 0 2px}
+  section{padding:20px 22px;background:var(--app-surface-1);border-radius:var(--box-radius);min-width:0}
+  .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin-top:16px}
+  .week button{display:flex;flex-direction:column;gap:6px;text-align:left;padding:10px 12px;border-left:1px solid var(--app-outline)}
+  .week button.today{background:var(--app-accent);border-radius:var(--box-radius);color:var(--app-canvas)} .week .today small{color:var(--app-canvas)}
+  b{font:30px var(--matrix)}
+  .week i{width:8px;height:8px;background:var(--tint);border-radius:50%;margin:4px 0 0}
   .week i.rest{opacity:.3;background:repeating-linear-gradient(90deg,var(--tint) 0 3px,transparent 3px 7px)}
   .week span{font-size:13px;overflow:hidden;max-width:100%;white-space:nowrap;text-overflow:ellipsis}
   .summary{display:grid;grid-template-columns:1.65fr 1fr;gap:18px}
@@ -93,8 +99,8 @@
   .plot i{display:block;width:100%;background:var(--app-accent);border-radius:3px 3px 0 0}
   .plot i.empty{background:var(--app-outline-strong)}
   .link,.primary{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--app-accent);margin-top:auto;min-height:42px;white-space:nowrap}
-  .primary{padding:0 18px;border-radius:12px;background:var(--app-fg-primary);color:var(--app-canvas);font-weight:650}
+  .primary{padding:0 18px;border-radius:var(--box-radius);background:var(--app-fg-primary);color:var(--app-canvas);font-weight:650}
   .entry{width:100%;border-top:1px solid var(--app-outline);padding:14px 0 4px;text-align:left}
   .entry strong{flex:1;color:var(--app-fg-primary);font-weight:500}
-  button:hover{filter:brightness(1.3)}.week button:hover,.plot button:hover,.entry:hover{background:var(--app-surface-3)}
+  button:hover{filter:brightness(1.3)}.week button:not(.today):hover,.plot button:hover,.entry:hover{background:var(--app-surface-3)}
 </style>

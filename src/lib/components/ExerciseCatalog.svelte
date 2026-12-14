@@ -733,7 +733,7 @@
   .catalog-close:hover {
     border-color: var(--app-outline-strong);
     background: var(--app-surface-3);
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .catalog-filters {
@@ -860,7 +860,7 @@
 
   .catalog-reset:hover {
     border-color: var(--app-outline-strong);
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .catalog-banner {
@@ -1003,7 +1003,7 @@
     display: inline-flex;
     align-items: center;
     border: 1px solid var(--app-outline);
-    border-radius: 999px;
+    border-radius: var(--box-radius);
     padding: var(--space-0-5) var(--space-1-5);
     font-size: var(--type-micro);
     font-weight: 600;
@@ -1090,7 +1090,7 @@
 
   .catalog-retry:hover {
     border-color: var(--app-outline-strong);
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .catalog-load-more {
@@ -1111,7 +1111,7 @@
 
   .catalog-load-more:hover:not(:disabled) {
     border-color: var(--app-outline-strong);
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .catalog-load-more:disabled {
@@ -1165,7 +1165,7 @@
 
   .catalog-back:hover {
     border-color: var(--app-outline-strong);
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .catalog-detail__heading {
@@ -1289,7 +1289,7 @@
   }
 
   .catalog-section--attribution a:hover {
-    color: #fff;
+    color: var(--app-fg-primary);
   }
 
   .catalog-license-link {

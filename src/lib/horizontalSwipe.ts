@@ -23,7 +23,8 @@ export function horizontalSwipe(node: HTMLElement, options: HorizontalSwipeOptio
 	}
 
 	function onPointerDown(e: PointerEvent) {
-		if (opts.disabled?.() || e.button !== 0) return;
+		suppressClick = false;
+		if (!e.isPrimary || opts.disabled?.() || e.button !== 0) return;
 		startX = e.clientX;
 		startY = e.clientY;
 		tracking = true;

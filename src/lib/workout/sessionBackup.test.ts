@@ -63,3 +63,9 @@ describe('judgeBackup', () => {
 		expect(judgeBackup(base, ctx('2026-12-05', base.savedAt!, 'u2'))).toBe('foreign');
 	});
 });
+
+it('round trips unsynced corrections, drops invalid loads and rejects impossible dates', () => {
+	const draft = { ...base, unsynced: true, weights: { a:0, b:22.5, c:-3, d:501, e:'42' } };
+	expect(parseBackup(JSON.stringify(draft))).toMatchObject({ unsynced:true, weights:{a:0,b:22.5} });
+	expect(parseBackup(JSON.stringify({ ...draft, date:'2026-02-29' }))).toBeNull();
+});

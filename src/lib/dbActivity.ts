@@ -1,4 +1,4 @@
-import { PUBLIC_SUPABASE_URL } from '$env/static/public';
+import { PUBLIC_SUPABASE_URL } from '$lib/publicConfig';
 
 type DbActivityListener = () => void;
 

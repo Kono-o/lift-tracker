@@ -9,8 +9,7 @@
  */
 import { createClient } from '@supabase/supabase-js';
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$env/static/public';
-import { env } from '$env/dynamic/private';
+import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$lib/publicConfig';
 
 const NO_SESSION = { auth: { autoRefreshToken: false, persistSession: false } } as const;
 
@@ -36,7 +35,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const { error: rpcErr } = await userClient.rpc('delete_own_account');
 	if (!rpcErr) return json({ ok: true });
 
-	const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+	const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 	if (!serviceRoleKey) {
 		console.error('[delete-account] RPC failed and no service role key configured', rpcErr);
 		return json({ error: 'Account deletion is unavailable right now.' }, { status: 503 });

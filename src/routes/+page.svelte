@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import Overview from '$lib/components/Overview.svelte';
+  import { formatBodyMass } from '$lib/units';
+  import TrainingDesk from '$lib/components/TrainingDesk.svelte';
+  import ProfileSharing from '$lib/components/ProfileSharing.svelte';
+  import { nextSet } from '$lib/workout/nextSet';
+  import { starterRoutine } from '$lib/workout/starter';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { fade, slide } from 'svelte/transition';
   import {
     listItemSlideIn,
@@ -30,8 +37,8 @@
     type OngoingTimerBackup,
     type PendingRestBackup,
   } from '$lib/workout/sessionBackup';
-  import { PUBLIC_SUPABASE_URL } from '$env/static/public';
-  import { db, supabase, canChangePassword, formatAccountError, formatAuthError, formatDbError, getAuthDisplayName, getAuthRedirectError, isTemplateAssignable, isUsernameAccount, isWorkoutInProgress, MAX_PASSWORD_LEN, MAX_USERNAME_LEN, sanitizePasswordInput, sanitizeUsernameInput, validateEmail, validatePassword, validateUsername, DEFAULT_PREFERENCES, applyExerciseOverride, resolveRoutineTemplateForDate, type Template, type Exercise, type TrackedStat, type StatLogSnapshotRow, type WorkoutHistory, type RoutineWithOwner, type UserRoutineListItem, type ActiveRoutinePlan, type AppPreferences, type ExerciseOverride, type CatalogExerciseDetail } from '$lib/db';
+  import { PUBLIC_SUPABASE_URL } from '$lib/publicConfig';
+  import { db, supabase, canChangePassword, formatAccountError, formatAuthError, formatDbError, getAuthDisplayName, isTemplateAssignable, isUsernameAccount, isWorkoutInProgress, MAX_PASSWORD_LEN, MAX_USERNAME_LEN, sanitizePasswordInput, sanitizeUsernameInput, validatePassword, validateUsername, DEFAULT_PREFERENCES, applyExerciseOverride, resolveRoutineTemplateForDate, type Template, type Exercise, type TrackedStat, type StatLogSnapshotRow, type WorkoutHistory, type RoutineWithOwner, type UserRoutineListItem, type ActiveRoutinePlan, type AppPreferences, type ExerciseOverride, type CatalogExerciseDetail } from '$lib/db';
   import GeneratedAvatar from '$lib/components/GeneratedAvatar.svelte';
   import HeaderClock from '$lib/components/HeaderClock.svelte';
   import RoutinesMenu from '$lib/components/RoutinesMenu.svelte';
@@ -129,7 +136,6 @@
     Minus,
     LockKeyhole,
     LogOut,
-    Mail,
     Pause,
     Pencil,
     Play,
@@ -242,7 +248,7 @@ const getStatIcon = getItemIcon;
   function refreshTodayIfNeeded() {
     // Never roll the day over under a live session: its sets, timer and final
     // log all belong to the day it started on.
-    if (workoutState === 'active' || finishSyncPending || sessionDayPinPending) return;
+    if (workoutState === 'active' || finishSyncPending || skipSyncPending || sessionDayPinPending) return;
     const now = new Date();
     const nextStr = toDateStr(now);
     if (nextStr === REAL_TODAY_STR) return;
@@ -251,12 +257,19 @@ const getStatIcon = getItemIcon;
     if (wasViewingPreviousToday) {
       selectedDate = startOfLocalDay(now);
     }
+    workoutState = 'idle';
+    resetHeaderWorkoutTimer();
+    resetHeaderTimerDisplay();
+    todayLog = null;
+    if (wasViewingPreviousToday) viewedLog = null;
+    const owner = currentUser?.id;
     // The new day may already have a log (another device, or a session crossing midnight).
     if (currentUser) {
       db.getLogForDate(nextStr)
         .then((log) => {
-          if (REAL_TODAY_STR !== nextStr) return;
+          if (REAL_TODAY_STR !== nextStr || owner !== currentUser?.id || workoutState !== 'idle') return;
           todayLog = log;
+          resolveSessionAfterLoad();
           weekLogs = { ...weekLogs, [nextStr]: log };
           if (selectedDateStr === nextStr) viewedLog = log;
         })
@@ -338,8 +351,8 @@ const getStatIcon = getItemIcon;
   let remindersSyncKey = '';
   /** Re-register weekly reminders when their schedule changes (native only). */
   $effect(() => {
-    if (!notificationsAvailable()) return;
-    const key = `${preferences.workout_reminders === true}|${preferences.reminder_time}|${(preferences.reminder_days ?? []).join(',')}`;
+    if (!notificationsAvailable() || isAuthLoading || (currentUser && !hasInitialLoad)) return;
+    const key = `${currentUser?.id}|${preferences.workout_reminders === true}|${preferences.reminder_time}|${(preferences.reminder_days ?? []).join(',')}`;
     if (key === remindersSyncKey) return;
     remindersSyncKey = key;
     void syncWorkoutReminders(
@@ -347,6 +360,7 @@ const getStatIcon = getItemIcon;
       preferences.reminder_time,
       preferences.reminder_days ?? [],
     ).then((ok) => {
+      if (key !== remindersSyncKey) return;
       if (!ok && preferences.workout_reminders === true) {
         preferences = { ...preferences, workout_reminders: false };
         queuePreferencesSave();
@@ -375,12 +389,20 @@ const getStatIcon = getItemIcon;
         'Notification permission was denied. Allow notifications for Lift Tracker in Android settings.';
       return;
     }
+    if (key === 'workout_reminders' && !preferences.reminder_days.length) {
+      setPreference('reminder_days', [TODAY_WEEKDAY]);
+    }
     setPreference(key, true);
     void hapticLight();
   }
 
   function toggleReminderDay(day: number) {
     const current = new Set(preferences.reminder_days ?? []);
+    if (current.size === 1 && current.has(day)) {
+      notificationPermissionHint = 'Choose at least one day or turn reminders off.';
+      return;
+    }
+    notificationPermissionHint = null;
     if (current.has(day)) current.delete(day);
     else current.add(day);
     setPreference('reminder_days', [...current].sort((a, b) => a - b));
@@ -710,9 +732,10 @@ const getStatIcon = getItemIcon;
   });
 
   function selectDate(newD: Date) {
+    if (!Number.isFinite(newD.getTime())) return;
     const newKey = toDateStr(newD);
     const oldKey = selectedDateStr;
-    if (newKey !== oldKey) {
+    if (newKey !== oldKey && workoutState !== 'active') {
       activeTimerExerciseId = null;
       activeTimerSetIndex = null;
       countdownSeconds = 0;
@@ -859,7 +882,7 @@ const getStatIcon = getItemIcon;
         next[i] = effectiveAssignmentTemplateId(existing[i] ?? null);
       } else if (seedFromWeek) {
         next[i] = effectiveAssignmentTemplateId(
-          scheduleByDay.get(i % 7)?.template_id ?? null,
+          scheduleByDay.get((TODAY_WEEKDAY + i) % 7)?.template_id ?? null,
         );
       } else {
         next[i] = null;
@@ -880,6 +903,17 @@ const getStatIcon = getItemIcon;
     return ((diff % builderCycleLength) + builderCycleLength) % builderCycleLength;
   }
 
+  // Keep changes in input order, including a switch back to weekly while a cycle is saving.
+  let scheduleQueue = Promise.resolve();
+  function queuePlanWrite(write: () => Promise<void>) {
+    const owner = currentUser?.id;
+    const request = scheduleQueue.then(async () => {
+      if (owner && owner === currentUser?.id) await write();
+    });
+    scheduleQueue = request.catch(() => {});
+    return request;
+  }
+
   async function persistBuilderCyclePlan(snapshot?: {
     length: number;
     anchor: string;
@@ -894,9 +928,10 @@ const getStatIcon = getItemIcon;
     builderCycleSaving = true;
     builderCycleError = null;
     try {
-      await runDbActivityBatch(() =>
-        db.saveRoutineCycle(routineId, length, anchor, slots),
-      );
+      await queuePlanWrite(async () => {
+        await runDbActivityBatch(() => db.saveRoutineCycle(routineId, length, anchor, slots));
+      });
+      if (activeRoutineId !== routineId || builderScheduleMode !== 'cycle') return;
       applyLocalRoutineCycleMeta('cycle', length, anchor, slots);
     } catch (e) {
       console.error('save routine cycle failed', e);
@@ -922,10 +957,14 @@ const getStatIcon = getItemIcon;
       builderEditingDay = builderCycleTodayIndex();
       void persistBuilderCyclePlan();
     } else {
+      if (builderCycleSaveTimer) clearTimeout(builderCycleSaveTimer);
+      builderCycleSaveTimer = null;
       builderScheduleMode = 'weekly';
-      if (activeRoutineId && !activeRoutineId.startsWith('temp-')) {
-        void runDbActivityBatch(() => db.resetRoutineToWeekly(activeRoutineId!))
+      const routineId = activeRoutineId;
+      if (routineId && !routineId.startsWith('temp-')) {
+        void queuePlanWrite(async () => { await runDbActivityBatch(() => db.resetRoutineToWeekly(routineId)); })
           .then(() => {
+            if (routineId !== activeRoutineId || builderScheduleMode !== 'weekly') return;
             applyLocalRoutineCycleMeta('weekly', 7, builderCycleAnchor, []);
             void loadData({ preserveSession: true });
           })
@@ -1042,9 +1081,6 @@ const getStatIcon = getItemIcon;
 
   let isLoading = $state(true);
   let bootMessage = $state('Checking session…');
-  type BootSection = { title: string; lines: string[] };
-  let bootSections = $state<BootSection[]>([]);
-
   function enterRoutineBuilder(opts: { fromWeeklyPlan?: boolean } = {}) {
     if (workoutState === 'active') return;
     if (!opts.fromWeeklyPlan && !showHeaderEditActions) return;
@@ -1104,8 +1140,7 @@ const getStatIcon = getItemIcon;
     bootOverlayVisible = false;
     bootOverlayExiting = false;
     stageRevealActive = true;
-    // A brand-new account has no profile fields at all — this is the moment to ask.
-    maybePromptBodyProfile();
+
   }
 
   let weekCalendarCollapsed = $state(true);
@@ -1134,29 +1169,25 @@ const getStatIcon = getItemIcon;
     collapseWeekCalendar();
   }
 
-  // Auth state (username or email + password via Supabase Auth)
+  // Auth state (username + password via Supabase Auth)
   let currentUser = $state<any>(null);
   let isAuthLoading = $state(true);
   let showBootScreen = $derived(isAuthLoading || (currentUser !== null && isLoading));
   let bootOverlayVisible = $state(true);
   let bootOverlayExiting = $state(false);
-  let bootAccountReveal = $state(false);
   let stageRevealActive = $state(true);
-  const BOOT_ACCOUNT_REVEAL_HOLD_MS = 900;
 
   function onBootOverlayTransitionEnd(e: TransitionEvent) {
     // Complete once on opacity (primary exit); avoid double-fire from transform/filter.
     if (e.propertyName !== 'opacity' || !bootOverlayExiting) return;
     bootOverlayVisible = false;
     bootOverlayExiting = false;
-    bootAccountReveal = false;
   }
 
   $effect(() => {
     if (showBootScreen) {
       bootOverlayVisible = true;
       bootOverlayExiting = false;
-      bootAccountReveal = false;
       // Keep main UI hidden under boot so reveal can animate on exit.
       stageRevealActive = false;
       return;
@@ -1164,7 +1195,6 @@ const getStatIcon = getItemIcon;
     let cancelled = false;
     let revealHoldTimer: ReturnType<typeof setTimeout> | undefined;
     let exitFallbackTimer: ReturnType<typeof setTimeout> | undefined;
-    bootAccountReveal = false;
 
     if (!currentUser) {
       bootOverlayVisible = false;
@@ -1181,10 +1211,7 @@ const getStatIcon = getItemIcon;
     void (async () => {
       await tick();
       if (cancelled) return;
-      await preloadSupabaseBackend();
-      if (cancelled) return;
-      // Hold filled boot card briefly, then crossfade: overlay out + main UI in.
-      bootAccountReveal = true;
+
       revealHoldTimer = setTimeout(() => {
         if (cancelled) return;
         bootOverlayExiting = true;
@@ -1197,9 +1224,8 @@ const getStatIcon = getItemIcon;
           if (cancelled || !bootOverlayExiting) return;
           bootOverlayVisible = false;
           bootOverlayExiting = false;
-          bootAccountReveal = false;
-        }, 520);
-      }, BOOT_ACCOUNT_REVEAL_HOLD_MS);
+        }, 250);
+      }, 0);
     })();
 
     return () => {
@@ -1261,13 +1287,12 @@ const getStatIcon = getItemIcon;
 
   let signingIn = $state(false);
   let authError = $state<string | null>(null);
-  let authSuccess = $state<string | null>(null);
   let authFeedbackExiting = $state(false);
   let authFeedbackEntering = $state(false);
   let authFeedbackExitTimer: ReturnType<typeof setTimeout> | null = null;
   const AUTH_FEEDBACK_CROSSFADE_MS = 240;
 
-  let authFeedbackVisible = $derived(!!(authError || authSuccess));
+  let authFeedbackVisible = $derived(!!(authError));
   let authCrossfadeShowFeedback = $derived(authFeedbackVisible || authFeedbackExiting);
   let authSubmitBtnLit = $derived(
     !authFeedbackVisible || authFeedbackExiting || authFeedbackEntering,
@@ -1277,9 +1302,7 @@ const getStatIcon = getItemIcon;
   );
   let authSubmitReady = $derived.by(() => {
     if (!authPassword) return false;
-    if (authCredentialMethod === 'email') {
-      if (!authEmail.trim()) return false;
-    } else if (!authUsername.trim()) {
+    if (!authUsername.trim()) {
       return false;
     }
     if (authMode === 'signup' && !authConfirmPassword) return false;
@@ -1292,7 +1315,6 @@ const getStatIcon = getItemIcon;
       authFeedbackExitTimer = null;
     }
     authError = null;
-    authSuccess = null;
     authFeedbackExiting = false;
     authFeedbackEntering = false;
   }
@@ -1301,18 +1323,6 @@ const getStatIcon = getItemIcon;
     finishAuthFeedbackExit();
     authError = message;
     if (message) {
-      authSuccess = null;
-      authFeedbackEntering = true;
-      await tick();
-      authFeedbackEntering = false;
-    }
-  }
-
-  async function setAuthSuccess(message: string | null) {
-    finishAuthFeedbackExit();
-    authSuccess = message;
-    if (message) {
-      authError = null;
       authFeedbackEntering = true;
       await tick();
       authFeedbackEntering = false;
@@ -1320,7 +1330,7 @@ const getStatIcon = getItemIcon;
   }
 
   async function clearAuthFeedback() {
-    if (!authError && !authSuccess) return;
+    if (!authError) return;
     if (authFeedbackExiting) return;
     authFeedbackExiting = true;
     await tick();
@@ -1336,9 +1346,8 @@ const getStatIcon = getItemIcon;
   }
 
   let authMode = $state<'signin' | 'signup'>('signup');
-  let authCredentialMethod = $state<'username' | 'email'>('username');
   let authUsername = $state('');
-  let authEmail = $state('');
+  let showPassword = $state(false);
   let authPassword = $state('');
   let authConfirmPassword = $state('');
 
@@ -1709,7 +1718,8 @@ const getStatIcon = getItemIcon;
   const HOLD_DELETE_MS = 800;
 
   const REP_SET_HOLD_MS = 500;
-  const REST_START_DELAY_MS = 1000;
+  const REST_START_DELAY_MS = 350;
+  let restFadeEndsAt = 0;
 
   const HEADER_TIMER_FADE_MS = 450;
   let workoutProgressSaveInFlight = false;
@@ -1717,6 +1727,7 @@ const getStatIcon = getItemIcon;
   /** Bumped on finish/cancel/start so late autosaves cannot overwrite the completed log. */
   let workoutProgressSaveGen = 0;
   /** Keep showing in-memory sets until submitWorkoutSession + loadData finish. */
+  let skipSyncPending = $state(false);
   let finishSyncPending = $state(false);
   const SIGN_OUT_HOLD_MS = 2000;
   const DELETE_ACCOUNT_HOLD_MS = 4000;
@@ -2368,6 +2379,7 @@ const getStatIcon = getItemIcon;
   // Load viewedLog whenever selected date changes (for past/future history)
   $effect(() => {
     if (!currentUser) return;
+    const owner = currentUser.id;
     const key = selectedDateStr;
     if (key === REAL_TODAY_STR) {
       viewedLog = todayLog;
@@ -2380,12 +2392,14 @@ const getStatIcon = getItemIcon;
     viewedLog = null;
     db.getLogForDate(key)
       .then((log) => {
+        if (owner !== currentUser?.id || weekLogs[key] !== undefined) return;
         if (selectedDateStr === key) {
           viewedLog = log;
         }
         weekLogLoadErrors = withoutKey(weekLogLoadErrors, key);
       })
       .catch((err) => {
+        if (owner !== currentUser?.id) return;
         console.error('day log fetch failed', err);
         if (selectedDateStr === key) {
           viewedLog = null;
@@ -2402,6 +2416,7 @@ const getStatIcon = getItemIcon;
   }
 
   async function retrySelectedDayLog() {
+    const owner = currentUser.id;
     const key = selectedDateStr;
     if (key === REAL_TODAY_STR) return;
     weekLogLoadErrors = withoutKey(weekLogLoadErrors, key);
@@ -2421,6 +2436,7 @@ const getStatIcon = getItemIcon;
   // The week dropdown will feel instant because data is already there before opening.
   $effect(() => {
     if (!currentUser) return;
+    const owner = currentUser.id;
     const visible = currentWeekDates;
     const missing: string[] = [];
     for (const d of visible) {
@@ -2446,12 +2462,14 @@ const getStatIcon = getItemIcon;
       const stillMissing = missing.filter((k) => stillVisibleNow.has(k) && !(k in weekLogs));
       if (stillMissing.length === 0) return;
 
+      if (owner !== currentUser?.id) return;
       db.getLogsForDates(stillMissing)
         .then((logsByDate) => {
+          if (owner !== currentUser?.id) return;
           const stillVisible = new Set(currentWeekDates.map((d) => d.key));
           const updates: Record<string, any | null> = {};
           for (const [k, log] of Object.entries(logsByDate)) {
-            if (stillVisible.has(k)) {
+            if (stillVisible.has(k) && !(k in weekLogs)) {
               updates[k] = log;
             }
           }
@@ -3183,17 +3201,29 @@ const getStatIcon = getItemIcon;
       exerciseId: restFadeExerciseId,
       setIndex: restFadeSetIndex,
       targetSeconds,
-      startAt: Date.now(),
+      startAt: restFadeEndsAt,
     };
+  }
+
+  let progressDirty = false;
+  function sessionWeights(template: Template | null | undefined): Record<string, number> {
+    return Object.fromEntries((template?.exercises ?? []).flatMap(ex =>
+      ex.exercise_type === 'reps' && ex.current_weight != null ? [[ex.id, ex.current_weight]] : []));
+  }
+
+  function withSessionWeights(template: Template, weights?: Record<string, number>): Template {
+    if (!weights) return template;
+    return { ...template, exercises: template.exercises.map(ex => {
+      const kg = weights[ex.id];
+      return ex.exercise_type === 'reps' && Number.isFinite(kg) && kg >= 0 && kg <= 500
+        ? { ...ex, current_weight: kg } : ex;
+    }) };
   }
 
   function writeActiveSessionBackup() {
     // Keyed to the session, not the viewed day: browsing history mid-workout must
     // never drop the crash-safe snapshot.
-    if (workoutState !== 'active') {
-      clearActiveSessionBackup();
-      return;
-    }
+    if (finishSyncPending || workoutState !== 'active') return;
     const template = activeWorkoutTemplate ?? activeTemplate;
     const payload: ActiveSessionBackup = {
       v: ACTIVE_SESSION_BACKUP_VERSION,
@@ -3201,6 +3231,8 @@ const getStatIcon = getItemIcon;
       date: REAL_TODAY_STR,
       templateId: template?.id ?? null,
       templateName: template?.name,
+      weights: sessionWeights(template),
+      unsynced: progressDirty,
       trackedReps: { ...trackedReps },
       completedTimers: { ...completedTimers },
       workoutStartedAt: workoutStartedAt ?? Date.now(),
@@ -3275,7 +3307,8 @@ const getStatIcon = getItemIcon;
     if (!template) template = activeTemplate;
     if (!template) return false;
 
-    activeWorkoutTemplate = template;
+    progressDirty = !!backup.unsynced;
+    activeWorkoutTemplate = withSessionWeights(template, backup.weights);
     trackedReps = { ...backup.trackedReps };
     completedTimers = { ...backup.completedTimers };
     workoutState = 'active';
@@ -3348,15 +3381,17 @@ const getStatIcon = getItemIcon;
 
   function restorePendingRest(p: PendingRestBackup) {
     if (!p || p.targetSeconds <= 0) return;
-    // If the fade window already elapsed while away, start rest immediately.
+    // Count time spent away instead of restarting a full rest interval.
     if (Date.now() >= p.startAt) {
-      startRestTimer(p.exerciseId, p.setIndex, p.targetSeconds);
+      const remaining = p.targetSeconds - Math.floor((Date.now() - p.startAt) / 1000);
+      if (remaining > 0) startRestTimer(p.exerciseId, p.setIndex, remaining);
       return;
     }
     const delay = Math.max(0, p.startAt - Date.now());
     if (restFadeTimer) clearTimeout(restFadeTimer);
     restFadeExerciseId = p.exerciseId;
     restFadeSetIndex = p.setIndex;
+    restFadeEndsAt = p.startAt;
     restFadeTimer = setTimeout(() => {
       restFadeTimer = null;
       const stillMatching =
@@ -3364,7 +3399,8 @@ const getStatIcon = getItemIcon;
       restFadeExerciseId = null;
       restFadeSetIndex = null;
       if (stillMatching) {
-        startRestTimer(p.exerciseId, p.setIndex, p.targetSeconds);
+        const remaining = p.targetSeconds - Math.max(0, Math.floor((Date.now() - p.startAt) / 1000));
+        if (remaining > 0) startRestTimer(p.exerciseId, p.setIndex, remaining);
       }
     }, delay);
   }
@@ -3386,9 +3422,9 @@ const getStatIcon = getItemIcon;
     if (todayLog && isWorkoutInProgress(todayLog)) {
       if (applyInProgressSessionFromLog(todayLog)) {
         if (
-          backup &&
-          countLoggedSets(backup.trackedReps, backup.completedTimers) >
-            countLoggedSets(trackedReps, completedTimers)
+          backup && backup.templateId === todayLog.template_id &&
+          ((backup.unsynced && backup.workoutStartedAt === todayLog.performance_snapshot?.started_at) ||
+            countLoggedSets(backup.trackedReps, backup.completedTimers) > countLoggedSets(trackedReps, completedTimers))
         ) {
           // Local snapshot is ahead of DB (e.g. offline sets) — prefer local.
           applyActiveSessionBackup(backup);
@@ -3434,7 +3470,8 @@ const getStatIcon = getItemIcon;
   function applyInProgressSessionFromLog(log: any) {
     const template = templateFromWorkoutLog(log);
     if (!template) return false;
-    activeWorkoutTemplate = template;
+    progressDirty = false;
+    activeWorkoutTemplate = withSessionWeights(template, log.performance_snapshot?.weights);
     const { reps, times } = hydrateTrackingFromLog(log, template);
     trackedReps = reps;
     completedTimers = times;
@@ -3451,18 +3488,18 @@ const getStatIcon = getItemIcon;
     if (dateKey === REAL_TODAY_STR) todayLog = log;
   }
 
-  function saveExerciseBaselineOptimistic(exerciseId: string, rawValue: number) {
-    const { value } = clampBaseKgFieldInput(String(rawValue));
-    patchExerciseWeights([{ id: exerciseId, current_weight: value }]);
-    void db.saveExerciseBaseline(exerciseId, value).catch((err) => {
-      console.error('baseline save failed', err);
-      void loadData({ preserveSession: true });
-    });
+  // The session owns its working loads. Only a successful finish advances the library.
+  function setWorkingWeight(exerciseId: string, rawValue: string) {
+    if (!activeWorkoutTemplate || !workoutExercisesEditable || !rawValue.trim()) return;
+    const { value } = clampBaseKgFieldInput(rawValue);
+    activeWorkoutTemplate = withSessionWeights(activeWorkoutTemplate, { [exerciseId]: value });
+    scheduleWorkoutProgressSave();
   }
 
   function patchExerciseWeights(
     updates: Array<{ id: string; current_weight: number | null }>,
     skipLibraryIds: Set<string> = new Set(),
+    sourceTemplateId?: string,
   ) {
     if (!updates.length) return;
     const byId = new Map(updates.map((row) => [row.id, row.current_weight]));
@@ -3474,7 +3511,10 @@ const getStatIcon = getItemIcon;
     templates = templates.map((tpl) => ({
       ...tpl,
       exercises: tpl.exercises.map((ex) =>
-        byId.has(ex.id) ? { ...ex, current_weight: byId.get(ex.id) ?? ex.current_weight } : ex,
+        byId.has(ex.id) && (skipLibraryIds.has(ex.id) ? tpl.id === sourceTemplateId : !ex.override)
+          ? { ...ex, current_weight: byId.get(ex.id) ?? ex.current_weight,
+              override: ex.override ? { ...ex.override, current_weight: byId.get(ex.id) ?? ex.current_weight } : ex.override }
+          : ex,
       ),
     }));
     if (activeWorkoutTemplate) {
@@ -3489,6 +3529,8 @@ const getStatIcon = getItemIcon;
 
   function scheduleWorkoutProgressSave() {
     if (workoutState !== 'active') return;
+    workoutActionError = null;
+    progressDirty = true;
     writeActiveSessionBackup();
     void persistWorkoutProgressNow();
   }
@@ -3505,6 +3547,7 @@ const getStatIcon = getItemIcon;
     if (!template) return;
 
     const perf = {
+      weights: sessionWeights(template),
       reps: { ...trackedReps },
       times: Object.fromEntries(
         Object.entries(completedTimers).map(([k, v]) => [
@@ -3533,6 +3576,10 @@ const getStatIcon = getItemIcon;
         !refreshed
       ) {
         return;
+      }
+      if (!workoutProgressSavePending) {
+        progressDirty = false;
+        writeActiveSessionBackup();
       }
       applyWorkoutLogLocally(refreshed, REAL_TODAY_STR);
     } catch (err) {
@@ -3749,8 +3796,7 @@ const getStatIcon = getItemIcon;
     stopSignOutHold();
     stopDeleteAccountHold();
     showSettingsPanel = true;
-    void refreshSupabaseUsage();
-    void refreshSupabaseHealth();
+    void preloadSupabaseBackend();
   }
 
   function openRoutinesMenu() {
@@ -3967,14 +4013,33 @@ const getStatIcon = getItemIcon;
   }
 
   function removeLocalStatLogSnapshot(statId: string, logDate: string) {
+    if (fullStatHistory[statId]) delete fullStatHistory[statId][logDate];
     statLogSnapshots = statLogSnapshots.filter(
       (r) => !(r.stat_id === statId && r.log_date === logDate),
     );
   }
 
+  // Long histories are loaded only for the chosen metric. Keep edits made during the fetch.
+  let fullStatHistory = $state<Record<string, Record<string, number>>>({});
+  $effect(() => {
+    const id = selectedStatsViewStatId;
+    if (!currentUser || !id || currentView !== 'stats' || statsTab !== 'tracked') return;
+    let cancelled = false;
+    const previous = untrack(() => statLogs[id]);
+    void db.getMetricHistory(id).then(rows => {
+      if (!cancelled && statLogs[id] === previous) {
+        fullStatHistory[id] = rows;
+        statLogs = { ...statLogs, [id]: { ...rows, ...previous } };
+      }
+    }).catch(() => {
+      if (!cancelled) statSaveError = 'Showing cached measurements. Could not load the full history.';
+    });
+    return () => { cancelled = true; };
+  });
+
   let statChartData = $derived.by(() => {
     if (!selectedStatsViewStatId) return [];
-    const logs = statLogs[selectedStatsViewStatId];
+    const logs = { ...fullStatHistory[selectedStatsViewStatId], ...statLogs[selectedStatsViewStatId] };
     if (!logs) return [];
     return Object.entries(logs)
       .map(([date, value]) => ({ date, value }))
@@ -3989,7 +4054,7 @@ const getStatIcon = getItemIcon;
         ? toDateStr(new Date(REAL_TODAY.getFullYear(), REAL_TODAY.getMonth() - 3, REAL_TODAY.getDate()))
         : statRangeMode === '6m'
           ? toDateStr(new Date(REAL_TODAY.getFullYear(), REAL_TODAY.getMonth() - 6, REAL_TODAY.getDate()))
-          : toDateStr(new Date(REAL_TODAY.getFullYear() - 1, REAL_TODAY.getMonth(), REAL_TODAY.getDate()));
+          : toDateStr(new Date(REAL_TODAY.getFullYear(), 0, 1));
     return statChartData.filter(d => d.date >= cutoff);
   });
 
@@ -4002,6 +4067,53 @@ const getStatIcon = getItemIcon;
     }
   });
 
+  let starterBusy = $state(false);
+  async function startWithExample() {
+    if (starterBusy || !currentUser || activeRoutineId) return;
+    starterBusy = true;
+    templateError = null;
+    const owner = currentUser.id;
+    try {
+      const routine = await db.importRoutineFromText(starterRoutine(REAL_TODAY.getDay()));
+      if (owner !== currentUser?.id) return;
+      await db.setActiveRoutine(routine.id);
+      if (owner !== currentUser?.id) return;
+      await loadData({ preserveSession: true });
+      selectDate(REAL_TODAY);
+      void hapticSuccess();
+    } catch (err) {
+      if (owner === currentUser?.id) templateError = formatDbError(err);
+    } finally {
+      starterBusy = false;
+    }
+  }
+
+  const desktop = new MediaQuery('(min-width: 1024px)');
+  let reviewingDay = $state(false);
+  const showOverview = $derived(!isNativeApp() && desktop.current && !reviewingDay && currentView === 'track'
+    && !!activeRoutineId && workoutState !== 'active' && !finishSyncPending);
+  const upcomingDays = $derived(Array.from({length: 7}, (_, index) => {
+    const date = new Date(REAL_TODAY);
+    date.setDate(date.getDate() + index);
+    const id = templateIdForDate(toDateStr(date), date.getDay());
+    return { date, template: templates.find(template => template.id === id) };
+  }));
+
+  function reviewDay(date: Date) {
+    reviewingDay = true;
+    selectDate(date);
+  }
+
+  function navigateDesk(label: string) {
+    if (label === 'Settings') return openSettingsPanel();
+    reviewingDay = false;
+    if (label === 'Overview') return selectDate(REAL_TODAY);
+    if (label === 'Schedule') return enterRoutineBuilder({ fromWeeklyPlan: true });
+    if (label === 'Routines') return openRoutinesMenu();
+    enterStatsView();
+    selectStatsTab(label === 'History' ? 'history' : label === 'Body' ? 'body' : 'tracked');
+  }
+
   function enterStatsView() {
     currentView = 'stats';
   }
@@ -4012,7 +4124,10 @@ const getStatIcon = getItemIcon;
 
   const HISTORY_PAGE_SIZE = 30;
 
+  let historyGeneration = 0;
   async function loadWorkoutHistory(reset = false) {
+    const generation = reset ? ++historyGeneration : historyGeneration;
+    const owner = currentUser?.id;
     if (reset) {
       historyLoading = true;
       historyError = null;
@@ -4023,14 +4138,18 @@ const getStatIcon = getItemIcon;
     try {
       const before = reset ? null : (historyEntries[historyEntries.length - 1]?.workout_date ?? null);
       const page = await db.getHistoryPage(before, HISTORY_PAGE_SIZE);
+      if (generation !== historyGeneration || owner !== currentUser?.id) return;
       historyEntries = reset ? page : [...historyEntries, ...page];
       historyHasMore = page.length >= HISTORY_PAGE_SIZE;
     } catch (err) {
+      if (generation !== historyGeneration || owner !== currentUser?.id) return;
       console.error('load workout history failed', err);
       historyError = formatDbError(err);
     } finally {
-      historyLoading = false;
-      historyLoadingMore = false;
+      if (generation === historyGeneration) {
+        historyLoading = false;
+        historyLoadingMore = false;
+      }
     }
   }
 
@@ -4047,11 +4166,15 @@ const getStatIcon = getItemIcon;
 
   /** Re-pull weigh-ins so a save made on another device shows up without a reload. */
   async function refreshBodyReadings() {
+    const owner = currentUser?.id;
+    const previous = bodyReadings;
+    const previousProfile = bodyProfile;
     try {
       // Load the full history so ALL and long-term trends mean what they say.
       const [readings, profile] = await Promise.all([db.getBodyReadings(), db.getProfile()]);
-      bodyReadings = readings;
-      bodyProfile = profile;
+      if (owner !== currentUser?.id) return;
+      if (previous === bodyReadings) bodyReadings = readings;
+      if (previousProfile === bodyProfile) bodyProfile = profile;
       bodySaveError = null;
     } catch (err) {
       console.warn('[body] refresh failed', err);
@@ -4122,37 +4245,9 @@ const getStatIcon = getItemIcon;
     bodyProfile = await db.saveProfile(input);
   }
 
-  const bodyProfileMissing = $derived(
-    bodyProfile.sex == null || bodyProfile.date_of_birth == null || bodyProfile.height_cm == null,
-  );
-
-  /**
-   * Once per account per device: ask for the three fields every derived metric needs.
-   * Declining is permanent for this install, and the BODY tab keeps a tappable nudge,
-   * so the prompt can never dead-end. The marker is written when it actually opens,
-   * so a load that had to wait behind the update prompt retries on the next sync.
-   */
-  function maybePromptBodyProfile(delay = 900) {
-    const userId = currentUser?.id;
-    if (!userId || !bodyProfileMissing) return;
-    const key = `lift-tracker-body-profile-prompted:${userId}`;
-    setTimeout(() => {
-      if (!hasInitialLoad || profileSheetOpen || measureSheetOpen || showUpdatePrompt) return;
-      let seen = false;
-      try {
-        seen = !!localStorage.getItem(key);
-        if (!seen) localStorage.setItem(key, '1');
-      } catch {
-        return; // storage blocked (private mode): prompting on every load would be worse
-      }
-      if (seen) return;
-      profileSheetOnboarding = true;
-      profileSheetOpen = true;
-    }, delay);
-  }
-
   function openHistoryDate(dateStr: string) {
     statsTab = 'tracked';
+    reviewingDay = true;
     selectDate(new Date(dateStr + 'T00:00:00'));
   }
 
@@ -4446,10 +4541,10 @@ const getStatIcon = getItemIcon;
   function persistStatLogEntry(statId: string, logDate: string, raw: number) {
     const value = sanitizeStatLogValue(raw);
     const prev = statLogs[statId] ?? {};
-    const prevValue = prev[logDate];
     const prevSnap = statLogSnapshots.find(
       (r) => r.stat_id === statId && r.log_date === logDate,
     );
+    const prevValue = prevSnap?.value ?? fullStatHistory[statId]?.[logDate];
     const meta = statSnapshotMeta(statId);
 
     if (value == null) {
@@ -4506,7 +4601,7 @@ const getStatIcon = getItemIcon;
   }
 
   function deleteStatLogEntry(statId: string, logDate: string) {
-    const prevValue = statLogs[statId]?.[logDate];
+    const prevValue = statLogs[statId]?.[logDate] ?? fullStatHistory[statId]?.[logDate];
     persistStatLogEntry(statId, logDate, 0);
     showUndoToast({
       label: 'Deleted log entry',
@@ -4587,9 +4682,6 @@ const getStatIcon = getItemIcon;
 
   function startSupabaseBackgroundSync() {
     if (supabaseHealthPollTimer) return;
-    void preloadSupabaseBackend();
-    // Only poll health aggressively after we have a user (avoids 401 spam while unauthenticated).
-    // The initial preload still happens.
     // Health is only displayed in the settings panel — don't burn battery/data
     // polling it while the panel is closed or the app is in the background.
     supabaseHealthPollTimer = setInterval(() => {
@@ -4606,337 +4698,6 @@ const getStatIcon = getItemIcon;
     }
     supabasePanel = null;
     supabasePanelLoading = false;
-  }
-
-  type BootBackendPhase = 'checking' | 'syncing' | 'ready' | 'error';
-
-  function buildBackendBootLines(
-    user: any | null,
-    opts: {
-      phase: BootBackendPhase;
-      scheduleCount?: number;
-      templateCount?: number;
-      hasTodayLog?: boolean;
-      recentCount?: number;
-      error?: string;
-    },
-  ): string[] {
-    const lines = [`Project · ${supabaseProjectLabel()}`];
-    if (opts.phase === 'checking') {
-      lines.push('Auth · verifying saved session…');
-      lines.push('API · waiting for connection…');
-    } else if (user) {
-      const uid = user.id ? `${String(user.id).slice(0, 8)}…` : '—';
-      lines.push(`Auth · session active · ${uid}`);
-      lines.push(`Provider · ${authProviderLabel(user)}`);
-      if (opts.phase === 'syncing') {
-        lines.push('API · schedule, templates, workout_history');
-        lines.push('RLS · scoped to your user id');
-      } else if (opts.phase === 'ready') {
-        lines.push('API · connected');
-        lines.push(
-          `Tables · schedule (${opts.scheduleCount ?? 0}), templates (${opts.templateCount ?? 0}), history (${opts.recentCount ?? 0} recent)`,
-        );
-        lines.push(
-          opts.hasTodayLog
-            ? "Today's log · row in workout_history"
-            : "Today's log · none yet",
-        );
-      } else if (opts.phase === 'error') {
-        lines.push(`API · ${opts.error ?? 'sync failed'}`);
-      }
-    } else {
-      lines.push('Auth · no saved session');
-      lines.push('Sign in to sync your library and logs');
-    }
-    lines.push('Client · PKCE · persisted session');
-    return lines;
-  }
-
-  function buildSyncBootLines(phase: 'pending' | 'active' | 'done' | 'error'): string[] {
-    const steps = [
-      { key: 'schedule', label: 'schedule' },
-      { key: 'templates', label: 'templates + exercises' },
-      { key: 'today', label: "today's workout_history row" },
-      { key: 'history', label: 'recent logs (21 days)' },
-    ];
-    if (phase === 'pending') {
-      return [
-        'PostgREST parallel fetch',
-        ...steps.map((s) => `· ${s.label}`),
-      ];
-    }
-    if (phase === 'active') {
-      return [
-        'Querying Supabase…',
-        ...steps.map((s) => `· ${s.label} — in flight`),
-      ];
-    }
-    if (phase === 'error') {
-      return ['Sync failed — check connection or sign in again', ...steps.map((s) => `· ${s.label} — not loaded`)];
-    }
-    return [
-      'Sync complete',
-      ...steps.map((s) => `· ${s.label} — ok`),
-    ];
-  }
-
-  function formatRecentLogBootLine(log: WorkoutHistory): string {
-    const d = new Date(`${log.workout_date}T12:00:00`);
-    const label = d.toLocaleDateString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
-    const prefix = log.workout_date === REAL_TODAY_STR ? `${label} (today)` : label;
-
-    if (logIsSkipped(log)) return `${prefix} — skipped`;
-    if (log.workout_snapshot?.is_rest) return `${prefix} — rest day`;
-    if (isWorkoutInProgress(log)) {
-      const logged = countPerfLoggedSets(log);
-      const extra = logged > 0 ? ` · ${logged} set${logged === 1 ? '' : 's'} so far` : '';
-      return `${prefix} — in progress${extra}`;
-    }
-
-    const name = log.template_name_snapshot || log.workout_snapshot?.template_name || 'Workout';
-    const snap = log.workout_snapshot;
-    const status = snap ? completionStatusFromSnapshot(snap) : 'neutral';
-    const tag =
-      status === 'green' ? 'complete' : status === 'yellow' ? 'partial' : 'logged';
-    const dur = formatBootDuration(
-      log.duration_seconds ?? log.performance_snapshot?.duration_seconds ?? snap?.duration_seconds,
-    );
-    const bits = [name, tag];
-    if (dur) bits.push(dur);
-    if (log.is_perfect_day) bits.push('all targets met');
-    return `${prefix} — ${bits.join(' · ')}`;
-  }
-
-  function buildRecentLogsBootLines(logs: WorkoutHistory[]): string[] {
-    const lines: string[] = [];
-    const cutoff = new Date(REAL_TODAY);
-    cutoff.setDate(cutoff.getDate() - 13);
-    const cutoffStr = toDateStr(cutoff);
-    const last14 = logs.filter((l) => l.workout_date >= cutoffStr && l.workout_date <= REAL_TODAY_STR);
-    const workouts = last14.filter(
-      (l) => !logIsSkipped(l) && !l.workout_snapshot?.is_rest && !isWorkoutInProgress(l),
-    ).length;
-    const skipped = last14.filter((l) => logIsSkipped(l)).length;
-    const inProgress = last14.filter((l) => isWorkoutInProgress(l)).length;
-    const perfect = last14.filter((l) => l.is_perfect_day).length;
-    lines.push(
-      `Last 14 days · ${workouts} done, ${skipped} skipped, ${inProgress} active, ${perfect} days with all targets met`,
-    );
-    if (logs.length === 0) {
-      lines.push('No rows in workout_history yet');
-      lines.push('Finished sessions will show up here after sync');
-      return lines;
-    }
-    const maxLines = 7;
-    for (const log of logs.slice(0, maxLines)) {
-      lines.push(formatRecentLogBootLine(log));
-    }
-    if (logs.length > maxLines) {
-      lines.push(`+ ${logs.length - maxLines} older entr${logs.length - maxLines === 1 ? 'y' : 'ies'} in database`);
-    }
-    return lines;
-  }
-
-  function buildGuestBootSections(): BootSection[] {
-    return [
-      {
-        title: 'Backend',
-        lines: buildBackendBootLines(null, { phase: 'checking' }),
-      },
-      {
-        title: 'Session',
-        lines: [
-          'Looking for a saved sign-in…',
-          'OAuth callback and PKCE tokens checked on load',
-        ],
-      },
-      {
-        title: 'Sync',
-        lines: buildSyncBootLines('pending'),
-      },
-    ];
-  }
-
-  function buildAuthBootSections(user: any, syncPhase: 'checking' | 'syncing' = 'syncing'): BootSection[] {
-    if (!user) {
-      return buildGuestBootSections();
-    }
-    const acct = [
-      getAuthDisplayName(user),
-      `Sign-in · ${authProviderLabel(user)}`,
-    ];
-    const since = user.created_at
-      ? `Member since ${new Date(user.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`
-      : null;
-    if (since) acct.push(since);
-    return [
-      { title: 'Account', lines: acct },
-      {
-        title: 'Backend',
-        lines: buildBackendBootLines(user, {
-          phase: syncPhase === 'checking' ? 'checking' : 'syncing',
-        }),
-      },
-      {
-        title: 'Sync',
-        lines: buildSyncBootLines(syncPhase === 'checking' ? 'pending' : 'active'),
-      },
-    ];
-  }
-
-  function buildBootSections(
-    user: any,
-    sched: typeof schedule,
-    tpls: Template[],
-    log: typeof todayLog,
-    recentLogs: WorkoutHistory[] = [],
-  ): BootSection[] {
-    const sections: BootSection[] = [];
-    const templateCount = tpls.length;
-    const exerciseCount = tpls.reduce((sum, t) => sum + (t.exercises?.length ?? 0), 0);
-    const totalLibrarySets = tpls.reduce((sum, t) => sum + countTemplateSets(t), 0);
-    const assignedRows = sched.filter((s) => s.template_id);
-    const restDays = 7 - assignedRows.length;
-
-    if (user) {
-      const acct = [
-        getAuthDisplayName(user),
-        `Sign-in · ${authProviderLabel(user)}`,
-      ];
-      const since = user.created_at
-        ? `Member since ${new Date(user.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`
-        : null;
-      if (since) acct.push(since);
-      sections.push({ title: 'Account', lines: acct });
-    }
-
-    sections.push({
-      title: 'Backend',
-      lines: buildBackendBootLines(user, {
-        phase: 'ready',
-        scheduleCount: sched.length,
-        templateCount: tpls.length,
-        hasTodayLog: !!log,
-        recentCount: recentLogs.length,
-      }),
-    });
-
-    sections.push({ title: 'Sync', lines: buildSyncBootLines('done') });
-
-    const libraryLines = [
-      `${templateCount} template${templateCount === 1 ? '' : 's'} · ${exerciseCount} exercise${exerciseCount === 1 ? '' : 's'} · ${totalLibrarySets} sets`,
-    ];
-    const maxTplLines = 6;
-    for (const tpl of tpls.slice(0, maxTplLines)) {
-      const sets = countTemplateSets(tpl);
-      const reps = tpl.exercises.filter((e) => e.exercise_type === 'reps').length;
-      const timed = tpl.exercises.length - reps;
-      const mix =
-        reps > 0 && timed > 0
-          ? `${reps} rep, ${timed} timed`
-          : timed > 0
-            ? `${timed} timed`
-            : `${reps} rep`;
-      libraryLines.push(`${tpl.name} — ${tpl.exercises.length} exercises (${mix}), ${sets} sets`);
-    }
-    if (templateCount > maxTplLines) {
-      libraryLines.push(`+ ${templateCount - maxTplLines} more template${templateCount - maxTplLines === 1 ? '' : 's'}`);
-    }
-    if (templateCount === 0) {
-      libraryLines.push('No templates yet — create one in the routine editor');
-    }
-    sections.push({ title: 'Library', lines: libraryLines });
-
-    const weekLines = [
-      `${assignedRows.length} workout day${assignedRows.length === 1 ? '' : 's'}, ${restDays} rest day${restDays === 1 ? '' : 's'}`,
-    ];
-    for (const row of sched) {
-      const letter = DAYS[row.day_of_week];
-      if (row.template_id) {
-        const tpl = tpls.find((t) => t.id === row.template_id);
-        weekLines.push(`${letter} — ${tpl?.name ?? 'Workout'}`);
-      } else {
-        weekLines.push(`${letter} — rest`);
-      }
-    }
-    sections.push({ title: 'Weekly plan', lines: weekLines });
-
-    const dayRow = sched.find((s) => s.day_of_week === TODAY_WEEKDAY);
-    const todayTpl = dayRow?.template_id
-      ? tpls.find((t) => t.id === dayRow.template_id)
-      : null;
-    const todayDateLabel = REAL_TODAY.toLocaleDateString(undefined, {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric',
-    });
-    const todayLines: string[] = [todayDateLabel];
-
-    if (todayTpl) {
-      const todaySets = countTemplateSets(todayTpl);
-      todayLines.push(
-        `Scheduled: ${todayTpl.name} — ${todayTpl.exercises.length} exercises, ${todaySets} sets`,
-      );
-    } else {
-      todayLines.push('Scheduled: rest day (no template assigned)');
-    }
-
-    if (logIsSkipped(log)) {
-      todayLines.push('Status: workout skipped');
-    } else if (log && isWorkoutInProgress(log)) {
-      const logged = countPerfLoggedSets(log);
-      const dur = formatBootDuration(log.performance_snapshot?.duration_seconds);
-      todayLines.push('Status: workout in progress');
-      if (logged > 0) todayLines.push(`${logged} set${logged === 1 ? '' : 's'} logged so far`);
-      if (dur) todayLines.push(`Timer at ${dur}`);
-    } else if (log?.workout_snapshot?.is_rest) {
-      todayLines.push('Status: logged as rest');
-    } else if (log) {
-      const name = log.template_name_snapshot || log.workout_snapshot?.template_name || 'Workout';
-      const snap = log.workout_snapshot;
-      const status = snap ? completionStatusFromSnapshot(snap) : 'neutral';
-      const { logged, total } = countSnapshotSetProgress(log);
-      const dur = formatBootDuration(
-        log.duration_seconds ?? log.performance_snapshot?.duration_seconds ?? snap?.duration_seconds,
-      );
-      if (status === 'green') {
-        todayLines.push(`Status: ${name} complete — all targets hit`);
-      } else if (status === 'yellow') {
-        todayLines.push(`Status: ${name} logged — some sets below target`);
-      } else {
-        todayLines.push(`Status: ${name} logged`);
-      }
-      if (total > 0) {
-        todayLines.push(`${logged} of ${total} sets recorded`);
-      }
-      if (dur) todayLines.push(`Duration: ${dur}`);
-      if (log.is_perfect_day) todayLines.push('All workout targets met');
-    } else if (todayTpl) {
-      todayLines.push('Status: ready to start');
-    }
-
-    let opening = 'Opening today\'s workout view';
-    if (logIsSkipped(log)) opening = 'Opening skipped workout';
-    else if (log && isWorkoutInProgress(log)) opening = 'Resuming your in-progress workout';
-    else if (log?.workout_snapshot?.is_rest) opening = 'Opening rest day log';
-    else if (log) opening = 'Opening completed workout log';
-    else if (!todayTpl) opening = 'Opening rest day';
-
-    const backup = readActiveSessionBackup();
-    if (backup) {
-      todayLines.push('Local backup · in-progress session on this device');
-    }
-
-    sections.push({ title: 'Today', lines: todayLines });
-    sections.push({ title: 'Recent logs', lines: buildRecentLogsBootLines(recentLogs) });
-    sections.push({ title: 'Ready', lines: [opening] });
-
-    return sections;
   }
 
   type SessionBootstrap = Awaited<ReturnType<typeof db.getSessionBootstrap>>;
@@ -5022,22 +4783,22 @@ const getStatIcon = getItemIcon;
     bodyReadings = boot.bodyReadings ?? [];
 
     if (opts.isInitial) {
-      bootSections = buildBootSections(currentUser, schedule, templates, todayLog, boot.recentLogs ?? []);
       bootMessage = 'Almost ready…';
     }
     if (!opts.preserveSession) resolveSessionAfterLoad();
     // sync today + week cache + viewed on (re)load
-    weekLogs = { ...weekLogs, [REAL_TODAY_STR]: todayLog };
+    weekLogs = { ...weekLogs, ...Object.fromEntries((boot.recentLogs ?? []).map(row => [row.workout_date, row])), [REAL_TODAY_STR]: todayLog };
     if (isViewingToday) viewedLog = todayLog;
   }
 
   /** Single-flight: overlapping triggers (auth events, online, retry) share one request. */
   function loadData(options: { preserveSession?: boolean } = {}): Promise<void> {
     if (loadInFlight) return loadInFlight;
-    loadInFlight = loadDataOnce(options).finally(() => {
-      loadInFlight = null;
+    const request = loadDataOnce(options).finally(() => {
+      if (loadInFlight === request) loadInFlight = null;
     });
-    return loadInFlight;
+    loadInFlight = request;
+    return request;
   }
 
   async function loadDataOnce(options: { preserveSession?: boolean } = {}) {
@@ -5050,15 +4811,12 @@ const getStatIcon = getItemIcon;
     if (isInitial) {
       isLoading = true;
       bootMessage = 'Loading your workout data…';
-      bootSections = currentUser ? buildAuthBootSections(currentUser) : [];
     } else {
       isSyncing = true;
     }
     try {
       bootMessage = 'Syncing schedule and templates…';
-      if (isInitial && currentUser) {
-        bootSections = buildAuthBootSections(currentUser, 'syncing');
-      }
+
       const todayStr = REAL_TODAY_STR;
       // One coordinated bootstrap (parallel queries + single activity-light flash)
       const boot = await runDbActivityBatch(() =>
@@ -5073,7 +4831,7 @@ const getStatIcon = getItemIcon;
       // Signed out / switched account while the request was in flight.
       if ((currentUser?.id ?? null) !== userId) return;
       applyBootstrap(boot, { isInitial, preserveSession });
-      maybePromptBodyProfile();
+
       if (userId) saveBootCache(userId, todayStr, boot);
       offlineMode = false;
       lastSyncAt = Date.now();
@@ -5094,14 +4852,6 @@ const getStatIcon = getItemIcon;
           applyBootstrap(data, { isInitial, preserveSession });
           offlineMode = true;
         } else {
-          bootSections = [
-            ...buildAuthBootSections(currentUser, 'syncing').filter((s) => s.title !== 'Sync'),
-            {
-              title: 'Backend',
-              lines: buildBackendBootLines(currentUser, { phase: 'error', error: formatDbError(err) }),
-            },
-            { title: 'Sync', lines: buildSyncBootLines('error') },
-          ];
           bootMessage = navigator.onLine === false ? 'Offline — waiting for a connection…' : 'Can’t reach the server — retrying…';
           // Stay on the boot screen: an empty app would look like lost data and invite
           // duplicate routines. Retry until we have real data.
@@ -5113,6 +4863,7 @@ const getStatIcon = getItemIcon;
       }
       scheduleLoadRetry();
     } finally {
+      if (userId !== currentUser?.id) return;
       isSyncing = false;
       if (isInitial && (hasInitialLoad || offlineMode || workoutState !== 'idle' || !loadRetryTimer)) {
         isLoading = false;
@@ -5139,7 +4890,9 @@ const getStatIcon = getItemIcon;
       void (async () => {
         // Never await another auth network call inside onAuthStateChange — Supabase
         // holds the auth lock and getUser() can deadlock the callback.
+        const previousOwner = currentUser?.id;
         currentUser = session?.user ?? null;
+        if (event === 'SIGNED_IN' && currentUser?.id === previousOwner && hasInitialLoad) return;
 
         if (
           event === 'INITIAL_SESSION' ||
@@ -5158,7 +4911,6 @@ const getStatIcon = getItemIcon;
             void loadData({ preserveSession: true });
           } else if (!hasInitialLoad) {
             bootMessage = 'Welcome back — loading data…';
-            bootSections = buildAuthBootSections(currentUser);
             loadData();
           } else {
             void loadData({ preserveSession: true });
@@ -5174,6 +4926,42 @@ const getStatIcon = getItemIcon;
         }
 
         if (!currentUser && (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION')) {
+          loadInFlight = null;
+          if (preferencesSaveTimer) clearTimeout(preferencesSaveTimer);
+          showPassword = false;
+          progressDirty = false;
+          workoutProgressSaveGen++;
+          cancelProgressRetry();
+          stopRestTimer();
+          cancelRepSetHold();
+          resetHeaderWorkoutTimer();
+          clearInterval(countdownTimer);
+          clearInterval(visualUpdateTimer);
+          activeTimerExerciseId = null;
+          activeTimerSetIndex = null;
+          countdownRunning = false;
+          profileSheetOpen = false;
+          measureSheetOpen = false;
+          finishSyncPending = false;
+          activeWorkoutTemplate = null;
+          trackedReps = {};
+          completedTimers = {};
+          historyEntries = [];
+          historyExpandedDate = null;
+          statsTab = 'tracked';
+          bodyProfile = { sex:null, date_of_birth:null, height_cm:null, activity:null };
+          bodyReadings = [];
+          trackedStats = [];
+          statLogSnapshots = [];
+          statLogs = {};
+          fullStatHistory = {};
+          reviewingDay = false;
+          selectedStatsViewStatId = null;
+          preferences = { ...DEFAULT_PREFERENCES };
+          activeRoutineId = null;
+          activeRoutinePlan = null;
+          preloadedRoutineList = [];
+          preloadedAllRoutines = [];
           schedule = [];
           templates = [];
           exerciseLibrary = [];
@@ -5188,7 +4976,6 @@ const getStatIcon = getItemIcon;
           isLoading = false;
           newcomerBootstrapPending = false;
           bootMessage = 'Checking session…';
-          bootSections = [];
           // Don't leak in-progress sets across accounts on this device.
           if (event === 'SIGNED_OUT') {
             clearActiveSessionBackup();
@@ -5200,17 +4987,7 @@ const getStatIcon = getItemIcon;
       })();
     });
 
-    const redirectErr = getAuthRedirectError();
-    if (redirectErr) setAuthError(redirectErr);
-
     void (async () => {
-      try {
-        // Handle legacy redirects that land on / with ?code= (redirectTo was origin)
-        await db.handleAuthCallback();
-      } catch (e) {
-        console.error('Auth callback failed', e);
-        setAuthError(formatAuthError(e));
-      }
       try {
         await supabase.auth.getSession();
       } catch (e) {
@@ -5226,6 +5003,12 @@ const getStatIcon = getItemIcon;
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
+        cancelRepSetHold();
+        stopCancelHold();
+        stopEraseHold();
+        stopSkipHold();
+        stopDeleteAccountHold();
+        stopSignOutHold();
         persistOnBackground();
       } else if (document.visibilityState === 'visible') {
         refreshTodayIfNeeded();
@@ -5305,7 +5088,6 @@ const getStatIcon = getItemIcon;
     currentVisualDot = 0;
     visualMsPerDot = 0;
     visualRawStep = 0;
-    visualRawStep = 0;
     cancelRepSetHold();
   });
 
@@ -5349,6 +5131,7 @@ const getStatIcon = getItemIcon;
     }
     workoutActionError = null;
     stopSkipHold();
+    progressDirty = true;
     activeWorkoutTemplate = template;
     workoutProgressSaveGen++;
     cancelProgressRetry();
@@ -5372,7 +5155,6 @@ const getStatIcon = getItemIcon;
     wasMet = false;
     metPhaseShift = 0;
     activeTimerTargetSeconds = 0;
-    visualRawStep = 0;
     visualRawStep = 0;
     skipProgress = 0;
     cancelProgress = 0;
@@ -5429,7 +5211,6 @@ const getStatIcon = getItemIcon;
     currentVisualDot = 0;
     visualMsPerDot = 0;
     visualRawStep = 0;
-    visualRawStep = 0;
     wasMet = false;
     metPhaseShift = 0;
     activeTimerTargetSeconds = 0;
@@ -5448,11 +5229,16 @@ const getStatIcon = getItemIcon;
 
     workoutActionError = null;
     saveActiveTimerIfAny();
+    if (setCounts.done === 0) {
+      workoutActionError = 'Log a set first, or hold Cancel to discard this session.';
+      return;
+    }
     skipProgress = 0;
     cancelProgress = 0;
     eraseProgress = 0;
 
     const elapsed = workoutElapsedSeconds();
+    const sessionStartedAt = workoutStartedAt;
     workoutDuration = elapsed;
     finishedHeaderDuration = elapsed;
     clearInterval(workoutTimer);
@@ -5469,9 +5255,11 @@ const getStatIcon = getItemIcon;
       date: REAL_TODAY_STR,
       templateId: template.id,
       templateName: template.name,
+      weights: sessionWeights(template),
+      unsynced: true,
       trackedReps: snapshot.reps,
       completedTimers: snapshot.times,
-      workoutStartedAt: workoutStartedAt ?? Date.now() - elapsed * 1000,
+      workoutStartedAt: sessionStartedAt ?? Date.now() - elapsed * 1000,
       ongoingTimer: ongoingTimerBackupFromState(),
       activeRest: activeRestExerciseId && activeRestSetIndex != null ? {
         exerciseId: activeRestExerciseId,
@@ -5486,8 +5274,10 @@ const getStatIcon = getItemIcon;
     workoutProgressSavePending = false;
     workoutProgressSaveGen++;
     cancelProgressRetry();
+    // Keep a recoverable copy until the server acknowledges completion.
+    saveBackup({ ...rollbackBackup, v: ACTIVE_SESSION_BACKUP_VERSION, userId: currentUser?.id });
+    stopActiveSessionHeartbeat();
     finishSyncPending = true;
-    clearActiveSessionBackup();
     stopRestTimer();
     activeWorkoutTemplate = null;
     workoutState = 'done';
@@ -5503,27 +5293,18 @@ const getStatIcon = getItemIcon;
   ) {
     const opGen = workoutProgressSaveGen;
     const sessionDate = rollbackBackup.date;
+    const owner = currentUser?.id;
     let succeeded = false;
     try {
       const result = await db.submitWorkoutSession(template, snapshot, duration, sessionDate);
-      if (opGen !== workoutProgressSaveGen) {
-        await db.deleteWorkoutLog(sessionDate).catch((err) => console.error('finish undo after erase failed', err));
-        return;
-      }
+      if (owner !== currentUser?.id || opGen !== workoutProgressSaveGen) return;
       applyWorkoutLogLocally(result.workout, sessionDate);
       const overrideIds = new Set(
         (template.exercises || []).filter((ex) => !!ex.override).map((ex) => ex.id),
       );
-      patchExerciseWeights(result.updatedExercises, overrideIds);
-      if (overrideIds.size > 0) {
-        const overrideUpdates = result.updatedExercises
-          .filter((row) => overrideIds.has(row.id))
-          .map((row) => ({ exercise_id: row.id, current_weight: row.current_weight }));
-        if (overrideUpdates.length > 0) {
-          void runDbActivityBatch(() =>
-            db.advanceTemplateOverrideWeights(template.id, overrideUpdates),
-          ).catch((err) => console.error('override weight advance failed', err));
-        }
+      patchExerciseWeights(result.updatedExercises, overrideIds, template.id);
+      if (template.exercises.some(ex => ex.exercise_type === 'time' && ex.increment > 0)) {
+        void loadData({ preserveSession: true });
       }
       if (opGen !== workoutProgressSaveGen) return;
       succeeded = true;
@@ -5556,11 +5337,7 @@ const getStatIcon = getItemIcon;
         writeActiveSessionBackup();
       }
     } finally {
-      if (opGen !== workoutProgressSaveGen) {
-        finishSyncPending = false;
-        justFinishedStatus = null;
-        return;
-      }
+      if (opGen !== workoutProgressSaveGen) return;
       finishSyncPending = false;
       justFinishedStatus = null;
       if (succeeded) {
@@ -5606,7 +5383,47 @@ const getStatIcon = getItemIcon;
     const isLastSet = setIndex >= Math.max(0, (ex.target_sets || 0) - 1);
     const linked =
       Array.isArray(t?.superset_with_next) && (t!.superset_with_next as string[]).includes(exerciseId);
-    return !(linked && isLastSet);
+    return !(linked && upcoming && upcoming.exercise.id !== exerciseId && upcoming.index === setIndex) && !(linked && isLastSet);
+  }
+
+  const upcoming = $derived(workoutExercisesEditable && activeWorkoutTemplate
+    ? nextSet(activeWorkoutTemplate.exercises, activeWorkoutTemplate.superset_with_next ?? [], trackedReps, completedTimers)
+    : null);
+  let lastQuickTap = -Infinity;
+
+  function quickLog() {
+    if (!upcoming || !workoutExercisesEditable || editingSetKey || activeRestExerciseId ||
+        restFadeExerciseId || activeTimerExerciseId || performance.now() - lastQuickTap < 500) return;
+    const { exercise, index } = upcoming;
+    lastQuickTap = performance.now();
+    cancelRepSetHold();
+    if (exercise.exercise_type === 'time') {
+      activateOrSwitchTimeSet(exercise.id, index);
+    } else if (exercise.current_weight === null) {
+      document.getElementById('baseline-' + exercise.id)?.focus();
+      return;
+    } else {
+      logTarget(exercise.id, index, exercise.target_reps);
+    }
+    document.getElementById('exercise-' + exercise.id)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function logTarget(exerciseId: string, setIndex: number, targetReps: number) {
+    const key = exerciseId + '-' + setIndex;
+    const wasLogged = !!trackedReps[key];
+    trackedReps = { ...trackedReps, [key]: targetReps };
+    if (editingSetKey === key) editingSetKey = null;
+    scheduleWorkoutProgressSave();
+    playSetLogged();
+    void hapticLight();
+    if (!wasLogged) restAfterSet(exerciseId, setIndex);
+  }
+
+  function restAfterSet(exerciseId: string, setIndex: number) {
+    const exercise = activeWorkoutTemplate?.exercises.find(ex => ex.id === exerciseId);
+    if (!exercise || !upcoming || activeTimerExerciseId || !shouldAutoRestAfterSet(exerciseId, setIndex)) return;
+    const seconds = (exercise.rest_minutes || 0) * 60 + (exercise.rest_seconds || 0);
+    if (seconds > 0) startRestFade(exerciseId, setIndex, seconds);
   }
 
   function startRepSetHold(
@@ -5618,6 +5435,7 @@ const getStatIcon = getItemIcon;
     // Keyboard Space/Enter should not scroll the page. Pointer defaults stay
     // available so touch-action: pan-y can hand a vertical swipe to scrolling.
     if (e.type === 'keydown' && e.cancelable) e.preventDefault();
+    if (e instanceof PointerEvent && (!e.isPrimary || e.button !== 0)) return;
     if (workoutState !== 'active' || !isViewingToday) return;
     const blockingRestId = activeRestExerciseId ?? restFadeExerciseId;
     if (blockingRestId != null && blockingRestId !== exerciseId) return;
@@ -5636,24 +5454,9 @@ const getStatIcon = getItemIcon;
         if (repSetHoldTimer) clearInterval(repSetHoldTimer);
         repSetHoldTimer = null;
         repSetHoldFired = true;
-        trackedReps = { ...trackedReps, [key]: targetReps };
-        if (editingSetKey === key) editingSetKey = null;
         repSetHoldProgress = 0;
         repSetHoldKey = null;
-        scheduleWorkoutProgressSave();
-        playSetLogged();
-        void hapticLight();
-        // start rest fade (1s to orange) then timer
-        const t = activeWorkoutTemplate ?? activeTemplate;
-        const ex = t?.exercises?.find((e) => e.id === exerciseId);
-        if (ex) {
-          const rMin = ex.rest_minutes || 0;
-          const rSec = ex.rest_seconds || 0;
-          const rTotal = rMin * 60 + rSec;
-          if (rTotal > 0 && shouldAutoRestAfterSet(exerciseId, setIndex)) {
-            startRestFade(exerciseId, setIndex, rTotal);
-          }
-        }
+        logTarget(exerciseId, setIndex, targetReps);
       }
     }, 20);
   }
@@ -5674,6 +5477,8 @@ const getStatIcon = getItemIcon;
     if (blockingRestId != null && blockingRestId !== exerciseId) return;
     if (!isSetUnlockedForLogging(exerciseId, setIndex, false)) return;
     const key = `${exerciseId}-${setIndex}`;
+    if (editingSetKey !== key || !workoutExercisesEditable) return;
+    const wasLogged = !!trackedReps[key];
     const inputEl = document.getElementById(`input-${key}`) as HTMLInputElement;
     if (inputEl) {
       const { value, display } = clampTrackedRepsFieldInput(inputEl.value);
@@ -5687,17 +5492,7 @@ const getStatIcon = getItemIcon;
         trackedReps = next;
       }
       scheduleWorkoutProgressSave();
-      // start rest fade (1s to orange) then timer
-      const t = activeWorkoutTemplate ?? activeTemplate;
-      const ex = t?.exercises?.find((e) => e.id === exerciseId);
-      if (ex) {
-        const rMin = ex.rest_minutes || 0;
-        const rSec = ex.rest_seconds || 0;
-        const rTotal = rMin * 60 + rSec;
-        if (rTotal > 0 && shouldAutoRestAfterSet(exerciseId, setIndex)) {
-          startRestFade(exerciseId, setIndex, rTotal);
-        }
-      }
+      if (value > 0 && !wasLogged) restAfterSet(exerciseId, setIndex);
     }
     editingSetKey = null;
   }
@@ -5739,7 +5534,7 @@ const getStatIcon = getItemIcon;
           metPhaseShift = 0;
         }
       }
-    }, 30);
+    }, Math.max(32, Math.min(200, visualMsPerDot)));
   }
 
   function configureExerciseVisualTimer(exerciseId: string) {
@@ -5836,13 +5631,18 @@ const getStatIcon = getItemIcon;
   function stopAndSaveTimedSet(exerciseId: string, setIndex: number, targetSeconds: number) {
     clearInterval(countdownTimer);
     clearInterval(visualUpdateTimer);
-    countdownRunning = false;
+
     const key = `${exerciseId}-${setIndex}`;
     // Prefer wall-time elapsed from the start timestamp (more accurate/robust than the 1s count var)
     // for the logged performed time. Fall back to countdownSeconds if no timestamp.
     let secs = countdownSeconds;
     if (countdownRunning && timerStartTimestamp != null) {
       secs = Math.max(0, Math.floor((Date.now() - timerStartTimestamp) / 1000));
+    }
+    countdownRunning = false;
+    if (secs < 1) {
+      cancelActiveTimer();
+      return;
     }
     completedTimers = {
       ...completedTimers,
@@ -5862,23 +5662,8 @@ const getStatIcon = getItemIcon;
     wasMet = false;
     metPhaseShift = 0;
     activeTimerTargetSeconds = 0;
-    visualRawStep = 0;
-    visualRawStep = 0;
-    wasMet = false;
-    metPhaseShift = 0;
-    activeTimerTargetSeconds = 0;
     scheduleWorkoutProgressSave();
-    // start rest fade (1s to orange) then timer
-    const t = activeWorkoutTemplate ?? activeTemplate;
-    const ex = t?.exercises?.find((e) => e.id === exerciseId);
-    if (ex) {
-      const rMin = ex.rest_minutes || 0;
-      const rSec = ex.rest_seconds || 0;
-      const rTotal = rMin * 60 + rSec;
-      if (rTotal > 0 && shouldAutoRestAfterSet(exerciseId, setIndex)) {
-        startRestFade(exerciseId, setIndex, rTotal);
-      }
-    }
+    restAfterSet(exerciseId, setIndex);
   }
 
   function saveActiveTimerIfAny() {
@@ -5907,10 +5692,6 @@ const getStatIcon = getItemIcon;
     wasMet = false;
     metPhaseShift = 0;
     activeTimerTargetSeconds = 0;
-    visualRawStep = 0;
-    wasMet = false;
-    metPhaseShift = 0;
-    activeTimerTargetSeconds = 0;
     stopRestTimer();
     writeActiveSessionBackup();
   }
@@ -5921,13 +5702,16 @@ const getStatIcon = getItemIcon;
     if (restFadeTimer) clearTimeout(restFadeTimer);
     restFadeExerciseId = exerciseId;
     restFadeSetIndex = setIndex;
+    restFadeEndsAt = Date.now() + REST_START_DELAY_MS;
+    writeActiveSessionBackup();
     restFadeTimer = setTimeout(() => {
       restFadeTimer = null;
       const stillMatching = restFadeExerciseId === exerciseId && restFadeSetIndex === setIndex;
       restFadeExerciseId = null;
       restFadeSetIndex = null;
       if (stillMatching) {
-        startRestTimer(exerciseId, setIndex, totalSeconds);
+        const remaining = totalSeconds - Math.max(0, Math.floor((Date.now() - restFadeEndsAt) / 1000));
+        if (remaining > 0) startRestTimer(exerciseId, setIndex, remaining);
       }
     }, REST_START_DELAY_MS);
   }
@@ -6023,7 +5807,7 @@ const getStatIcon = getItemIcon;
           restVisualRawStep = newStep;
         }
       }
-    }, 30);
+    }, Math.max(32, Math.min(200, restVisualMsPerDot)));
   }
 
   async function syncSkipWorkout(previous?: {
@@ -6034,13 +5818,11 @@ const getStatIcon = getItemIcon;
   }) {
     const opGen = workoutProgressSaveGen;
     const skipDate = REAL_TODAY_STR;
+    skipSyncPending = true;
     try {
       workoutActionError = null;
       const log = await db.skipWorkout(activeTemplate?.id || null, activeTemplate?.name || null, skipDate);
-      if (opGen !== workoutProgressSaveGen) {
-        await db.deleteWorkoutLog(skipDate).catch((err) => console.error('skip undo after erase failed', err));
-        return;
-      }
+      if (opGen !== workoutProgressSaveGen) return;
       applyWorkoutLogLocally(log, skipDate);
       if (opGen !== workoutProgressSaveGen) return;
       if (logIsSkipped(todayLog)) {
@@ -6062,6 +5844,8 @@ const getStatIcon = getItemIcon;
         weekLogs = nextWeekLogs;
         viewedLog = previous.viewedLog;
       }
+    } finally {
+      skipSyncPending = false;
     }
   }
 
@@ -6124,13 +5908,14 @@ const getStatIcon = getItemIcon;
   }
 
   function beginEraseRevert() {
+    if (finishSyncPending || skipSyncPending) return;
     // Support erasing previous (past) workout logs in addition to today's.
     const canErase = isViewingToday
       ? (workoutState === 'done' || workoutState === 'skipped')
       : !!viewedLog;
     if (!canErase) return;
     stopEraseHold();
-    resetHeaderTimerDisplay();
+    if (isViewingToday) resetHeaderTimerDisplay();
     const dateKey = selectedDateStr;
     const rollback = {
       log: weekLogs[dateKey] ?? null,
@@ -6139,7 +5924,8 @@ const getStatIcon = getItemIcon;
       trackedReps,
       completedTimers,
     };
-    applyEraseLocalReset();
+    if (isViewingToday) applyEraseLocalReset();
+    else applyWorkoutLogLocally(null, dateKey);
     if (isViewingToday) {
       workoutState = 'idle';
     }
@@ -6421,14 +6207,14 @@ const getStatIcon = getItemIcon;
     }
     try {
       workoutActionError = null;
-      await db.deleteWorkoutLog(isViewingToday ? undefined : dateKey);
+      await db.deleteWorkoutLog(dateKey);
       if (opGen !== workoutProgressSaveGen) return;
     } catch (err) {
       if (opGen !== workoutProgressSaveGen) return;
       console.error('erase workout failed', err);
       workoutActionError = 'Could not erase workout log.';
       applyWorkoutLogLocally(rollback.log, dateKey);
-      if (isViewingToday) {
+      if (dateKey === REAL_TODAY_STR) {
         workoutState = rollback.workoutState;
         activeWorkoutTemplate = rollback.activeWorkoutTemplate;
         trackedReps = rollback.trackedReps;
@@ -6512,10 +6298,9 @@ const getStatIcon = getItemIcon;
         return;
       }
       try {
-        await db.saveRoutineSchedule(activeRoutineId, schedule.map((s: any) => ({
-          day_of_week: s.day_of_week,
-          template_id: s.template_id,
-        })));
+        const id = activeRoutineId;
+        const days = schedule.map(s => ({ day_of_week: s.day_of_week, template_id: s.template_id }));
+        await queuePlanWrite(async () => { await db.saveRoutineSchedule(id, days); });
       } catch (e) {
         console.error('Failed to sync routine schedule on editor exit', e);
       }
@@ -6592,7 +6377,11 @@ const getStatIcon = getItemIcon;
     }
     applyLocalScheduleAssignment(dayOfWeek, effectiveId);
     // assign_schedule_days dual-writes to owned active routine_schedules
-    void db.assignTemplatesToDays([{ dayOfWeek, templateId: effectiveId }]).catch((e) => {
+    const routineId = activeRoutineId;
+    void queuePlanWrite(async () => {
+      if (routineId === activeRoutineId) await db.assignTemplatesToDays([{ dayOfWeek, templateId: effectiveId }]);
+    }).catch((e) => {
+      if (routineId !== activeRoutineId || scheduleByDay.get(dayOfWeek)?.template_id !== effectiveId) return;
       console.error('Day assignment save failed', e);
       templateError = formatDbError(e);
       templateErrorFading = false;
@@ -6797,123 +6586,29 @@ const getStatIcon = getItemIcon;
     }
   }
 
-  function toggleEmailAuth() {
-    authCredentialMethod = authCredentialMethod === 'email' ? 'username' : 'email';
-    setAuthError(null);
-    authSuccess = null;
-  }
-
-  async function sendPasswordReset() {
-    const email = authEmail.trim();
-    const emailErr = validateEmail(email);
-    if (emailErr) {
-      await setAuthError(emailErr);
-      return;
-    }
-    signingIn = true;
-    finishAuthFeedbackExit();
-    try {
-      await db.sendPasswordResetEmail(email);
-      await setAuthSuccess('If an account uses this email, a secure reset link is on its way.');
-    } catch (err) {
-      await setAuthError(formatAuthError(err, 'email'));
-    } finally {
-      signingIn = false;
-    }
-  }
-
-  async function handleEmailAuth() {
-    const email = authEmail.trim();
-    if (!email || !authPassword) {
-      setAuthError('Enter your email and password.');
-      authSuccess = null;
-      return;
-    }
-    const emailErr = validateEmail(email);
-    if (emailErr) {
-      setAuthError(emailErr);
-      authSuccess = null;
-      return;
-    }
-    if (authMode === 'signup' && authPassword !== authConfirmPassword) {
-      setAuthError('Passwords do not match.');
-      authSuccess = null;
-      return;
-    }
-    const passwordErr = validatePassword(authPassword);
-    if (passwordErr) {
-      setAuthError(passwordErr);
-      authSuccess = null;
-      return;
-    }
-
-    signingIn = true;
-    setAuthError(null);
-    authSuccess = null;
-    await tick();
-    try {
-      if (authMode === 'signup') {
-        newcomerBootstrapPending = true;
-        const { session, user } = await db.signUpWithEmail(email, authPassword);
-        if (session) {
-          currentUser = user;
-          void savePreferredAuthMode('signin');
-          bootstrapNewcomerAppState();
-          authPassword = '';
-          authConfirmPassword = '';
-        } else {
-          newcomerBootstrapPending = false;
-          setAuthSuccess(
-            'Account created. Check your email for a confirmation link, then sign in.',
-          );
-          authMode = 'signin';
-          authPassword = '';
-          authConfirmPassword = '';
-        }
-      } else {
-        const { session, user } = await db.signInWithEmail(email, authPassword);
-        if (session?.user) currentUser = session.user;
-        else if (user) currentUser = user;
-        void savePreferredAuthMode('signin');
-        authPassword = '';
-      }
-    } catch (e) {
-      console.error('Email auth failed', e);
-      newcomerBootstrapPending = false;
-      setAuthError(formatAuthError(e, 'email'));
-    } finally {
-      signingIn = false;
-    }
-  }
-
   async function handleUsernameAuth() {
     const username = authUsername.trim();
     if (!username || !authPassword) {
       setAuthError('Enter your username and password.');
-      authSuccess = null;
       return;
     }
     const usernameErr = validateUsername(username);
     if (usernameErr) {
       setAuthError(usernameErr);
-      authSuccess = null;
       return;
     }
     if (authMode === 'signup' && authPassword !== authConfirmPassword) {
       setAuthError('Passwords do not match.');
-      authSuccess = null;
       return;
     }
     const passwordErr = validatePassword(authPassword);
     if (passwordErr) {
       setAuthError(passwordErr);
-      authSuccess = null;
       return;
     }
 
     signingIn = true;
     setAuthError(null);
-    authSuccess = null;
     await tick();
     try {
       if (authMode === 'signup') {
@@ -6927,8 +6622,8 @@ const getStatIcon = getItemIcon;
           authConfirmPassword = '';
         } else {
           newcomerBootstrapPending = false;
-          setAuthSuccess(
-            'Account created. If sign-in fails, disable “Confirm email” in Supabase Auth settings (username accounts have no inbox).',
+          setAuthError(
+            'Sign-up is unavailable. Contact the server administrator.',
           );
           authMode = 'signin';
           authPassword = '';
@@ -6951,9 +6646,9 @@ const getStatIcon = getItemIcon;
   }
 
   function setAuthMode(mode: 'signin' | 'signup') {
+    showPassword = false;
     authMode = mode;
     setAuthError(null);
-    authSuccess = null;
     if (mode === 'signin') authConfirmPassword = '';
   }
 
@@ -8800,7 +8495,7 @@ const getStatIcon = getItemIcon;
       class="settings-panel-overlay settings-panel-overlay--user-menu"
       role="dialog"
       aria-modal="true"
-      aria-label="Account and backend"
+      aria-label="Account and settings"
       tabindex="-1"
       in:userMenuOverlayIn
       out:userMenuOverlayOut
@@ -8866,7 +8561,7 @@ const getStatIcon = getItemIcon;
           {/if}
           <div class="settings-panel-stats">
             {#if supabasePanelLoading && !supabasePanel}
-              <p class="settings-panel-loading">Loading backend…</p>
+              <p class="settings-panel-loading">Loading account…</p>
             {:else if supabasePanel}
               {@const panel = supabasePanel}
               {#if currentUser}
@@ -8874,7 +8569,7 @@ const getStatIcon = getItemIcon;
                   {#if editingAccountName && isUsernameAccount(currentUser)}
                     <input
                       type="text"
-                      autocomplete="username"
+                      autocomplete="username" autocapitalize="none" autocorrect="off"
                       spellcheck="false"
                       maxlength={MAX_USERNAME_LEN}
                       class="settings-panel-header__name-input"
@@ -8909,7 +8604,7 @@ const getStatIcon = getItemIcon;
                     <span class="settings-panel-header__name">{accountDisplayName}</span>
                   {/if}
                   <span class="text-app-micro text-app-fg-muted">joined {accountMemberSince}</span>
-                  <span class="text-app-micro text-app-fg-muted">Session: {formatSessionExpiry(panel.expiresAt)}</span>
+                  <span class="text-app-micro text-app-fg-muted">Session · {formatSessionExpiry(panel.expiresAt)}</span>
                   <span class="settings-panel-header__user-id" title={currentUser.id}>{currentUser.id}</span>
                 </div>
               {:else}
@@ -8955,6 +8650,11 @@ const getStatIcon = getItemIcon;
             {/if}
           </div>
 
+          {#if currentUser && isUsernameAccount(currentUser)}
+            {#key currentUser.id}
+              <ProfileSharing username={accountDisplayName} userId={currentUser.id} />
+            {/key}
+          {/if}
           <div class="settings-prefs">
             <div class="settings-prefs__head">
               <Settings2 class="app-icon-small" aria-hidden="true" />
@@ -9142,7 +8842,7 @@ const getStatIcon = getItemIcon;
                     type="time"
                     value={preferences.reminder_time}
                     aria-label="Reminder time"
-                    onchange={(e) => setPreference('reminder_time', (e.currentTarget as HTMLInputElement).value)}
+                    onchange={(e) => setPreference('reminder_time', (e.currentTarget as HTMLInputElement).value || '18:00')}
                   />
                 </label>
                 <div class="settings-prefs__days" role="group" aria-label="Reminder days">
@@ -9586,214 +9286,37 @@ const getStatIcon = getItemIcon;
   {/if}
 
   {#snippet bootScreen()}
-    {@const panel = supabasePanel}
-    {@const filled = bootAccountReveal && !!currentUser && !!panel}
-    {@const usage = panel?.usage ?? null}
-    {@const chipsFilled = filled && !!usage}
-    {@const chipDefs = [
-      { key: 'rut', icon: 'repeat', text: usage ? `${usage.routines ?? 0} rtn` : '— rtn' },
-      { key: 'tpl', icon: 'list', text: usage ? `${usage.templates} tpl` : '— tpl' },
-      { key: 'ex', icon: 'dumbbell', text: usage ? `${usage.exercises} ex` : '— ex' },
-      { key: 'wrk', icon: 'history', text: usage ? `${usage.workout_history} wrk logs` : '— wrk logs' },
-      { key: 'sts', icon: 'dna', text: usage ? `${usage.tracked_stats ?? 0} sts` : '— sts' },
-      {
-        key: 'bytes',
-        icon: 'drive',
-        text: usage
-          ? `${usage.exact ? '' : '~'}${formatBytes(usage.estimated_bytes)}`
-          : '— B',
-      },
-
-    ]}
-    <div
-      class="settings-panel-dialog boot-panel-dialog rounded-xl border border-app-outline-subtle bg-app-surface-1 shadow-xl overflow-hidden text-left"
-      class:boot-panel--filled={filled}
-      role="status"
-      aria-live="polite"
-      aria-busy={!filled}
-      aria-label={filled ? 'Account ready' : bootMessage}
-    >
-      <div class="settings-panel-header">
-        <div class="settings-panel-header__title">
-          <div class="settings-panel-brand" aria-hidden="true">
-            <span class="settings-panel-brand__lift">LIFT</span>
-            <span class="settings-panel-brand__dash">—</span>
-            <span class="settings-panel-brand__tracker">TRACKER</span>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <div class="settings-panel-header__supabase" aria-hidden="true">
-            <span class="settings-panel-header__supabase-label">Supabase</span>
-            <span class="settings-panel-header__dot-wrap">
-              <span
-                class="db-io-dot settings-panel-header__dot"
-                class:db-io-dot--active={filled && panel.health.ok && panel.sessionOk}
-                class:boot-panel-dot-pulse={!filled}
-              ></span>
-            </span>
-            <span
-              class="settings-panel-header__latency boot-panel-fade-text"
-              class:boot-panel-fade-text--on={filled || panel?.health.latencyMs != null}
-            >
-              {#if panel?.health.latencyMs != null}
-                {formatSupabaseLatencyMs(panel.health.latencyMs)}
-              {:else}
-                {'--- ms'}
-              {/if}
-            </span>
-          </div>
-          <button
-            type="button"
-            class="settings-panel-header__close"
-            disabled
-            aria-hidden="true"
-            tabindex="-1"
-          >
-            <X class="app-icon-small" />
-          </button>
-        </div>
-      </div>
-
-      <div class="settings-panel-body text-app-micro leading-snug">
-        <!-- Single layout: chrome always present; values fade in (no unmount swap) -->
-        <div class="boot-panel-avatar-slot flex justify-center py-1" aria-hidden="true">
-          <div class="boot-panel-avatar-frame">
-            <div
-              class="boot-panel-avatar-layer boot-panel-avatar-layer--placeholder"
-              class:boot-panel-avatar-layer--hide={filled && !!currentUser}
-            >
-              <div class="boot-panel-avatar-placeholder" title="Loading profile"></div>
-            </div>
-            {#if currentUser}
-              <div
-                class="boot-panel-avatar-layer boot-panel-avatar-layer--face"
-                class:boot-panel-avatar-layer--show={filled}
-              >
-                {#key avatarSeed}
-                  <GeneratedAvatar userId={currentUser.id} seed={avatarSeed} size={80} />
-                {/key}
-              </div>
-            {/if}
-          </div>
-        </div>
-
-        <div class="settings-panel-stats">
-          <div class="settings-panel-header__identity">
-            <span class="settings-panel-header__name boot-panel-fade-text" class:boot-panel-fade-text--on={!!currentUser}>
-              {currentUser ? accountDisplayName : '…'}
-            </span>
-            <span class="text-app-micro text-app-fg-muted boot-panel-fade-text" class:boot-panel-fade-text--on={!!currentUser && !!accountMemberSince}>
-              {currentUser ? `joined ${accountMemberSince}` : '…'}
-            </span>
-            <span class="text-app-micro text-app-fg-muted boot-panel-fade-text" class:boot-panel-fade-text--on={filled}>
-              {filled ? `Session: ${formatSessionExpiry(panel.expiresAt)}` : 'Session: …'}
-            </span>
-            <span
-              class="settings-panel-header__user-id boot-panel-fade-text"
-              class:boot-panel-fade-text--on={!!currentUser}
-              title={currentUser?.id ?? ''}
-            >
-              {currentUser?.id ?? '…'}
-            </span>
-          </div>
-
-          <div class="mt-1 mb-2">
-            <div
-              class="text-app-micro uppercase tracking-[1px] text-app-fg-muted text-center mb-1 boot-panel-fade-text"
-              class:boot-panel-fade-text--on={true}
-            >Data usage</div>
-            <div class="grid grid-cols-3 gap-1 text-app-micro text-app-fg-secondary">
-              {#each chipDefs as chip (chip.key)}
-                <span class="boot-panel-chip inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-app-surface-3 rounded-md border border-app-outline justify-center min-h-[1.5rem]">
-                  {#if chip.icon === 'repeat'}
-                    <Repeat class="app-icon-small shrink-0 opacity-70" aria-hidden="true" />
-                  {:else if chip.icon === 'list'}
-                    <List class="app-icon-small shrink-0 opacity-70" aria-hidden="true" />
-                  {:else if chip.icon === 'dumbbell'}
-                    <Dumbbell class="app-icon-small shrink-0 opacity-70" aria-hidden="true" />
-                  {:else if chip.icon === 'history'}
-                    <History class="app-icon-small shrink-0 opacity-70" aria-hidden="true" />
-                  {:else if chip.icon === 'dna'}
-                    <Dna class="app-icon-small shrink-0 opacity-70" aria-hidden="true" />
-                  {:else if chip.icon === 'drive'}
-                    <HardDrive class="app-icon-small shrink-0 opacity-70" aria-hidden="true" />
-                  {:else}
-                    <Pencil class="app-icon-small shrink-0 opacity-70" aria-hidden="true" />
-                  {/if}
-                  <span
-                    class="leading-none boot-panel-chip-value"
-                    class:boot-panel-chip-value--loading={!chipsFilled}
-                    class:boot-panel-chip-value--ready={chipsFilled}
-                  >{chip.text}</span>
-                </span>
-              {/each}
-            </div>
-          </div>
-
-          {#if filled && (panel.health.error || panel.sessionError)}
-            <p class="settings-panel-alert boot-panel-fade-text boot-panel-fade-text--on">
-              {panel.sessionError ?? panel.health.error}
-            </p>
-          {/if}
-        </div>
-
-        <div class="settings-panel-account" aria-hidden="true">
-          {#if accountCanChangePassword || !filled}
-            <div
-              class="settings-panel-password boot-panel-fade-text"
-              class:boot-panel-fade-text--on={filled ? accountCanChangePassword : true}
-              class:boot-panel-fade-text--dim={!filled}
-            >
-              <div class="settings-panel-action-btn settings-panel-action-btn--full settings-panel-action-btn--change-password">
-                <span class="settings-panel-action-btn__label">
-                  <LockKeyhole class="app-icon-small shrink-0 pointer-events-none" aria-hidden="true" />
-                  CHANGE PASSWORD
-                </span>
-              </div>
-            </div>
-          {/if}
-
-          <div class="settings-panel-actions-reveal settings-panel-actions-reveal--open">
-            <div class="settings-panel-actions-reveal__inner">
-              <div class="settings-panel-actions">
-                <div
-                  class="settings-panel-action-btn settings-panel-action-btn--signout boot-panel-fade-text"
-                  class:boot-panel-fade-text--on={true}
-                  class:boot-panel-fade-text--dim={!filled}
-                >
-                  <span class="settings-panel-action-btn__label">
-                    <LogOut class="app-icon-small shrink-0 pointer-events-none" aria-hidden="true" />
-                    SIGN OUT
-                  </span>
-                </div>
-                <div
-                  class="settings-panel-action-btn settings-panel-action-btn--delete boot-panel-fade-text"
-                  class:boot-panel-fade-text--on={true}
-                  class:boot-panel-fade-text--dim={!filled}
-                >
-                  <span class="settings-panel-action-btn__label">
-                    <Trash2 class="app-icon-small shrink-0 pointer-events-none" aria-hidden="true" />
-                    DELETE
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <p class="sr-only">{filled ? 'Account ready' : bootMessage}</p>
+    <div class="launch" role="status">
+      <div class="launch-mark" aria-hidden="true"></div>
+      <strong>LIFT TRACKER</strong>
+      <p>{bootMessage}</p>
+      {#if currentUser && (bootMessage.includes('connection') || bootMessage.includes('retrying'))}
+        <button class="starter-button" onclick={() => { cancelLoadRetry(); void loadData(); }}>Retry now</button>
+      {/if}
     </div>
   {/snippet}
 
   <div class="app-stage flex-1 flex flex-col min-h-0 w-full relative overflow-hidden">
+  {#if currentUser && desktop.current && !isNativeApp()}
+    <div class="desk-column">
+      <TrainingDesk today={REAL_TODAY_STR} logs={weekLogs} account={accountDisplayName}
+        busy={starterBusy || workoutState === 'active' || finishSyncPending || !['track','stats'].includes(currentView)}
+        plan={preloadedRoutineList.find(row => row.id === activeRoutineId)?.name ?? 'No routine selected'}
+        navigate={navigateDesk} select={reviewDay} />
+    </div>
+  {/if}
   <div class="app-stage-scroll flex-1 min-h-0 flex flex-col overflow-hidden">
   <div
     class="app-stage-reveal app-stack-gap flex flex-col flex-1 min-h-0 w-full overflow-hidden"
     class:app-stage-reveal--active={stageRevealActive}
   >
-  {#if currentUser}
-  <div class="app-stage-sticky app-stack-gap shrink-0 flex flex-col">
+  {#if currentUser && showOverview}
+    <Overview plan={activeRoutineName} days={upcomingDays} logs={weekLogs} today={REAL_TODAY_STR}
+      cycle={activeRoutineIsCycle ? activeRoutineMeta?.cycle_length + '-day cycle' : 'Weekly routine'}
+      weight={bodyReadings.length ? formatBodyMass(bodyReadings[0].weight_kg, preferences.body_units) : ''}
+      navigate={navigateDesk} select={reviewDay} offline={offlineMode} />
+  {:else if currentUser}
+  <div class:desk-editor={desktop.current && !isNativeApp() && currentView !== 'track'} class="app-stage-sticky app-stack-gap shrink-0 flex flex-col">
   <!-- Week box: collapsible header + compact day strip -->
   <div
     class="week-calendar-swipe rounded-xl border border-app-outline-subtle bg-app-surface-1 overflow-hidden"
@@ -9806,8 +9329,8 @@ const getStatIcon = getItemIcon;
     <div class="flex items-center gap-2 min-h-8 px-2 py-1.5 border-b border-app-outline-subtle bg-app-surface-0 text-app-micro tracking-[1px]">
       <button
         type="button"
-        title="Account and backend"
-        aria-label="Account and backend"
+        title="Account and settings"
+        aria-label="Account and settings"
         class="w-8 h-8 shrink-0 rounded-md bg-emerald-950/40 flex items-center justify-center hover:bg-emerald-900/40 transition"
         onclick={(e) => { e.stopPropagation(); openSettingsPanel(); }}
       >
@@ -9842,8 +9365,8 @@ const getStatIcon = getItemIcon;
           <button
             type="button"
             class="db-io-dot-btn"
-            aria-label={offlineMode ? 'Offline — account and backend' : 'Account and backend'}
-            title="Account and backend"
+            aria-label={offlineMode ? 'Offline — account and backend' : 'Account and settings'}
+            title="Account and settings"
             onclick={openSettingsPanel}
           >
             <span
@@ -10004,15 +9527,21 @@ const getStatIcon = getItemIcon;
         <div class="first-run-onboarding__mark"><Dumbbell class="size-7" aria-hidden="true" /></div>
         <div class="first-run-onboarding__heading">
           <p>GETTING STARTED</p>
-          <h1>Create a routine</h1>
-          <span>Add workouts, choose training days, and edit the schedule at any time.</span>
+          <h1>Start your first week</h1>
+          <span>Make your own plan or try three full-body sessions a week, starting today.</span>
         </div>
-        <div class="first-run-steps" aria-label="Getting started">
-          <div class="first-run-step" style="--step-index: 0"><b>01</b><span><strong>Add a workout</strong><small>Choose exercises and set targets.</small></span></div>
-          <div class="first-run-step" style="--step-index: 1"><b>02</b><span><strong>Set a schedule</strong><small>Choose weekdays or a repeating cycle.</small></span></div>
-          <div class="first-run-step" style="--step-index: 2"><b>03</b><span><strong>Record sets</strong><small>Log reps or timed exercises.</small></span></div>
+        <div class="starter-card">
+          <div class="starter-card__head"><strong>Full body</strong><span>11 SETS</span></div>
+          <div class="starter-days">
+            {#each Array(7) as _, offset}
+              <span class:training={[0,2,4].includes(offset)}>{['Su','Mo','Tu','We','Th','Fr','Sa'][(REAL_TODAY.getDay()+offset)%7]}</span>
+            {/each}
+          </div>
+          <p>Squat · Push-up · Dumbbell row · Plank</p>
+          <button type="button" disabled={starterBusy || offlineMode} class="starter-button" onclick={startWithExample}>
+            {starterBusy ? 'Setting up…' : 'Use this routine'}
+          </button>
         </div>
-
         {#if templateError}
           <p class="text-app-caption text-red-300 leading-snug" role="alert">{templateError}</p>
         {/if}
@@ -10020,7 +9549,7 @@ const getStatIcon = getItemIcon;
         <button 
           type="button"
           class="first-run-onboarding__cta app-primary-cta rounded-xl font-sans font-black text-app-caption tracking-[0.12em] bg-white text-black border-2 border-transparent transition-all duration-150 hover:brightness-110 disabled:opacity-50 flex items-center justify-center"
-          disabled={!currentUser}
+          disabled={!currentUser || starterBusy || offlineMode}
           onclick={() => {
             if (workoutState === 'active') return;
             const tempId = `temp-routine-${Date.now()}`;
@@ -10035,10 +9564,10 @@ const getStatIcon = getItemIcon;
             refreshRoutinesPreload();
             void ensureActiveRoutineId();
           }}>
-          CREATE ROUTINE
+          BUILD MY OWN
         </button>
         {/if}
-        <p class="first-run-onboarding__note">About 5 minutes · editable anytime</p>
+        <p class="first-run-onboarding__note">{offlineMode ? 'Connect to create a routine' : 'Weekly or 1–28 day cycles · editable anytime'}</p>
       </div>
     {:else if ((isRestLog || isLoggedRest) || isScheduledRestDay) && !hasViewedWorkoutLog}
       <!-- REST DAY: scheduled rest or logged rest — never when a real workout log exists -->
@@ -10218,12 +9747,12 @@ const getStatIcon = getItemIcon;
           </div>
           <div class="tpl-header-slot">
             {#if !useHistorical && isUntouchedDay}
-              <span class="untouched-badge">UNTOUCHED</span>
+              <span class="untouched-badge">NO SETS LOGGED</span>
             {:else if !useHistorical && isPerfectDay}
               <span class="perfect-day-badge">TARGETS MET</span>
             {:else}
               <div class="tpl-header-meta text-xs uppercase tracking-wide leading-none {headerSkipped ? 'w-fg-skipped-muted' : headerSurfaceStatus === 'green' ? 'w-fg-green' : headerSurfaceStatus === 'yellow' ? 'w-fg-yellow' : 'text-app-fg-muted'}">
-                {exCount} EXERCISES • {setCount} SETS{estTime ? ` • ~${estTime}` : ''}
+                {exCount} {exCount === 1 ? 'EXERCISE' : 'EXERCISES'} · {workoutState === 'active' && isViewingToday ? setCounts.done + ' / ' : ''}{setCount} SETS{estTime ? ` • ~${estTime}` : ''}
               </div>
             {/if}
           </div>
@@ -10245,6 +9774,9 @@ const getStatIcon = getItemIcon;
       </div>
       </div>
 
+      {#if workoutExercisesEditable && setCounts.done === 0}
+        <p class="set-guide">Tap a set to edit reps. Hold to log the target.</p>
+      {/if}
       <!-- Exercises in one shared box separated by horizontal dividers, with list numbers on left (like editor list) -->
       <!-- Outer scroll scroller; card border lives on a non-overflow shell so radius corners aren't clipped. -->
       <div
@@ -10284,6 +9816,8 @@ const getStatIcon = getItemIcon;
             Array.isArray((dispTemplate as any)?.superset_with_next) &&
             ((dispTemplate as any).superset_with_next as string[]).includes(exercise.id)}
           <div
+            id={"exercise-" + exercise.id}
+            class:next-exercise={upcoming?.exercise.id === exercise.id}
             class="track-ex-row p-3 flex gap-1 min-w-0 status-surface status-surface--row {exSurfaceClass} {(hasActiveRestThis || isFadingToRestThis) ? '!bg-orange-900 text-orange-200' : ''} {hasActiveRestElsewhere ? 'opacity-70' : ''} {isFadingToRestThis ? 'transition-colors duration-1000' : ''} {workoutExercisesEditable ? 'hover:brightness-110' : ''} {index > 0 ? (exRed ? 'border-t border-[color:var(--w-skipped-border)]' : 'border-t border-app-outline-subtle') : ''}"
           >
             <!-- list number on left: boxed, vertically centered in strip, slightly larger -->
@@ -10304,7 +9838,7 @@ const getStatIcon = getItemIcon;
                   <div class="flex items-center min-w-0 flex-1 gap-1">
                     <span class="ex-name text-sm font-medium tracking-wide truncate transition-colors {isFadingToRestThis ? 'duration-1000' : ''} {exRed ? 'text-current' : (hasActiveRestThis || isFadingToRestThis) ? 'text-orange-500' : 'text-app-fg-primary'}">{exercise.name}</span>
                     {#if showUntouchedBadge(exercise)}
-                      <span class="untouched-badge">UNTOUCHED</span>
+                      <span class="untouched-badge">NO SETS LOGGED</span>
                     {:else if showPrBadge(exercise, loggedEx)}
                       <span class="pr-badge">NEW PR</span>
                     {/if}
@@ -10317,7 +9851,8 @@ const getStatIcon = getItemIcon;
                 </div>
                 <div class="ex-meta text-xs mt-0.5 tracking-wide transition-colors {isFadingToRestThis ? 'duration-1000' : ''} {exRed ? 'w-fg-skipped-muted' : (hasActiveRestThis || isFadingToRestThis) ? 'text-orange-400' : 'text-app-fg-secondary'}">
                   {#if exercise.exercise_type === 'reps'}
-                    {exercise.target_sets}×{exercise.target_reps} @{displayCurrentWeight ?? '—'}kg +{displayIncrementKg}kg
+                    {exercise.target_sets} × {exercise.target_reps} reps{exercise.increment ? ` · +${displayIncrementKg} kg` : ''}
+                    {#if shownWeight !== null && loggedEx?.weight_after > shownWeight} · Next {loggedEx.weight_after} kg{/if}
                   {:else}
                     {exercise.target_sets}× {exercise.target_minutes}m {exercise.target_seconds.toString().padStart(2, '0')}s{exercise.increment ? ` +${exercise.increment}s` : ''}
                   {/if}
@@ -10329,22 +9864,24 @@ const getStatIcon = getItemIcon;
                   <span class="ex-time-digit">{formatTime(restCountdownSeconds)}</span>
                 </div>
               {:else if !isTimeEx}
-                {#if displayCurrentWeight !== null}
+                {#if displayCurrentWeight !== null && (!workoutExercisesEditable || trackedReps[exercise.id + '-0'])}
                   <div class="weight-num font-7segment text-2xl leading-none {exRed ? 'text-current' : 'text-app-fg-primary'}">{displayCurrentWeight}<span class="unit text-app-micro font-sans font-normal ml-1 tracking-[1px] {exRed ? 'w-fg-skipped-muted' : 'text-app-fg-secondary'}">KG</span></div>
                 {:else}
                   <!-- Narrow baseline input (fits ~3 digits) in the KG position, right-aligned -->
-                  <div class="flex items-baseline justify-end">
-                    <input type="text" inputmode="decimal" autocomplete="off" placeholder="80" class="prop-num-input font-7segment text-2xl leading-none text-app-fg-primary bg-transparent border-none outline-none w-12 text-right"
+                  <div class="working-load flex items-baseline justify-end">
+                    <input type="text" inputmode="decimal" autocomplete="off" id={"baseline-" + exercise.id} aria-label={`Working weight in kilograms for ${exercise.name}`} placeholder={displayCurrentWeight ?? "—"} class="prop-num-input font-7segment text-2xl leading-none text-app-fg-primary bg-transparent border-none outline-none w-12 text-right"
                       disabled={!workoutExercisesEditable || hasActiveRestElsewhere}
                       use:clampedNumericProp={{
                         kind: 'baseKg',
                         getValue: () => exercise.current_weight ?? 0,
                         setValue: () => {},
                       }}
-                      onchange={(e) => {
-                        const input = e.currentTarget as HTMLInputElement;
-                        const { value } = clampBaseKgFieldInput(input.value);
-                        saveExerciseBaselineOptimistic(exercise.id, value);
+                      onfocus={(e) => e.currentTarget.select()}
+                      onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                      onblur={(e) => {
+                        const input = e.currentTarget;
+                        if (input.value.trim() === '') input.value = displayCurrentWeight ?? '';
+                        else if (Number(input.value) !== exercise.current_weight) setWorkingWeight(exercise.id, input.value);
                       }} />
                     <span class="unit text-app-micro text-app-fg-secondary font-normal ml-1 tracking-[1px]">KG</span>
                   </div>
@@ -10399,15 +9936,16 @@ const getStatIcon = getItemIcon;
             {/snippet}
 
             <!-- sets lane: set boxes crossfade to the rest progress bar during the 1s fade-to-orange -->
-            <div class="workout-set-lane relative h-7 w-full">
+            <div class="workout-set-lane relative w-full">
               <!-- Set boxes layer (crossfades out during fade/rest) -->
               <div
-                class="absolute inset-0 transition-opacity duration-1000"
+                class="relative transition-opacity duration-300"
+                inert={hasActiveRestThis || isFadingToRestThis}
                 style="opacity: {(hasActiveRestThis || isFadingToRestThis) ? '0' : '1'}; pointer-events: {(hasActiveRestThis || isFadingToRestThis) ? 'none' : 'auto'};"
               >
                 {#if exercise.exercise_type === 'reps'}
                   {#if exercise.current_weight !== null}
-                    <div class="set-row grid gap-1" style="grid-template-columns: repeat({exercise.target_sets}, minmax(0, 1fr));">
+                    <div class="set-row grid gap-1" style="--count:{exercise.target_sets}">
                       {#each Array(exercise.target_sets) as _, s}
                         {@const bubbleStatus = getSetBubbleStatus(exercise.id, s, exercise.target_reps)}
                         {@const repsValue = isViewingToday && useLiveSessionTracking()
@@ -10441,7 +9979,7 @@ const getStatIcon = getItemIcon;
 
                           {#if isFutureLocked}
                             <div class="relative z-10 w-full h-full flex items-center justify-center" aria-label="Locked - log previous sets first">
-                              <Lock class="app-icon-small text-app-fg-muted" />
+                              <span class="set-index">S{s + 1}</span>
                             </div>
                           {:else if hasActiveRestElsewhere}
                             <div class="relative z-10 w-full h-full flex items-center justify-center" aria-label="Locked during rest on another exercise">
@@ -10452,7 +9990,7 @@ const getStatIcon = getItemIcon;
                               <X class="app-icon-small shrink-0 opacity-90" strokeWidth={2.5} />
                             </div>
                           {:else if isEditingThisSet}
-                            <input type="text" inputmode="numeric" autocomplete="off" id="input-{exercise.id}-{s}" placeholder={exercise.target_reps.toString()}
+                            <input type="text" inputmode="numeric" autocomplete="off" id="input-{exercise.id}-{s}" aria-label={`Reps for set ${s + 1}`} placeholder={exercise.target_reps.toString()}
                               class="prop-num-input absolute inset-0 z-10 w-full h-full bg-transparent border-none outline-none text-center font-sans text-app-micro font-medium text-app-fg-primary"
                               use:clampedNumericProp={{
                                 kind: 'trackedReps',
@@ -10460,7 +9998,10 @@ const getStatIcon = getItemIcon;
                                 setValue: () => {},
                               }}
                               onblur={() => saveManualRepEdit(exercise.id, s)}
-                              onkeydown={(e) => { if (e.key === 'Enter') saveManualRepEdit(exercise.id, s); }} />
+                              onkeydown={(e) => {
+                                if (e.key === 'Enter') saveManualRepEdit(exercise.id, s);
+                                if (e.key === 'Escape') editingSetKey = null;
+                              }} />
                           {:else}
                             <button
                               type="button"
@@ -10472,7 +10013,7 @@ const getStatIcon = getItemIcon;
                                 }
                                 startRepSetHold(e, exercise.id, s, exercise.target_reps);
                               }}
-                              onpointerup={() => stopRepSetHold(exercise.id, s)}
+                              onpointerup={(e) => { if (e.isPrimary) stopRepSetHold(exercise.id, s); }}
                               onpointercancel={cancelRepSetHold}
                               onpointerleave={(e) => {
                                 if (e.pointerType !== 'touch') cancelRepSetHold();
@@ -10540,7 +10081,7 @@ const getStatIcon = getItemIcon;
                     {:else}
                       <div
                         class="set-row set-row--time grid gap-1 h-9"
-                        style="grid-template-columns: repeat({exercise.target_sets}, minmax(0, 1fr));"
+                        style="--count:{exercise.target_sets}"
                       >
                         {#each Array(exercise.target_sets) as _, s}
                           {@const bubbleStatus = getSetBubbleStatus(exercise.id, s, undefined, exercise)}
@@ -10569,7 +10110,7 @@ const getStatIcon = getItemIcon;
                           >
                             {#if isFutureLocked}
                               <div class="relative z-10 w-full h-full flex items-center justify-center" aria-label="Locked - log previous sets first">
-                                <Lock class="app-icon-small text-app-fg-muted" />
+                                <span class="set-index">S{s + 1}</span>
                               </div>
                             {:else if hasActiveRestElsewhere}
                               <div class="relative z-10 w-full h-full flex items-center justify-center" aria-label="Locked during rest on another exercise">
@@ -10583,6 +10124,7 @@ const getStatIcon = getItemIcon;
                               <button
                                 type="button"
                                 class="relative z-10 w-full h-full flex flex-col items-center justify-center bg-transparent border-none p-0 font-sans {workoutExercisesEditable && !hasActiveRestElsewhere && canLogThisSet ? 'hover:brightness-110' : ''} {exRed ? 'text-current' : 'text-app-fg-primary'}"
+                                aria-label={`Start ${exercise.name}, set ${s + 1}, ${timeTotal} seconds`}
                                 onclick={() => activateOrSwitchTimeSet(exercise.id, s)}
                                 disabled={!workoutExercisesEditable || hasActiveRestElsewhere || !canLogThisSet}
                               >
@@ -10617,7 +10159,7 @@ const getStatIcon = getItemIcon;
                 {@const direction = inReverse ? -1 : 1}
                 <div
                   class="absolute inset-0"
-                  transition:fade={{ duration: 1000 }}
+                  transition:fade={{ duration: 180 }}
                 >
                   <div class="time-set-lane">
                     <div class="time-active-bar time-active-bar--rest">
@@ -10648,6 +10190,31 @@ const getStatIcon = getItemIcon;
       </div>
       </div>
       </div>
+    {/if}
+    {#if workoutExercisesEditable && !editingSetKey}
+      {#if activeRestExerciseId || restFadeExerciseId}
+        <div class="set-dock resting">
+          <div><small>REST</small><strong>{activeRestExerciseId ? formatTime(restCountdownSeconds) : 'Starting…'}</strong></div>
+          <button onclick={stopRestTimer}>Skip rest</button>
+        </div>
+      {:else if activeTimerExerciseId && activeTimerSetIndex !== null}
+        <div class="set-dock">
+          <div><small>{countdownRunning ? 'TIMER' : 'PAUSED'}</small><strong>{formatTime(countdownSeconds)}</strong></div>
+          <button onclick={saveActiveTimerIfAny}>Save time</button>
+        </div>
+      {:else if upcoming}
+        {@const ex = upcoming.exercise}
+        <div class="set-dock">
+          <div><small>SET {upcoming.index+1} / {ex.target_sets}{ex.current_weight ? ` · ${ex.current_weight} KG` : ''}</small><strong>{ex.name}</strong></div>
+          <button onclick={quickLog} data-haptic="medium">
+            {ex.exercise_type === 'time' ? 'Start ' + formatTime(ex.target_minutes * 60 + ex.target_seconds) : ex.current_weight === null ? 'Set weight' : 'Log ' + ex.target_reps + ' reps'}
+          </button>
+        </div>
+      {:else if setCounts.done > 0}
+        <div class="set-dock"><div><small>ALL SETS LOGGED</small><strong>{setCounts.green} of {setCounts.total} on target</strong></div>
+          <button onclick={handleFinishWorkoutTap}>Finish</button>
+        </div>
+      {/if}
     {/if}
     </div>
 
@@ -10720,6 +10287,7 @@ const getStatIcon = getItemIcon;
           <button
             type="button"
             class="relative z-10 h-7 flex items-center justify-center gap-1 text-app-micro font-black tracking-[0.12em] transition-colors {builderScheduleMode === 'weekly' ? 'text-black' : 'text-app-fg-muted hover:text-app-fg-secondary-strong'}"
+            aria-pressed={builderScheduleMode === 'weekly'}
             onclick={() => setBuilderScheduleMode('weekly')}
           >
             <CalendarDays class="app-icon-small" /> WEEKLY
@@ -10727,6 +10295,7 @@ const getStatIcon = getItemIcon;
           <button
             type="button"
             class="relative z-10 h-7 flex items-center justify-center gap-1 text-app-micro font-black tracking-[0.12em] transition-colors {builderScheduleMode === 'cycle' ? 'text-black' : 'text-app-fg-muted hover:text-app-fg-secondary-strong'}"
+            aria-pressed={builderScheduleMode === 'cycle'}
             onclick={() => setBuilderScheduleMode('cycle')}
           >
             <Repeat class="app-icon-small" /> CYCLE
@@ -10766,7 +10335,7 @@ const getStatIcon = getItemIcon;
               </button>
             {/each}
           </div>
-          <div class="flex items-center justify-between gap-2">
+          <div class="cycle-controls flex items-center justify-between gap-2">
             <div class="flex items-center gap-1">
               <span class="text-app-micro uppercase tracking-[1.5px] text-app-fg-muted">Cycle</span>
               <button
@@ -10778,7 +10347,7 @@ const getStatIcon = getItemIcon;
               >
                 <Minus class="app-icon-small" />
               </button>
-              <span class="min-w-12 text-center text-app-micro text-app-fg-primary tabular-nums">{builderCycleLength} days</span>
+              <span class="min-w-12 text-center text-app-micro text-app-fg-primary tabular-nums">{builderCycleLength} {builderCycleLength === 1 ? 'day' : 'days'}</span>
               <button
                 type="button"
                 class="app-icon-display rounded-md border border-app-outline text-app-fg-secondary-strong flex items-center justify-center disabled:opacity-30"
@@ -10796,7 +10365,10 @@ const getStatIcon = getItemIcon;
                 class="h-7 min-w-0 rounded-md border border-app-outline bg-app-canvas px-1.5 text-app-micro text-app-fg-primary outline-none focus:border-zinc-500"
                 value={builderCycleAnchor}
                 disabled={activeRoutineIsReadonly}
-                onchange={(e) => setBuilderCycleAnchor((e.currentTarget as HTMLInputElement).value)}
+                onchange={(e) => {
+                  if (parseDateStr(e.currentTarget.value)) setBuilderCycleAnchor(e.currentTarget.value);
+                  else e.currentTarget.value = builderCycleAnchor;
+                }}
               />
             </label>
           </div>
@@ -12856,14 +12428,14 @@ const getStatIcon = getItemIcon;
           <span class="auth-story__version">v{APP_VERSION}</span>
         </div>
         <div class="auth-story__copy">
-          <p class="auth-story__eyebrow"><span></span> WORKOUT TRACKING</p>
-          <h1>Workouts and<br /><em>training history.</em></h1>
+          <p class="auth-story__eyebrow"><span></span> OPEN SOURCE · ANDROID + WEB</p>
+          <h1>Plan the week.<br /><em>Track every set.</em></h1>
           <p class="auth-story__description">
-            Create routines, record sets, and review past workouts.
+            Build a weekly routine or a rolling cycle. Log sets on your phone and review your progress here.
           </p>
         </div>
         <div class="auth-preview" aria-hidden="true">
-          <div class="auth-preview__top"><span>SAMPLE WEEK</span><span>WORKOUT LOG</span></div>
+          <div class="auth-preview__top"><span>EXAMPLE · WEEK 06</span><span>WORKOUT LOG</span></div>
           <div class="auth-preview__days">
             <span class="auth-preview__day auth-preview__day--done">M</span>
             <span class="auth-preview__day">T</span>
@@ -12876,9 +12448,9 @@ const getStatIcon = getItemIcon;
           <div class="auth-preview__rule"></div>
           <div class="auth-preview__lift"><span>BACK SQUAT</span><span>3 <small>SETS</small></span></div>
           <div class="auth-preview__chart"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><svg viewBox="0 0 320 46" preserveAspectRatio="none"><path d="M0 38 C24 35 28 29 50 32 S78 33 96 25 S128 32 145 22 S171 25 191 18 S226 24 243 12 S276 20 294 8 S312 12 320 3" /></svg></div>
-          <div class="auth-preview__bottom"><span>SAMPLE DATA</span><strong>TRAINING HISTORY</strong></div>
+          <div class="auth-preview__bottom"><span>LOAD · KG</span><strong>80 → 92.5</strong></div>
         </div>
-        <div class="auth-story__foot"><span>ROUTINES</span><span>·</span><span>WORKOUT LOG</span><span>·</span><span>METRICS</span></div>
+        <div class="auth-story__foot"><span>ROUTINES</span><span>·</span><span>WORKOUT LOG</span><span>·</span><a href="/api" target="_blank" rel="noreferrer">DEVELOPER API ↗</a></div>
       </section>
 
       <section class="auth-form-column" aria-label="Sign in or create an account">
@@ -12887,9 +12459,9 @@ const getStatIcon = getItemIcon;
         <div class="auth-mobile-brand__wordmark"><b>LIFT</b><span>TRACKER</span></div>
       </div>
       <div class="auth-form-heading">
-        <p class="auth-form-heading__eyebrow">{authMode === 'signup' ? 'CREATE ACCOUNT' : 'SIGN IN'}</p>
+
         <h2>{authMode === 'signup' ? 'Create your account' : 'Sign in to your account'}</h2>
-        <p>{authMode === 'signup' ? 'Sync routines and workout history across devices.' : 'Enter your account details to view your workouts and routines.'}</p>
+        <p>{authMode === 'signup' ? 'Sync routines and workout history across devices.' : 'Pick up where you left off.'}</p>
       </div>
 
       <div class="auth-panel-card rounded-xl border border-app-outline-subtle bg-app-surface-1 overflow-hidden">
@@ -12907,6 +12479,7 @@ const getStatIcon = getItemIcon;
               type="button"
               class="auth-mode-switch relative z-10 h-9 flex items-center justify-center text-app-micro font-black tracking-[0.12em] transition-colors {authMode === 'signup' ? 'text-black' : 'text-app-fg-muted hover:text-app-fg-secondary-strong'}"
               disabled={signingIn}
+              aria-pressed={authMode === 'signup'}
               onclick={() => setAuthMode('signup')}
             >
               SIGN UP
@@ -12915,6 +12488,7 @@ const getStatIcon = getItemIcon;
               type="button"
               class="auth-mode-switch relative z-10 h-9 flex items-center justify-center text-app-micro font-black tracking-[0.12em] transition-colors {authMode === 'signin' ? 'text-black' : 'text-app-fg-muted hover:text-app-fg-secondary-strong'}"
               disabled={signingIn}
+              aria-pressed={authMode === 'signin'}
               onclick={() => setAuthMode('signin')}
             >
               SIGN IN
@@ -12927,36 +12501,20 @@ const getStatIcon = getItemIcon;
             class="flex flex-col gap-2.5"
             onsubmit={(e) => {
               e.preventDefault();
-              if (signingIn || authError || authSuccess || !authSubmitReady) return;
-              if (authCredentialMethod === 'email') handleEmailAuth();
-              else handleUsernameAuth();
+              if (signingIn || authError || !authSubmitReady) return;
+              void handleUsernameAuth();
             }}>
-            {#if authCredentialMethod === 'email'}
-              <div class="relative">
-                <Mail class="absolute left-3 top-1/2 -translate-y-1/2 app-icon-control text-app-fg-muted pointer-events-none" />
-                <input
-                  type="email"
-                  autocomplete="email"
-                  bind:value={authEmail}
-                  disabled={signingIn}
-                  aria-label="Email address"
-                  placeholder="you@example.com"
-                  class="h-11 w-full pl-10 pr-3 rounded-xl bg-app-canvas border border-app-outline-subtle text-sm text-app-fg-primary placeholder:text-app-fg-disabled outline-none focus:border-zinc-500 disabled:opacity-60"
-                  oninput={clearAuthFeedback}
-                />
-              </div>
-            {:else}
               <div class="relative">
                 <User class="absolute left-3 top-1/2 -translate-y-1/2 app-icon-control text-app-fg-muted pointer-events-none" />
                 <input
                   type="text"
-                  autocomplete="username"
+                  autocomplete="username" autocapitalize="none" autocorrect="off"
                   spellcheck="false"
                   maxlength={MAX_USERNAME_LEN}
                   bind:value={authUsername}
                   disabled={signingIn}
                   aria-label="Username"
-                  placeholder="username"
+                  placeholder="Username"
                   class="h-11 w-full pl-10 pr-3 rounded-xl bg-app-canvas border border-app-outline-subtle text-sm text-app-fg-primary placeholder:text-app-fg-disabled outline-none focus:border-zinc-500 disabled:opacity-60"
                   oninput={(e) => {
                     clearAuthFeedback();
@@ -12964,17 +12522,16 @@ const getStatIcon = getItemIcon;
                   }}
                 />
               </div>
-            {/if}
             <div>
               <div class="relative">
                 <Lock class="absolute left-3 top-1/2 -translate-y-1/2 app-icon-control text-app-fg-muted pointer-events-none" />
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   autocomplete={authMode === 'signup' ? 'new-password' : 'current-password'}
                   maxlength={MAX_PASSWORD_LEN}
                   bind:value={authPassword}
                   disabled={signingIn}
-                  placeholder="••••••••"
+                  placeholder={authMode === 'signup' ? 'Password · 6+ characters' : 'Password'}
                   aria-label="Password"
                   class="h-11 w-full pl-10 pr-3 rounded-xl bg-app-canvas border border-app-outline-subtle text-sm text-app-fg-primary placeholder:text-app-fg-disabled outline-none focus:border-zinc-500 disabled:opacity-60"
                   oninput={(e) => {
@@ -12982,6 +12539,7 @@ const getStatIcon = getItemIcon;
                     authPassword = sanitizePasswordInput((e.currentTarget as HTMLInputElement).value);
                   }}
                 />
+                <button class="reveal-password" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onclick={() => showPassword = !showPassword}>{showPassword ? 'Hide' : 'Show'}</button>
               </div>
               <div
                 class="auth-confirm-reveal"
@@ -12992,12 +12550,12 @@ const getStatIcon = getItemIcon;
                   <div class="relative">
                     <LockKeyhole class="absolute left-3 top-1/2 -translate-y-1/2 app-icon-control text-app-fg-muted pointer-events-none z-10" />
                     <input
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       autocomplete="new-password"
                       maxlength={MAX_PASSWORD_LEN}
                       bind:value={authConfirmPassword}
                       disabled={signingIn || authMode !== 'signup'}
-                      placeholder=""
+                      placeholder="Confirm password"
                       tabindex={authMode === 'signup' ? 0 : -1}
                       aria-label="Confirm password"
                       class="h-11 w-full pl-10 pr-3 rounded-xl bg-app-canvas border border-app-outline-subtle text-sm text-app-fg-primary outline-none focus:border-zinc-500 disabled:opacity-60"
@@ -13006,12 +12564,6 @@ const getStatIcon = getItemIcon;
                         authConfirmPassword = sanitizePasswordInput((e.currentTarget as HTMLInputElement).value);
                       }}
                     />
-                    {#if authMode === 'signup' && !authConfirmPassword}
-                      <span
-                        class="absolute left-10 top-1/2 -translate-y-1/2 text-sm text-app-fg-disabled pointer-events-none select-none"
-                        aria-hidden="true"
-                      >••••••••</span>
-                    {/if}
                   </div>
                 </div>
               </div>
@@ -13039,36 +12591,20 @@ const getStatIcon = getItemIcon;
                   role="status"
                   aria-live="polite"
                   class="auth-submit-crossfade__layer auth-submit-btn auth-submit-btn--feedback h-11 min-h-11 rounded-xl font-black text-app-caption tracking-[0.15em] flex items-center justify-center px-3 text-center leading-snug
-                    {authError ? 'auth-submit-btn--error' : 'auth-submit-btn--success'}
+                    auth-submit-btn--error
                     {authFeedbackLit ? 'auth-submit-crossfade__layer--lit auth-submit-crossfade__layer--top' : ''}
                     {authError && authFeedbackLit ? 'auth-submit-btn--error-nudge' : ''}"
-                  title={authError ?? authSuccess ?? undefined}
+                  title={authError ?? undefined}
                   ontransitionend={onAuthCrossfadeTransitionEnd}
                 >
                   <span class="auth-submit-btn__feedback flex items-center gap-1.5 min-w-0 max-w-full">
-                    {#if authError}
-                      <CircleAlert class="auth-submit-btn__icon app-icon-small shrink-0" aria-hidden="true" />
-                    {:else}
-                      <CircleCheck class="auth-submit-btn__icon app-icon-small shrink-0" aria-hidden="true" />
-                    {/if}
-                    <span class="line-clamp-2 min-w-0">{authError ?? authSuccess}</span>
+                    <CircleAlert class="auth-submit-btn__icon app-icon-small shrink-0" aria-hidden="true" />
+                    <span class="line-clamp-2 min-w-0">{authError}</span>
                   </span>
                 </div>
               {/if}
             </div>
-            <div class="text-center">
-              <button
-                type="button"
-                class="auth-credential-toggle text-app-micro font-medium tracking-[0.08em] text-app-fg-muted hover:text-app-fg-secondary-strong active:text-app-fg-primary transition-colors disabled:opacity-50"
-                disabled={signingIn}
-                onclick={toggleEmailAuth}
-              >
-                {authCredentialMethod === 'email' ? 'USE USERNAME INSTEAD' : 'USE EMAIL INSTEAD'}
-              </button>
-            </div>
-            {#if authMode === 'signin' && authCredentialMethod === 'email'}
-              <button type="button" class="auth-forgot-link" disabled={signingIn} onclick={sendPasswordReset}>Forgot password?</button>
-            {/if}
+            <p class="auth-help">{authMode === 'signup' ? 'Use 3–24 letters, numbers, _ or -. Save your password somewhere safe. There’s no email recovery.' : 'Use the username you chose when you joined.'}</p>
           </form>
         </div>
       </div>

@@ -1,3 +1,6 @@
+import adapterVercel from '@sveltejs/adapter-vercel';
+import adapterStatic from '@sveltejs/adapter-static';
+import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -34,7 +37,13 @@ function lanIpv4(): string | undefined {
 const lanHost = lanIpv4();
 
 export default defineConfig({
-	plugins: [tailwindcss(), sveltekit()],
+	envPrefix: ['VITE_', 'PUBLIC_'],
+	plugins: [tailwindcss(), sveltekit({
+		adapter: process.env.CAPACITOR === '1'
+			? adapterStatic({ fallback: 'index.html', strict: false })
+			: adapterVercel({ runtime: 'nodejs24.x' })
+	})],
+	resolve: { alias: { '$lib': fileURLToPath(new URL('./src/lib', import.meta.url)) } },
 	define: {
 		__APP_VERSION__: JSON.stringify(pkg.version),
 	},

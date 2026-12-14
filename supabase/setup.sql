@@ -40,6 +40,7 @@ begin;
 -- 1. Drop triggers and all app objects (safe dependency order)
 -- -----------------------------------------------------------------------------
 
+drop table if exists public.profile_shares cascade;
 drop trigger if exists on_auth_user_created on auth.users;
 drop trigger if exists on_auth_user_username on auth.users;
 
@@ -595,7 +596,8 @@ declare
   total_volume numeric := 0;
   total_sets int := 0;
   pr_count int := 0;
-  reps_ex_count int := 0;
+  all_targets boolean := true;
+  next_secs int;
   exercise_is_pr boolean;
   next_weight real;
   is_perfect boolean;
@@ -650,7 +652,7 @@ begin
     ex_sets := '[]'::jsonb;
 
     if ex_type = 'reps' then
-      reps_ex_count := reps_ex_count + 1;
+
       target_reps := least(999, greatest(0, coalesce((ex->>'target_reps')::int, 0)));
       current_weight := coalesce((ex->>'current_weight')::real, 0);
       increment_val := coalesce((ex->>'increment')::real, 0);
@@ -716,19 +718,23 @@ begin
       end if;
 
       if success then
-        next_weight := round((current_weight + increment_val)::numeric, 1);
+        next_weight := least(500, round((current_weight + greatest(0, increment_val))::numeric, 1));
       else
         next_weight := current_weight;
       end if;
 
       -- Never advance a publisher's stored weight while following their routine.
-      -- Day-specific overrides progress independently: the client persists the
-      -- next weight onto the template override, so the shared base stays intact.
+      all_targets := all_targets and success;
       if is_owned and not use_override then
         update public.exercises
         set current_weight = next_weight
         where id = ex_id
           and user_id = uid;
+      elsif is_owned and use_override then
+        update public.templates t set exercise_overrides =
+          jsonb_set(t.exercise_overrides, array[ex_id::text, 'current_weight'], to_jsonb(next_weight))
+        where t.id = p_template_id and t.exercise_overrides ? ex_id::text
+          and exists (select 1 from public.routines r where r.id = t.routine_id and r.user_id = uid);
       elsif not is_owned then
         next_weight := current_weight;
       end if;
@@ -791,6 +797,7 @@ begin
         coalesce((ex->>'target_minutes')::int, 0) * 60
         + coalesce((ex->>'target_seconds')::int, 0);
 
+      success := target_sets > 0 and target_secs > 0;
       for s in 0..(target_sets - 1) loop
         key := ex_id::text || '-' || s::text;
         raw_time := p_times->>key;
@@ -798,7 +805,8 @@ begin
         if raw_time is not null and raw_time ~ '^-?\d+$' then
           time_secs := raw_time::int;
         end if;
-        total_sets := total_sets + 1;
+        if time_secs is null or time_secs < target_secs then success := false; end if;
+        if time_secs > 0 then total_sets := total_sets + 1; end if;
 
         set_el := jsonb_build_object('set_number', s + 1);
         if time_secs is not null then
@@ -807,8 +815,22 @@ begin
         ex_sets := ex_sets || jsonb_build_array(set_el);
       end loop;
 
+      all_targets := all_targets and success;
+      next_secs := target_secs;
+      if success and is_owned then
+        next_secs := least(5999, target_secs + least(1000, greatest(0, round((ex->>'increment')::numeric)::int)));
+        if use_override then
+          update public.templates t set exercise_overrides = jsonb_set(t.exercise_overrides, array[ex_id::text],
+            (t.exercise_overrides->ex_id::text) || jsonb_build_object('target_minutes', next_secs / 60, 'target_seconds', next_secs % 60))
+          where t.id = p_template_id and t.exercise_overrides ? ex_id::text
+            and exists (select 1 from public.routines r where r.id = t.routine_id and r.user_id = uid);
+        else
+          update public.exercises set target_minutes = next_secs / 60, target_seconds = next_secs % 60
+          where id = ex_id and user_id = uid;
+        end if;
+      end if;
       snap_exercises := snap_exercises || jsonb_build_array(
-        jsonb_build_object(
+        jsonb_build_object('next_seconds', next_secs,
           'exercise_id', ex_id,
           'name', ex->>'name',
           'exercise_type', 'time',
@@ -823,7 +845,7 @@ begin
     end if;
   end loop;
 
-  is_perfect := pr_count > 0 and pr_count = reps_ex_count;
+  is_perfect := total_sets > 0 and all_targets;
 
   insert into public.workout_history (
     user_id,
@@ -1447,7 +1469,7 @@ declare
   u text;
 begin
   u := lower(trim(coalesce(new.raw_user_meta_data->>'username', '')));
-  if u ~ '^[a-z0-9_-]{3,24}$' then
+  if u ~ '^[a-z0-9_-]{3,24}$' and new.email = 'lt_' || u || '@example.com' and nullif(new.encrypted_password, '') is not null then
     begin
       insert into public.usernames (username, user_id) values (u, new.id);
     exception
@@ -1455,7 +1477,7 @@ begin
         raise exception 'Username already taken' using errcode = '23505';
     end;
   else
-    perform public.ensure_username_row(new.id, split_part(coalesce(new.email, ''), '@', 1));
+    raise exception 'Username and password required';
   end if;
   return new;
 end;
@@ -2949,6 +2971,33 @@ revoke all on function public.unbookmark_routine(p_routine_id uuid) from public,
 grant execute on function public.unbookmark_routine(p_routine_id uuid) to authenticated, service_role;
 revoke all on function public.update_template_display_orders(p_orders jsonb) from public, anon, authenticated;
 grant execute on function public.update_template_display_orders(p_orders jsonb) to authenticated, service_role;
+
+-- A direct username edit would desynchronize the internal login address.
+-- Account, avatar and schedule changes have dedicated validated RPCs.
+revoke insert, update, delete, truncate, references, trigger on public.usernames from anon, authenticated;
+
+-- Public pages expose only opted-in totals, never workout dates or measurements.
+create table public.profile_shares (
+  user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade
+);
+alter table public.profile_shares enable row level security;
+revoke all on public.profile_shares from public, anon, authenticated;
+grant select, insert, delete on public.profile_shares to authenticated;
+create policy manage_own_share on public.profile_shares to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+create or replace function public.shared_training_profile(handle text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('username', u.username, 'sessions', count(w.workout_date),
+    'minutes', coalesce(sum(w.duration_seconds), 0) / 60,
+    'sets', coalesce(sum(case when (w.performance_snapshot->>'total_sets') ~ '^[0-9]{1,6}$'
+      then (w.performance_snapshot->>'total_sets')::int else 0 end), 0))
+  from public.profile_shares s join public.usernames u on u.user_id = s.user_id
+  left join public.workout_history w on w.user_id = s.user_id and w.workout_status = 0
+  where u.username = handle group by u.username;
+$$;
+revoke all on function public.shared_training_profile(text) from public;
+grant execute on function public.shared_training_profile(text) to anon, authenticated;
 
 notify pgrst, 'reload schema';
 

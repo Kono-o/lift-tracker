@@ -104,7 +104,7 @@ export function clampDecimalFieldInput(
 	if (t === "" || t === "-") {
 		return { value: min, display: "" };
 	}
-	let cleaned = t.replace(/[^\d.]/g, "");
+	let cleaned = t.replace(",", ".").replace(/[^\d.]/g, "");
 	const firstDot = cleaned.indexOf(".");
 	if (firstDot !== -1) {
 		const intPart = cleaned.slice(0, firstDot);

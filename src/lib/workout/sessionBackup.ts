@@ -9,7 +9,7 @@
  * A session belongs to the calendar day it *started* on. A workout that
  * crosses midnight keeps writing to that day (see `resolveBackup`).
  */
-import { addDays } from '$lib/dates';
+import { addDays, parseDateStr } from '$lib/dates';
 
 export const ACTIVE_SESSION_STORAGE_KEY = 'lift-tracker:active-session';
 export const ACTIVE_SESSION_BACKUP_VERSION = 3;
@@ -55,6 +55,8 @@ export type ActiveSessionBackup = {
 	templateId: string | null;
 	templateName?: string;
 	trackedReps: Record<string, number>;
+	weights?: Record<string, number>;
+	unsynced?: boolean;
 	completedTimers: Record<string, TimedSetResult>;
 	workoutStartedAt: number;
 	/** Wall-clock ms when this payload was written (for merge / freshness). */
@@ -81,11 +83,17 @@ export function parseBackup(raw: string | null): ActiveSessionBackup | null {
 		return null;
 	}
 	if (!isRecord(parsed)) return null;
-	if (typeof parsed.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) return null;
+	if (typeof parsed.date !== 'string' || !parseDateStr(parsed.date)) return null;
 	if (typeof parsed.workoutStartedAt !== 'number' || !Number.isFinite(parsed.workoutStartedAt)) {
 		return null;
 	}
 	if (parsed.templateId != null && typeof parsed.templateId !== 'string') return null;
+	const weights: Record<string, number> = {};
+	if (isRecord(parsed.weights)) {
+		for (const [key, value] of Object.entries(parsed.weights)) {
+			if (typeof value === 'number' && value >= 0 && value <= 500) weights[key] = value;
+		}
+	}
 	const reps: Record<string, number> = {};
 	if (isRecord(parsed.trackedReps)) {
 		for (const [k, v] of Object.entries(parsed.trackedReps)) {
@@ -107,6 +115,8 @@ export function parseBackup(raw: string | null): ActiveSessionBackup | null {
 	return {
 		...(parsed as unknown as ActiveSessionBackup),
 		trackedReps: reps,
+		weights,
+		unsynced: parsed.unsynced === true,
 		completedTimers: timers,
 	};
 }

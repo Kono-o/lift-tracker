@@ -3,9 +3,13 @@
 
 def keystorePropertiesFile = rootProject.file('../scripts/android-signing/keystore.properties')
 if (!keystorePropertiesFile.exists()) {
-    throw new GradleException(
-        'Missing scripts/android-signing/keystore.properties. Run: ./scripts/setup-android-signing.fish'
-    )
+    // A fresh checkout can sync and build debug without access to release secrets.
+    gradle.taskGraph.whenReady { graph ->
+        if (graph.allTasks.any { it.project == project && it.name.contains('Release') }) {
+            throw new GradleException('Release signing requires scripts/android-signing/keystore.properties.')
+        }
+    }
+    return
 }
 
 def keystoreProperties = new Properties()

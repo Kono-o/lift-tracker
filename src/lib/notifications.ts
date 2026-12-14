@@ -60,9 +60,34 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   }
 }
 
-/** Schedule a one-off alert for the end of the current rest period. */
-export async function scheduleRestEndNotification(seconds: number): Promise<void> {
-  if (!Number.isFinite(seconds) || seconds <= 0) return;
+// Native schedule and cancel calls are asynchronous. A rapid stop/restart or
+// two day toggles must leave the OS with the last requested schedule.
+let restQueue = Promise.resolve();
+let reminderQueue = Promise.resolve(true);
+let restVersion = 0;
+
+export function scheduleRestEndNotification(seconds: number): Promise<void> {
+  if (!Number.isFinite(seconds) || seconds <= 0) return Promise.resolve();
+  const at = Date.now() + Math.round(seconds * 1000);
+  const version = ++restVersion;
+  restQueue = restQueue.then(() => scheduleRest(at, version));
+  return restQueue;
+}
+
+export function cancelRestEndNotification(): Promise<void> {
+  ++restVersion;
+  restQueue = restQueue.then(cancelRest);
+  return restQueue;
+}
+
+export function syncWorkoutReminders(enabled: boolean, time: string, days: number[]): Promise<boolean> {
+  const schedule = [...new Set(days.filter(day => Number.isInteger(day) && day >= 0 && day <= 6))];
+  reminderQueue = reminderQueue.then(() => replaceReminders(enabled, time, schedule)).catch(() => false);
+  return reminderQueue;
+}
+
+async function scheduleRest(at: number, version: number): Promise<void> {
+  if (version !== restVersion) return;
   const mod = await ensureChannels();
   if (!mod) return;
   if (!(await ensureNotificationPermission())) return;
@@ -74,6 +99,7 @@ export async function scheduleRestEndNotification(seconds: number): Promise<void
     /* nothing scheduled */
   }
   try {
+    if (version !== restVersion || at <= Date.now()) return;
     await mod.LocalNotifications.schedule({
       notifications: [
         {
@@ -82,7 +108,7 @@ export async function scheduleRestEndNotification(seconds: number): Promise<void
           body: 'Time for your next set.',
           channelId: 'lift-rest',
           schedule: {
-            at: new Date(Date.now() + Math.round(seconds * 1000)),
+            at: new Date(at),
             allowWhileIdle: true,
           },
         },
@@ -93,7 +119,7 @@ export async function scheduleRestEndNotification(seconds: number): Promise<void
   }
 }
 
-export async function cancelRestEndNotification(): Promise<void> {
+async function cancelRest(): Promise<void> {
   const mod = await loadModule();
   if (!mod) return;
   try {
@@ -110,7 +136,7 @@ export async function cancelRestEndNotification(): Promise<void> {
  * `days` uses JS weekday numbers (0 = Sunday). Returns false when permission
  * was denied or the platform has no native scheduler.
  */
-export async function syncWorkoutReminders(
+async function replaceReminders(
   enabled: boolean,
   time: string,
   days: number[],
@@ -128,15 +154,14 @@ export async function syncWorkoutReminders(
   if (!enabled) return true;
   if (!(await ensureNotificationPermission())) return false;
 
-  const [hourRaw, minuteRaw] = time.split(':').map(Number);
+  const [hourRaw, minuteRaw] = (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : '18:00').split(':').map(Number);
   const hour = Number.isFinite(hourRaw) ? Math.min(23, Math.max(0, Math.round(hourRaw))) : 18;
   const minute = Number.isFinite(minuteRaw) ? Math.min(59, Math.max(0, Math.round(minuteRaw))) : 0;
-  const uniqueDays = [...new Set(days.filter((day) => day >= 0 && day <= 6))];
-  if (uniqueDays.length === 0) return true;
+  if (days.length === 0) return false;
 
   try {
     await mod.LocalNotifications.schedule({
-      notifications: uniqueDays.map((day) => ({
+      notifications: days.map((day) => ({
         id: REMINDER_ID_BASE + day,
         title: 'Time to train',
         body: 'Your workout is waiting. Open Lift Tracker to get started.',

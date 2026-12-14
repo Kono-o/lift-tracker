@@ -2,11 +2,12 @@ import { createClient, type User } from "@supabase/supabase-js";
 import {
 	PUBLIC_SUPABASE_URL,
 	PUBLIC_SUPABASE_ANON_KEY,
-} from "$env/static/public";
+} from "$lib/publicConfig";
 import {
 	DEFAULT_TARGET_REPS,
 	DEFAULT_TARGET_SECONDS,
 	sanitizeBaseKg,
+	sanitizeSets,
 	sanitizeExerciseName,
 	sanitizeTemplateName,
 	sanitizeExerciseRowForDb,
@@ -31,10 +32,10 @@ import {
 	type BodyReadingInput,
 } from "./bodySanitize";
 import { createDbTrackingFetch, pulseDbActivity } from "./dbActivity";
-import { getNativeOAuthRedirectUrl, isNativeApp } from "./native";
 import { clampItemIcon, DEFAULT_ITEM_ICON, DEFAULT_TEMPLATE_ICON } from "./itemIcons";
 import { clampTemplateColor, getTemplateColor, hexToNearestIndex } from "./templateColor";
 import type { BodyUnits } from "./units";
+import { daysBetween, parseDateStr } from "./dates";
 import { APP_VERSION } from "./version";
 
 export const supabase = createClient(
@@ -43,7 +44,7 @@ export const supabase = createClient(
 	{
 		auth: {
 			flowType: "pkce",
-			detectSessionInUrl: true,
+			detectSessionInUrl: false,
 			persistSession: true,
 			autoRefreshToken: true,
 		},
@@ -53,16 +54,10 @@ export const supabase = createClient(
 	},
 );
 
-function getOAuthRedirectUrl(): string {
-	if (typeof window === "undefined") return "";
-	if (isNativeApp()) return getNativeOAuthRedirectUrl();
-	return `${window.location.origin}/auth/callback`;
-}
-
 /** Human-readable message for Supabase auth API errors. */
 export function formatAuthError(
 	error: unknown,
-	credential?: "email" | "username",
+	credential?: "username",
 ): string {
 	const raw =
 		error && typeof error === "object"
@@ -85,7 +80,7 @@ export function formatAuthError(
 		code === "email_address_invalid" ||
 		(lower.includes("email address") && lower.includes("invalid"))
 	) {
-		return "That username could not be registered. Try a different username or use email sign-in.";
+		return "That username could not be registered. Try a different username.";
 	}
 	if (
 		code === "over_email_send_rate_limit" ||
@@ -93,13 +88,12 @@ export function formatAuthError(
 		lower.includes("rate limit") ||
 		lower.includes("too many requests")
 	) {
-		return "Email rate limit exceeded — Supabase only allows a few auth emails per hour on the free mailer. Wait about an hour, use username or OAuth sign-in, or in the Supabase dashboard turn off Authentication → Email → Confirm email (and use custom SMTP for real email sign-up).";
+		return "Too many attempts. Try again later.";
 	}
 	if (lower.includes("email not confirmed")) {
-		return "Confirm your email first — check your inbox for the sign-up link.";
+		return "Sign-in unavailable. Contact the server administrator.";
 	}
 	if (lower.includes("invalid login credentials")) {
-		if (credential === "email") return "Incorrect email or password.";
 		if (credential === "username") return "Incorrect username or password.";
 		return "Incorrect sign-in credentials.";
 	}
@@ -109,9 +103,6 @@ export function formatAuthError(
 		lower.includes("usernames_pkey") ||
 		lower.includes("duplicate key")
 	) {
-		if (credential === "email") {
-			return "An account with this email already exists. Sign in instead.";
-		}
 		return "This username is already taken. Sign in instead.";
 	}
 	if (
@@ -121,13 +112,9 @@ export function formatAuthError(
 		lower.includes("already registered") ||
 		lower.includes("already been registered")
 	) {
-		if (credential === "email") {
-			return "An account with this email already exists. Sign in instead.";
-		}
 		return "This username is already taken. Sign in instead.";
 	}
 	if (code === "user_not_found" || lower.includes("user not found")) {
-		if (credential === "email") return "No account with this email. Sign up first.";
 		if (credential === "username") return "No account with this username. Sign up first.";
 	}
 	if (lower.includes("password") && lower.includes("least") && raw) {
@@ -143,9 +130,9 @@ export function formatAuthError(
 	return raw ?? "Sign-in failed. Please try again.";
 }
 
-export const MAX_PASSWORD_LEN = 24;
+export const MAX_PASSWORD_LEN = 64;
 export const MIN_PASSWORD_LEN = 6;
-export const CHANGE_PASSWORD_SAME_AS_OLD = "new password cannot be same as old";
+export const CHANGE_PASSWORD_SAME_AS_OLD = "Choose a different password.";
 
 /** Live typing: cap password length. */
 export function sanitizePasswordInput(raw: string): string {
@@ -153,11 +140,10 @@ export function sanitizePasswordInput(raw: string): string {
 }
 
 export function validatePassword(raw: string): string | null {
-	const password = sanitizePasswordInput(raw);
-	if (password.length < MIN_PASSWORD_LEN) {
+	if (raw.length < MIN_PASSWORD_LEN) {
 		return `Password must be at least ${MIN_PASSWORD_LEN} characters.`;
 	}
-	if (password.length > MAX_PASSWORD_LEN) {
+	if (raw.length > MAX_PASSWORD_LEN) {
 		return `Password must be at most ${MAX_PASSWORD_LEN} characters.`;
 	}
 	return null;
@@ -275,24 +261,10 @@ export function formatAccountError(error: unknown): string {
 	return raw ?? "Could not complete account action. Please try again.";
 }
 
-export function validateEmail(raw: string): string | null {
-	const email = raw.trim();
-	if (!email) return "Enter your email address.";
-	if (email.length > 254) return "Email address is too long.";
-	if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-		return "Enter a valid email address.";
-	}
-	return null;
-}
-
 /** Supabase may return a user with no identities when sign-up email/username already exists. */
 export function isDuplicateSignupResponse(user: User | null | undefined): boolean {
 	if (!user) return false;
 	return !user.identities || user.identities.length === 0;
-}
-
-function getEmailRedirectUrl(): string {
-	return getOAuthRedirectUrl();
 }
 
 /** RFC 2606 reserved domain — accepted by Supabase; never shown to users. */
@@ -321,7 +293,7 @@ export function sanitizeUsernameInput(raw: string): string {
 }
 
 export function validateUsername(raw: string): string | null {
-	const username = sanitizeUsernameInput(raw);
+	const username = normalizeUsername(raw);
 	if (username.length < MIN_USERNAME_LEN) {
 		return `Username must be at least ${MIN_USERNAME_LEN} characters.`;
 	}
@@ -387,50 +359,6 @@ export function canChangePassword(user: User | null | undefined): boolean {
 	}
 	const provider = user.app_metadata?.provider;
 	return provider === "email";
-}
-
-/** Read OAuth error params Supabase appends to the redirect URL. */
-export function getAuthRedirectError(): string | null {
-	if (typeof window === "undefined") return null;
-
-	const url = new URL(window.location.href);
-	const description = url.searchParams.get("error_description");
-	const code = url.searchParams.get("error");
-	if (!description && !code) return null;
-
-	if (description?.toLowerCase().includes("provider is not enabled")) {
-		return formatAuthError({ msg: description });
-	}
-
-	return description ?? code;
-}
-
-function clearAuthRedirectParams(): void {
-	if (typeof window === "undefined") return;
-
-	const url = new URL(window.location.href);
-	const hadAuthParams =
-		url.searchParams.has("error") ||
-		url.searchParams.has("error_description") ||
-		url.searchParams.has("code") ||
-		url.searchParams.has("state") ||
-		url.searchParams.has("token_hash") ||
-		url.searchParams.has("type");
-
-	if (!hadAuthParams) return;
-
-	for (const key of [
-		"error",
-		"error_description",
-		"code",
-		"state",
-		"token_hash",
-		"type",
-	]) {
-		url.searchParams.delete(key);
-	}
-	const clean = `${url.pathname}${url.search}${url.hash}`;
-	window.history.replaceState({}, "", clean || "/");
 }
 
 // ============================================================
@@ -609,6 +537,7 @@ export interface PerformanceSnapshot {
 	// Raw tracking maps used during an active session
 	reps?: Record<string, number>;
 	times?: Record<string, { result: string; target?: number }>;
+	weights?: Record<string, number>;
 }
 
 export interface WorkoutSnapshotExerciseSet {
@@ -710,6 +639,7 @@ export function isWorkoutInProgress(
 }
 
 function normalizeExerciseFromDb(row: Exercise): Exercise {
+	row = { ...row, target_sets: sanitizeSets(row.target_sets) };
 	if (row.exercise_type === "reps") {
 		return {
 			...row,
@@ -985,8 +915,9 @@ export function applyExerciseOverride(
 			(merged as unknown as Record<string, number>)[key] = value;
 		}
 	}
+	merged.target_sets = sanitizeSets(merged.target_sets);
 	if (override.current_weight !== undefined) {
-		merged.current_weight = override.current_weight;
+		merged.current_weight = override.current_weight == null ? null : sanitizeBaseKg(override.current_weight);
 	}
 	return merged;
 }
@@ -1008,12 +939,8 @@ export function resolveRoutineTemplateForDate(
 	if (slots.length === 0) return null;
 	const anchorStr = routine.cycle_anchor_date;
 	if (!anchorStr) return null;
-	const [ay, am, ad] = anchorStr.split("-").map(Number);
-	const [dy, dm, dd] = dateStr.split("-").map(Number);
-	if (!ay || !am || !ad || !dy || !dm || !dd) return null;
-	const anchor = Date.UTC(ay, am - 1, ad);
-	const date = Date.UTC(dy, dm - 1, dd);
-	const diffDays = Math.round((date - anchor) / 86_400_000);
+	if (!parseDateStr(anchorStr) || !parseDateStr(dateStr)) return null;
+	const diffDays = daysBetween(anchorStr, dateStr);
 	const idx = ((diffDays % length) + length) % length;
 	return slots[idx] ?? null;
 }
@@ -1274,106 +1201,6 @@ export const db = {
 		);
 	},
 
-	async signUpWithEmail(email: string, password: string) {
-		const emailErr = validateEmail(email);
-		if (emailErr) throw new Error(emailErr);
-
-		const passwordError = validatePassword(password);
-		if (passwordError) throw new Error(passwordError);
-
-		const trimmed = email.trim();
-		const { data, error } = await supabase.auth.signUp({
-			email: trimmed,
-			password,
-			options: { emailRedirectTo: getEmailRedirectUrl() },
-		});
-		if (error) throw error;
-
-		if (isDuplicateSignupResponse(data.user)) {
-			throw Object.assign(new Error("User already registered"), {
-				code: "user_already_exists",
-			});
-		}
-
-		return data;
-	},
-
-	async signInWithEmail(email: string, password: string) {
-		const emailErr = validateEmail(email);
-		if (emailErr) throw new Error(emailErr);
-
-		const passwordError = validatePassword(password);
-		if (passwordError) throw new Error(passwordError);
-
-		if (!password) {
-			throw Object.assign(new Error("Invalid login credentials"), {
-				code: "invalid_credentials",
-			});
-		}
-
-		const { data, error } = await supabase.auth.signInWithPassword({
-			email: email.trim(),
-			password,
-		});
-		if (error) throw error;
-		return data;
-	},
-
-	async sendPasswordResetEmail(email: string): Promise<void> {
-		const emailErr = validateEmail(email);
-		if (emailErr) throw new Error(emailErr);
-		const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-			redirectTo: getEmailRedirectUrl(),
-		});
-		if (error) throw error;
-	},
-
-	/** Password recovery has its own verified session and must not re-authenticate with the old password. */
-	async setPasswordAfterRecovery(newPassword: string): Promise<void> {
-		const passwordError = validatePassword(newPassword);
-		if (passwordError) throw new Error(passwordError);
-		const { error } = await supabase.auth.updateUser({ password: newPassword });
-		if (error) throw error;
-	},
-
-	/** Exchange PKCE code after OAuth redirect (safe to call when no code is present). */
-	async handleAuthCallback(): Promise<void> {
-		if (typeof window === "undefined") return;
-
-		const redirectError = getAuthRedirectError();
-		if (redirectError) {
-			clearAuthRedirectParams();
-			throw new Error(redirectError);
-		}
-
-		const url = new URL(window.location.href);
-		const tokenHash = url.searchParams.get("token_hash");
-		const type = url.searchParams.get("type");
-
-		if (tokenHash && type) {
-			const allowedTypes = ["email", "signup", "recovery", "invite", "magiclink"] as const;
-			if (!allowedTypes.includes(type as (typeof allowedTypes)[number])) {
-				clearAuthRedirectParams();
-				throw new Error("This sign-in link is invalid or has expired. Request a new one and try again.");
-			}
-			const { error } = await supabase.auth.verifyOtp({
-				token_hash: tokenHash,
-				type: type as (typeof allowedTypes)[number],
-			});
-			if (error) throw error;
-			clearAuthRedirectParams();
-			return;
-		}
-
-		const code = url.searchParams.get("code");
-		if (!code) return;
-
-		const { error } = await supabase.auth.exchangeCodeForSession(code);
-		if (error) throw error;
-
-		clearAuthRedirectParams();
-	},
-
 	async signOut() {
 		const { error } = await supabase.auth.signOut();
 		if (error) throw error;
@@ -1382,22 +1209,6 @@ export const db = {
 	async changePassword(newPassword: string) {
 		const passwordError = validatePassword(newPassword);
 		if (passwordError) throw new Error(passwordError);
-
-		const {
-			data: { user },
-			error: userErr,
-		} = await supabase.auth.getUser();
-		if (userErr) throw userErr;
-		if (!user?.email) throw new Error("Not signed in");
-
-		const { data: signInData, error: signInError } =
-			await supabase.auth.signInWithPassword({
-				email: user.email,
-				password: newPassword,
-			});
-		if (!signInError && signInData.session) {
-			throw new Error(CHANGE_PASSWORD_SAME_AS_OLD);
-		}
 
 		const { error } = await supabase.auth.updateUser({ password: newPassword });
 		if (error) {
@@ -1670,7 +1481,6 @@ export const db = {
 			bodyReadingsRes,
 			ownedRoutinesRes,
 			bookmarksRes,
-			usersRes,
 		] = await Promise.all([
 			supabase.from("schedule").select("*").order("day_of_week"),
 			templatesQ,
@@ -1732,15 +1542,23 @@ export const db = {
 			includeRoutines && bookmarksQ
 				? bookmarksQ
 				: Promise.resolve({ data: [], error: null }),
-			includeRoutines
-				? supabase.from("usernames").select("username, user_id, avatar_seed")
-				: Promise.resolve({ data: [], error: null }),
 		]);
 
 		if (scheduleRes.error) throw scheduleRes.error;
 		if (ownTemplatesRes.error) throw ownTemplatesRes.error;
 		if (libraryRes.error) throw libraryRes.error;
 		if (todayRes.error) throw todayRes.error;
+		if (profileRes.error) throw profileRes.error;
+		if (ownedRoutinesRes.error) throw ownedRoutinesRes.error;
+		const userMap = new Map<string, UserProfileRow>();
+		if (profileRes.data) userMap.set(profileRes.data.user_id, profileRes.data);
+		async function includeOwners(ids: string[]) {
+			const missing = [...new Set(ids.filter(id => !userMap.has(id)))];
+			if (!missing.length) return;
+			const { data } = await supabase.from("usernames")
+				.select("username, user_id, avatar_seed").in("user_id", missing);
+			for (const row of data ?? []) userMap.set(row.user_id, row);
+		}
 
 		let schedule = (scheduleRes.data ?? []) as ScheduleRow[];
 		let activeRoutineId =
@@ -1779,9 +1597,8 @@ export const db = {
 			if (rpErr) {
 				console.warn("active routine plan fetch failed", rpErr);
 			} else if (rp) {
-				const owner = ((usersRes.data ?? []) as UserProfileRow[]).find(
-					(u) => u.user_id === rp.user_id,
-				);
+				await includeOwners([rp.user_id]);
+				const owner = userMap.get(rp.user_id);
 				activeRoutinePlan = {
 					...(rp as Routine),
 					is_readonly: rp.user_id !== userId,
@@ -1855,9 +1672,7 @@ export const db = {
 		// Routines list (owned + bookmarked) from already-fetched rows + one optional batch
 		let routineList: UserRoutineListItem[] = [];
 		if (includeRoutines && userId) {
-			const userMap = new Map(
-				((usersRes.data ?? []) as UserProfileRow[]).map((u) => [u.user_id, u]),
-			);
+
 			const ownedItems: UserRoutineListItem[] = (
 				(ownedRoutinesRes.data ?? []) as any[]
 			).map((r) => ({
@@ -1888,6 +1703,7 @@ export const db = {
 					)
 					.in("id", ids);
 				if (rrErr) throw rrErr;
+				await includeOwners((remoteRoutines ?? []).map(row => row.user_id));
 				const rMap = new Map(
 					((remoteRoutines ?? []) as any[]).map((r) => [r.id, r]),
 				);
@@ -2009,6 +1825,21 @@ export const db = {
 		}
 
 		return (legacy.data ?? []).map((row, i) => toTrackedStat(row, i));
+	},
+
+	async getMetricHistory(statId: string): Promise<Record<string, number>> {
+		const values: Record<string, number> = {};
+		let before: string | undefined;
+		for (;;) {
+			let query = supabase.from("stat_logs").select("log_date,value")
+				.eq("stat_id", statId).order("log_date", { ascending: false }).limit(500);
+			if (before) query = query.lt("log_date", before);
+			const { data, error } = await query;
+			if (error) throw error;
+			for (const row of data) values[row.log_date] = row.value;
+			if (data.length < 500) return values;
+			before = data[data.length - 1].log_date;
+		}
 	},
 
 	async getStatLogs(
@@ -2517,16 +2348,6 @@ export const db = {
 		if (error) throw error;
 	},
 
-	async saveExerciseBaseline(exerciseId: string, initialWeight: number) {
-		initialWeight = sanitizeBaseKg(initialWeight);
-		const { error } = await supabase
-			.from("exercises")
-			.update({ current_weight: initialWeight })
-			.eq("id", exerciseId);
-
-		if (error) throw error;
-	},
-
 	async updateExerciseOrder(templateId: string, exercises: Exercise[]) {
 		if (exercises.length === 0) {
 			const { error } = await supabase
@@ -2620,6 +2441,7 @@ export const db = {
 		const perfMaps: PerformanceSnapshot = stripNullishJson({
 			reps: performanceSnapshot.reps ?? {},
 			times: performanceSnapshot.times ?? {},
+			weights: performanceSnapshot.weights ?? {},
 			started_at: startedAtMs,
 			duration_seconds: elapsed,
 		});
@@ -3131,40 +2953,6 @@ export const db = {
 			})
 			.eq("id", templateId);
 		if (error) throw error;
-	},
-
-	/** Advance the stored current_weight of day-specific overrides after a workout. */
-	async advanceTemplateOverrideWeights(
-		templateId: string,
-		updates: Array<{ exercise_id: string; current_weight: number | null }>,
-	): Promise<void> {
-		if (updates.length === 0) return;
-		const { data, error } = await supabase
-			.from("templates")
-			.select("exercise_overrides")
-			.eq("id", templateId)
-			.maybeSingle();
-		if (error) throw error;
-		const current =
-			data?.exercise_overrides && typeof data.exercise_overrides === "object"
-				? ({ ...(data.exercise_overrides as Record<string, ExerciseOverride>) })
-				: {};
-		let changed = false;
-		for (const update of updates) {
-			const existing = current[update.exercise_id];
-			if (!existing) continue;
-			current[update.exercise_id] = {
-				...existing,
-				current_weight: update.current_weight,
-			};
-			changed = true;
-		}
-		if (!changed) return;
-		const { error: saveErr } = await supabase
-			.from("templates")
-			.update({ exercise_overrides: current })
-			.eq("id", templateId);
-		if (saveErr) throw saveErr;
 	},
 
 	/** Save the user's app preferences (theme, haptics, reminders, ...). */

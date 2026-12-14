@@ -8,9 +8,14 @@ build
 dist
 all
 
-# Capacitor native projects (generated via npm run cap:add:*)
-android
-ios
+# Track the Android shell and resources. Capacitor sync regenerates plugin wiring.
+/android/capacitor.settings.gradle
+/android/app/capacitor.build.gradle
+/android/**/google-services.json
+/android/**/*.jks
+/android/**/*.keystore
+/android/.kotlin/
+/ios/
 
 # Generated from static/icon.svg for @capacitor/assets
 assets/
@@ -79,3 +84,5 @@ supabase-local.*
 
 # Personal scratch / user likes folder (local only, not committed)
 user-likes/
+/test-results/
+/playwright-report/

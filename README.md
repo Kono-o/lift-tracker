@@ -11,22 +11,37 @@ Workout logging app with day templates, rep and timed exercises, live timers, st
 - **Per-day overrides & supersets** — override sets, reps, load, or rest for the same exercise on a specific day; chain exercises into supersets
 - **Rep & timed exercises** — weight/rep tracking plus countdown timers with a visual progress bar
 - **Live workout mode** — session timers, set logging, PR badges, auto rest timer, and overtime tracking
-- **Progressive overload** — automatic load progression with per-day override support
+- **Progressive overload** — meet every target set to advance the next load or timed target. Set the increment to zero to keep it fixed
 - **Built-in exercise catalog** — 900+ movements from [wger](https://wger.de) with search, category/equipment/muscle filters, instructions, and an interactive muscle diagram
 - **Workout history & stats** — full session archive with per-exercise set details, plus custom metrics with charts
 - **Settings** — dark/OLED themes, haptics, sound effects, reduced motion, rest notifications, and weekly workout reminders
-- **Accounts** — sign in with Supabase Auth (Google OAuth on web; native redirect on Android)
+- **Accounts** — username and password through Supabase Auth
 - **PWA & Android** — installable web app and sideloadable APK via Capacitor with in-app updates
+- **Personal dashboard** — review your next seven days, 21-day activity, recent sessions and latest weigh-in on desktop
+- **Body metrics** — enter weight manually or sync a supported Bluetooth scale. See [scale notes](#scale-notes).
+- **Data access** — open [the API guide](docs/API.md) at `/api` on your web deployment. Publish or unpublish a training summary in account settings.
+
+## First workout
+
+Choose the three-day starter routine or build your own schedule. For an exercise with no weight, tap the kg field before your first set. Enter 0 for bodyweight. Use the bottom button to log the target, tap a tile to enter your actual reps, or hold it to accept the target. Tap a completed tile to correct it. A timed exercise starts its own clock. Save it to log the elapsed time.
+
+Your session belongs to the local day it started. The app stores a recovery snapshot on the device while you train. If finishing fails, reconnect and finish again. Signing out removes the local recovery copy. There is one workout record per day.
+
+## Scale notes
+
+Android uses Capacitor Bluetooth LE. Compatible browsers use Web Bluetooth over HTTPS. The app supports the protocol implemented in [the scale module](src/lib/scale/protocol.ts). It cannot read every Bluetooth scale. Use manual entry if yours is unsupported. Composition estimates depend on the profile and on which measurements the scale actually sends.
 
 ## Tech stack
 
 | Layer | |
 |---|---|
-| UI | [SvelteKit](https://kit.svelte.dev/) 2, [Svelte](https://svelte.dev/) 5, [Tailwind CSS](https://tailwindcss.com/) 4 |
+| UI | [SvelteKit](https://kit.svelte.dev/) 3, [Svelte](https://svelte.dev/) 5, [Tailwind CSS](https://tailwindcss.com/) 4 |
 | Backend | [Supabase](https://supabase.com/) (Postgres, Auth, RLS) |
 | Mobile | [Capacitor](https://capacitorjs.com/) 8 (Android) |
 
 ## Quick start (web)
+
+Use Node.js 24 and npm. Only variables prefixed with `PUBLIC_` or `VITE_` belong in client builds. Keep secrets outside those prefixes.
 
 ```sh
 git clone https://github.com/Kono-o/lift-tracker.git
@@ -47,7 +62,13 @@ Open [http://localhost:5173](http://localhost:5173).
 | `SUPABASE_SERVICE_ROLE_KEY` | `.env` / deploy | Account deletion API and the wger import script — **never expose to the client or commit it** |
 | `SUPABASE_DB_URL` | shell | `scripts/setup-db.fish` / `npm run db:migrate` only (direct Postgres connection) |
 
-See [`.env.example`](.env.example) for Capacitor OAuth and dev-server options.
+See [`.env.example`](.env.example) for native dev-server options.
+
+### Account setup and upgrades
+
+Enable Supabase’s password provider and disable **Confirm email**. Disable phone, anonymous and third-party providers. The client maps a normalized username to an internal reserved address. The new-user trigger requires the matching username, internal address and password. No inbox exists for password resets. The client still recognizes both older internal username formats.
+
+**Before upgrading an existing installation**, arrange verified account conversion for any email-only or OAuth-only members. Their existing records are preserved, but these login paths have been removed. Do not automatically convert people by matching email prefixes. The new trigger also rejects ordinary dashboard invitations. Apply pending migrations before distributing the updated client. Earlier clients cannot advance timed targets and may still write old overrides.
 
 ### Database setup
 
@@ -110,6 +131,10 @@ This downloads the wger body silhouettes + per-muscle overlay SVGs, verifies the
 | `npm run import:wger` | Import/refresh the wger exercise catalog |
 | `npm run build:svgs` | Rebuild `static/svg/front.svg` + `back.svg` from wger |
 
+### Automated checks
+
+Run `npm test`, `npm run test:db`, `npm run test:scale`, and `npm run test:e2e`. Browser tests need `npx playwright install chromium` or `CHROME_PATH` pointing to a local Chrome executable. They start an isolated fixture on loopback ports 5198 and 5199. Database tests run in disposable PGlite with a minimal Auth schema. No live credentials or account writes are needed for the tests.
+
 ### Phone testing
 
 ```sh
@@ -119,6 +144,14 @@ npm run dev:phone
 Use the printed `http://<your-lan-ip>:5173` URL on your phone (same Wi‑Fi). If device-to-device traffic is blocked, try `npm run dev:tunnel`.
 
 ## Android
+
+For a debug build, use JDK 21 and Android SDK 36. Set `ANDROID_HOME` and configure the public Supabase variables first. The repository includes the Android shell and icons. Capacitor sync generates plugin wiring. No release key is required for debug.
+
+```sh
+npm run build:capacitor
+npx cap sync android
+(cd android && ./gradlew :app:assembleDebug)
+```
 
 Pre-built APKs are on the [Releases](https://github.com/Kono-o/lift-tracker/releases) page.
 
@@ -134,7 +167,7 @@ Output: `android/app/build/outputs/apk/release/lift-tracker-v<version>.apk`
 
 The build script automatically calls the hardened setup script (which reuses the stable key if the files are present) and injects the version from `package.json`.
 
-For native OAuth, add `com.lifttracker.app://auth/callback` in Supabase Auth → URL configuration.
+The native build links to the hosted website for public profiles. Self-hosters can set `VITE_PUBLIC_SITE_URL` to their HTTPS origin before building.
 
 > **Never lose or rotate the signing key.** See `SIGNING.md` and `RELEASE.md`. The two files in `scripts/android-signing/` (gitignored) plus the master copy in `~/lift-tracker-stable-signing/` are what make in-app updates work for existing users.
 
@@ -159,11 +192,10 @@ lift-tracker/
 │   ├── build-release-apk.fish   # Signed APK build
 │   └── android-signing/         # Release keystore config (secrets gitignored)
 ├── capacitor.config.ts
-├── svelte.config.js
 └── vite.config.ts
 ```
 
-Native `android/` and `ios/` projects are generated by Capacitor (`npm run cap:add:*`) and are not committed.
+The Android project is tracked. Local SDK paths, release keys, build output and generated plugin files stay on your machine.
 
 ## Deploy (web)
 

@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { APP_VERSION } from './version';
 import { isNativeApp } from './native';
 
@@ -44,7 +44,7 @@ export interface UpdaterPlugin {
 	canInstallFromUnknownSources(): Promise<{ canInstall: boolean }>;
 
 	// Capacitor plugin listener methods (available on the registered plugin at runtime)
-	addListener(eventName: string, listenerFunc: (data?: any) => void): Promise<any>;
+	addListener(eventName: string, listenerFunc: (data?: any) => void): Promise<PluginListenerHandle>;
 	removeListener(eventName: string, listenerFunc: (data?: any) => void): Promise<any>;
 	removeAllListeners(eventName?: string): Promise<any>;
 }
@@ -92,6 +92,7 @@ export const UpdaterNative: UpdaterPlugin = ((): UpdaterPlugin => {
 /** GitHub repo for release checks (public, no auth needed for basic rate limit). */
 const GITHUB_OWNER = 'Kono-o';
 const GITHUB_REPO = 'lift-tracker';
+const GITHUB_RELEASES = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
 const RELEASE_API = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 
 /** In-memory guard so the prompt only appears on fresh process start (not resume from background). */
@@ -135,6 +136,7 @@ export async function fetchLatestRelease(): Promise<GitHubRelease | null> {
 				'X-GitHub-Api-Version': '2022-11-28',
 			},
 			cache: 'no-store',
+			signal: AbortSignal.timeout(10000),
 		});
 		if (!res.ok) {
 			console.warn('[updater] GitHub release fetch failed with HTTP status:', res.status, 'for', RELEASE_API);
@@ -146,7 +148,7 @@ export async function fetchLatestRelease(): Promise<GitHubRelease | null> {
 			return null;
 		}
 		const data = (await res.json()) as GitHubRelease;
-		if (data.draft || data.prerelease) return null;
+		if (!data || data.draft || data.prerelease) return null;
 		return data;
 	} catch (e) {
 		console.error('[updater] Failed to fetch release from GitHub:', e);
@@ -161,20 +163,16 @@ export async function fetchLatestRelease(): Promise<GitHubRelease | null> {
 	}
 }
 
-/** Pick the APK asset from a release (prefers the lift-tracker-vX.Y.Z.apk name from our build script). */
-function pickApkAsset(release: GitHubRelease): GitHubReleaseAsset | null {
-	// Prefer exact build output name pattern
-	const preferred = release.assets.find((a) => /lift-tracker-v.*\.apk$/i.test(a.name));
-	if (preferred) return preferred;
-	// Fallback: any .apk
-	return release.assets.find((a) => a.name.toLowerCase().endsWith('.apk')) ?? null;
-}
-
-/** Convert a GitHub release into our UpdateInfo if it has a usable APK. */
+/** Only accept the signed Android asset from this repository's stable release. */
 export function releaseToUpdateInfo(release: GitHubRelease): UpdateInfo | null {
-	const asset = pickApkAsset(release);
+	if (release.draft || release.prerelease || !/^v\d+\.\d+\.\d+$/.test(release.tag_name) ||
+		!Array.isArray(release.assets)) return null;
+	const expectedName = 'lift-tracker-' + release.tag_name + '.apk';
+	const asset = release.assets.find(a => a?.name === expectedName &&
+		a.browser_download_url === GITHUB_RELEASES + '/download/' + release.tag_name + '/' + expectedName &&
+		Number.isSafeInteger(a.size) && a.size > 0);
 	if (!asset) return null;
-	const version = release.tag_name.replace(/^v/i, '');
+	const version = release.tag_name.slice(1);
 	return {
 		version,
 		notes: release.body ?? '',
@@ -257,7 +255,7 @@ export async function checkForPostUpdateChangelog(): Promise<{ version: string; 
 		return null;
 	}
 
-	if (!isNewerVersion(APP_VERSION, lastSeen)) {
+	if (!isNewerVersion(APP_VERSION, lastSeen) && !(APP_VERSION === '0.0.1' && /^1\.0\.\d+$/.test(lastSeen))) {
 		// Same or downgrade — just ensure lastSeen is current.
 		if (APP_VERSION !== lastSeen) setLastSeenVersion(APP_VERSION);
 		return null;

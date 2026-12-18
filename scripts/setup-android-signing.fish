@@ -1,4 +1,4 @@
-#!/usr/bin/env fish
+#!/usr/bin/env -S fish --no-config
 # Generate a release keystore for sideloadable APK builds (one-time setup).
 #
 # This script contains the critical early-exit reuse logic that prevents
@@ -20,7 +20,14 @@ end
 if test $force_regen -eq 0; and test -f $keystore -a -f $props
     echo "Release keystore already exists at $keystore"
     echo "Using existing key (same signature for app updates)."
-    exit 0
+    builtin exit 0
+end
+
+if test $force_regen -eq 0
+    if test -e "$keystore"; or test -e "$props"; or set -q LIFT_TRACKER_REUSE_SIGNING_KEY
+        echo "An existing signing key and its matching properties are required."
+        builtin exit 1
+    end
 end
 
 if test $force_regen -eq 1
@@ -30,11 +37,14 @@ else
     echo "No existing release keystore found — generating a new one."
 end
 
-# Use a fixed, stable password for the development/sideload signing key.
-# This ensures the generated keystore + properties are always in sync
-# (the random password approach was causing "password incorrect" errors on this system).
-set -l store_pass "LT-Tracker-StableReleaseKey-v3-2026-!DoNotLose"
+read --silent --prompt-str 'Release keystore password: ' store_pass
+if test (string length -- "$store_pass") -lt 6
+    echo "A signing password of at least six characters is required."
+    builtin exit 1
+end
 set -l key_pass $store_pass
+set -lx LIFT_RELEASE_STORE_PASS $store_pass
+umask 077
 set -l alias lift-tracker
 
 keytool -genkeypair -v \
@@ -43,9 +53,10 @@ keytool -genkeypair -v \
     -keyalg RSA \
     -keysize 2048 \
     -validity 10000 \
-    -storepass $store_pass \
-    -keypass $key_pass \
+    -storepass:env LIFT_RELEASE_STORE_PASS \
+    -keypass:env LIFT_RELEASE_STORE_PASS \
     -dname "CN=Lift Tracker, OU=Mobile, O=Lift Tracker, L=Unknown, ST=Unknown, C=XX"
+or builtin exit 1
 
 printf '%s\n' \
     "storeFile=lift-tracker-release.keystore" \

@@ -1,6 +1,10 @@
 package com.lifttracker.app;
 
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicBoolean;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -24,12 +28,30 @@ import java.net.URL;
  */
 @CapacitorPlugin(name = "Updater")
 public class UpdaterPlugin extends Plugin {
+    private static final String UPDATE_PATH = "updates/lift-tracker-update.apk";
+    private static final long MAX_APK_BYTES = 128L * 1024 * 1024;
+    private final AtomicBoolean downloading = new AtomicBoolean();
+
+    @SuppressWarnings("deprecation")
+    private void validateUpdate(File apk) throws Exception {
+        PackageManager packages = getContext().getPackageManager();
+        PackageInfo current = packages.getPackageInfo(getContext().getPackageName(), PackageManager.GET_SIGNATURES);
+        PackageInfo next = packages.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+        if (next == null || !current.packageName.equals(next.packageName) ||
+                current.signatures == null || next.signatures == null ||
+                !Arrays.equals(current.signatures, next.signatures)) {
+            throw new IllegalArgumentException("The APK does not match Lift Tracker’s release signature.");
+        }
+        long nextCode = Build.VERSION.SDK_INT >= 28 ? next.getLongVersionCode() : next.versionCode;
+        long currentCode = Build.VERSION.SDK_INT >= 28 ? current.getLongVersionCode() : current.versionCode;
+        if (nextCode <= currentCode) throw new IllegalArgumentException("This APK is not a newer Android build.");
+    }
 
     @PluginMethod
     public void installApk(PluginCall call) {
         String path = call.getString("path");
-        if (path == null || path.trim().isEmpty()) {
-            call.reject("Missing 'path' (relative to app cache dir)");
+        if (!UPDATE_PATH.equals(path)) {
+            call.reject("Invalid update APK path");
             return;
         }
 
@@ -52,6 +74,7 @@ public class UpdaterPlugin extends Plugin {
                     return;
                 }
 
+                validateUpdate(apkFile);
                 String authority = getContext().getPackageName() + ".fileprovider";
                 Uri apkUri = FileProvider.getUriForFile(getContext(), authority, apkFile);
 
@@ -127,106 +150,70 @@ public class UpdaterPlugin extends Plugin {
      */
     @PluginMethod
     public void downloadUpdate(PluginCall call) {
-        String urlStr = call.getString("url");
-        if (urlStr == null || urlStr.trim().isEmpty()) {
-            call.reject("Missing 'url'");
+        String urlString = call.getString("url", "");
+        if (!urlString.matches("https://github\\.com/Kono-o/lift-tracker/releases/download/(v[0-9]+\\.[0-9]+\\.[0-9]+)/lift-tracker-\\1\\.apk")) {
+            call.reject("Invalid GitHub release URL");
             return;
         }
-        long expectedSize = call.getLong("expectedSize", 0L);
-
-        // Run download off the main thread
+        long expectedSize = call.getData().optLong("expectedSize", 0);
+        if (expectedSize <= 0 || expectedSize > MAX_APK_BYTES) {
+            call.reject("Invalid update APK size");
+            return;
+        }
+        if (!downloading.compareAndSet(false, true)) {
+            call.reject("An update is already downloading");
+            return;
+        }
         new Thread(() -> {
             HttpURLConnection connection = null;
-            InputStream input = null;
-            FileOutputStream output = null;
+            File partial = null;
             try {
-                File cacheRoot = getContext().getCacheDir();
-                File updatesDir = new File(cacheRoot, "updates");
-                if (!updatesDir.exists() && !updatesDir.mkdirs()) {
-                    call.reject("Failed to create updates directory");
-                    return;
+                File target = resolveCacheFile(UPDATE_PATH);
+                File directory = target.getParentFile();
+                if (directory == null || (!directory.isDirectory() && !directory.mkdirs())) {
+                    throw new IllegalStateException("Could not create the update cache");
                 }
-                File apkFile = new File(updatesDir, "lift-tracker-update.apk");
-
-                URL url = new URL(urlStr);
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Mobile Safari/537.36");
-                connection.setRequestProperty("Accept", "application/octet-stream, */*");
+                partial = File.createTempFile("update-", ".apk", directory);
+                connection = (HttpURLConnection) new URL(urlString).openConnection();
+                connection.setRequestProperty("User-Agent", "LiftTracker-Android-Updater");
+                connection.setRequestProperty("Accept", "application/octet-stream");
                 connection.setConnectTimeout(15000);
-                connection.setReadTimeout(60000); // longer for large APK
-                connection.connect();
-
-                int responseCode = connection.getResponseCode();
-                if (responseCode != HttpURLConnection.HTTP_OK) {
-                    // Read error body for useful message (rate limit, etc.)
-                    String errorBody = "";
-                    try {
-                        InputStream errStream = connection.getErrorStream();
-                        if (errStream != null) {
-                            java.util.Scanner s = new java.util.Scanner(errStream).useDelimiter("\\A");
-                            errorBody = s.hasNext() ? s.next() : "";
-                        }
-                    } catch (Exception ignored) {}
-                    call.reject("Server returned HTTP " + responseCode + (errorBody.isEmpty() ? "" : ": " + errorBody.substring(0, 300)));
-                    return;
+                connection.setReadTimeout(30000);
+                int status = connection.getResponseCode();
+                if (status != HttpURLConnection.HTTP_OK || !"https".equals(connection.getURL().getProtocol())) {
+                    throw new IllegalStateException("Could not download release (HTTP " + status + ")");
                 }
-
-                int fileLength = connection.getContentLength();
-                if (expectedSize > 0 && fileLength > 0 && fileLength != expectedSize) {
-                    call.reject("Server reported wrong size: " + fileLength + " (expected " + expectedSize + ")");
-                    return;
+                long reportedSize = connection.getContentLengthLong();
+                if (reportedSize > 0 && reportedSize != expectedSize) {
+                    throw new IllegalStateException("Update APK size mismatch");
                 }
-
-                // Quick check: if content length suspiciously small, read as text
-                if (fileLength > 0 && fileLength < 10000) {
-                    try {
-                        InputStream smallStream = connection.getInputStream();
-                        java.util.Scanner s = new java.util.Scanner(smallStream).useDelimiter("\\A");
-                        String body = s.hasNext() ? s.next() : "";
-                        call.reject("GitHub returned small non-APK content (" + fileLength + " bytes): " + body.substring(0, 300));
-                        return;
-                    } catch (Exception ignored) {}
-                }
-
-                input = connection.getInputStream();
-                output = new FileOutputStream(apkFile);
-
-                byte[] data = new byte[8192];
                 long total = 0;
-                int count;
-                while ((count = input.read(data)) != -1) {
-                    total += count;
-                    output.write(data, 0, count);
-                    if (fileLength > 0) {
-                        int progress = (int) ((total * 100) / fileLength);
-                        JSObject ret = new JSObject();
-                        ret.put("progress", progress);
-                        notifyListeners("downloadProgress", ret);
+                int previousPercent = -1;
+                try (InputStream input = connection.getInputStream(); FileOutputStream output = new FileOutputStream(partial)) {
+                    byte[] buffer = new byte[32768];
+                    for (int read; (read = input.read(buffer)) != -1;) {
+                        total += read;
+                        if (total > expectedSize) throw new IllegalStateException("Update APK size mismatch");
+                        output.write(buffer, 0, read);
+                        int percent = (int) (100 * total / expectedSize);
+                        if (percent != previousPercent) {
+                            previousPercent = percent;
+                            notifyListeners("downloadProgress", new JSObject().put("progress", percent));
+                        }
                     }
                 }
-
-                output.flush();
-
-                // Verify size if expected provided
-                if (expectedSize > 0 && apkFile.length() != expectedSize) {
-                    apkFile.delete();
-                    call.reject("Download corrupted (size mismatch: got " + apkFile.length() + " bytes, expected " + expectedSize + ")");
-                    return;
-                }
-
-                JSObject ret = new JSObject();
-                ret.put("path", "updates/lift-tracker-update.apk");
-                call.resolve(ret);
-
+                if (total != expectedSize) throw new IllegalStateException("Update APK size mismatch");
+                validateUpdate(partial);
+                java.nio.file.Files.move(partial.toPath(), target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                call.resolve(new JSObject().put("path", UPDATE_PATH));
             } catch (Exception e) {
-                call.reject(e.getMessage() != null ? e.getMessage() : "Download failed");
+                call.reject(e.getMessage() == null ? "Update download failed" : e.getMessage());
             } finally {
-                try {
-                    if (output != null) output.close();
-                    if (input != null) input.close();
-                    if (connection != null) connection.disconnect();
-                } catch (Exception ignored) {}
+                if (partial != null) partial.delete();
+                if (connection != null) connection.disconnect();
+                downloading.set(false);
             }
-        }).start();
+        }, "lift-tracker-update").start();
     }
 }

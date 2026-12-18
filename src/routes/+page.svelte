@@ -168,10 +168,8 @@
   import {
     checkForPostUpdateChangelog,
     dismissUpdateThisLaunch,
-    fetchLatestRelease,
     openInstallPermissionSettings,
     promptInstallApk,
-    releaseToUpdateInfo,
     shouldShowUpdatePrompt,
     UpdaterNative,
     type UpdateInfo,
@@ -7062,6 +7060,7 @@ const getStatIcon = getItemIcon;
     if (downloadedApkPath) {
       try {
         await promptInstallApk(downloadedApkPath);
+        updateInstalling = false;
         // On success the OS package installer activity should appear and cover us.
         // Leave the dialog in the installing state (unclosable) briefly.
       } catch (e: any) {
@@ -7081,8 +7080,7 @@ const getStatIcon = getItemIcon;
       return;
     }
 
-    // fake cool delay to start the download a bit late (for nice UX)
-    await new Promise(r => setTimeout(r, 750));
+    let downloadListener: PluginListenerHandle | undefined;
 
     // Native Android path (real sideloaded APK flow) - full download + install.
     try {
@@ -7092,7 +7090,7 @@ const getStatIcon = getItemIcon;
           updateDownloadProgress = Math.min(100, Math.max(0, data.progress));
         }
       };
-      UpdaterNative.addListener('downloadProgress', progressListener);
+      downloadListener = await UpdaterNative.addListener('downloadProgress', progressListener);
 
       const result = await UpdaterNative.downloadUpdate({
         url: updateInfo.downloadUrl,  // use the direct browser download URL for the binary
@@ -7102,19 +7100,13 @@ const getStatIcon = getItemIcon;
       // Remember the path so that a later (very unexpected) permission error can be recovered.
       downloadedApkPath = result.path;
 
-      // Remove listener (use removeAllListeners for safety if reference issue)
-      try {
-        UpdaterNative.removeListener('downloadProgress', progressListener);
-      } catch {
-        UpdaterNative.removeAllListeners('downloadProgress');
-      }
-
       // Download done — stop instantly at 100%
       updateDownloadProgress = 100;
 
       // now really hand off to native installer.
       // The modal stays visible (unclosable) until the activity switch.
       await promptInstallApk(result.path);
+      updateInstalling = false;
 
       // If we reach here without exception, the intent was launched.
       // We leave the sheet up briefly; the OS installer will cover the screen.
@@ -7139,6 +7131,8 @@ const getStatIcon = getItemIcon;
         updateInstalling = false;
         downloadedApkPath = null;
       }
+    } finally {
+      await downloadListener?.remove().catch(() => {});
     }
   }
 
@@ -7185,7 +7179,10 @@ const getStatIcon = getItemIcon;
           // Small delay lets the activity / view settle after returning from settings.
           setTimeout(() => {
             if (showUpdatePrompt && updateInstalling && !downloadedApkPath) {
-              void startUpdateInstall();
+              void UpdaterNative.canInstallFromUnknownSources().then(({canInstall}) => {
+                if (canInstall && showUpdatePrompt && updateInstalling) void startUpdateInstall();
+                else updateInstalling = false;
+              }).catch(() => { updateInstalling = false; });
             }
           }, 220);
         }

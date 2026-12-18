@@ -2,6 +2,14 @@
 
 All notable changes to Lift Tracker are documented here.
 
+## [0.0.1] - 2026-12-19
+
+- Restarted public release numbering. This signed APK uses Android build 10018 and installs over the previous signed release.
+- Added flexible workout programs, reliable session drafts, phone step counts and Android workout controls that work after closing the app.
+- Added scheduled reminders, personal data exports and opt-in public profiles.
+- GitHub updates verify the expected download size, app identity, signature and Android build number before opening the Android installer.
+- Install this release manually once from the previous v1.0.x series. The previous updater compares release tags and won't offer v0.0.1.
+
 ## [1.0.17] - 2026-11-02
 
 **Body composition & scale discovery** — same **stable signing key** (fingerprint 37:04:C3:...) so in-app updates install cleanly.

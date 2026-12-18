@@ -1,5 +1,7 @@
 apply plugin: 'com.android.application'
 
+def releaseMetadata = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json'))
+
 android {
     namespace = "com.lifttracker.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +9,8 @@ android {
         applicationId "com.lifttracker.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 10017
-        versionName "1.0.17"
+        versionCode releaseMetadata.androidVersionCode
+        versionName releaseMetadata.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

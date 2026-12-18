@@ -10,7 +10,7 @@ It captures the exact process used for the first stable pair of releases (v1.0.0
   Android (and our in-app updater) will refuse to install an update APK if it is not signed with the *exact same certificate* as the currently installed app. A new key = every existing user must uninstall + reinstall (data loss risk, bad UX, support nightmare).
 
 - **package.json is the single source of truth for version.**  
-  The build script reads `version` from it, computes `versionCode` (major*10000 + minor*100 + patch), does a surgical `sed` into `android/app/build.gradle`, then runs the full Capacitor + Gradle pipeline.
+  Gradle reads `version` and `androidVersionCode` from it. Increment `androidVersionCode` for every public APK, even if the public version restarts. Release v0.0.1 uses build 10018.
 
 - **The build script + hardened setup script are the *only* approved way to produce a signed release APK.**  
   Never run Gradle manually for releases. Never pass `--force` to the setup script except in the most extreme documented key-rotation scenario.
@@ -86,7 +86,7 @@ npm run build:apk:release
 
 What it does (in order):
 1. Calls `./scripts/setup-android-signing.fish` (must print "Using existing key..." and exit 0).
-2. Reads version + computes versionCode from `package.json`.
+2. Reads the public version and Android build number from `package.json`.
 3. Runs `./scripts/generate-android-icons.fish` (adaptive icons + splash).
 4. `sed`s the two version lines in `android/app/build.gradle`.
 5. `npm run cap:sync` (which does `CAPACITOR=1 vite build` + `npx cap sync` — this is when the web bundle with the injected `__APP_VERSION__` is produced).
@@ -177,7 +177,7 @@ The release body for a faux release should clearly state:
 
 After the releases are published, the working tree will usually have:
 - `package.json` (and possibly `package-lock.json`) at the final version you shipped.
-- `android/app/build.gradle` with the last `sed`ed versionCode/Name.
+- `package.json` with the published version and Android build number.
 
 You can leave it like this (next `npm run build:apk:release` will just work), or commit a "chore(release): vX.Y.Z" message. Do **not** commit the keystore files.
 

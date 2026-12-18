@@ -69,3 +69,22 @@ it('round trips unsynced corrections, drops invalid loads and rejects impossible
 	expect(parseBackup(JSON.stringify(draft))).toMatchObject({ unsynced:true, weights:{a:0,b:22.5} });
 	expect(parseBackup(JSON.stringify({ ...draft, date:'2026-02-29' }))).toBeNull();
 });
+
+import { preferLocalDraft, loadBackupRaw, saveBackup, clearBackup } from './sessionBackup';
+import { vi } from 'vitest';
+
+it('preserves deliberate set removal and ignores older snapshots with more sets',()=>{
+	expect(preferLocalDraft({...base,trackedReps:{},revision:3,unsynced:true},{revision:2},{a:5},{})).toBe(true);
+	expect(preferLocalDraft({...base,revision:1,unsynced:true},{revision:2},{},{})).toBe(false);
+});
+it('uses a tab copy when persistent storage fails without reporting durable success',()=>{
+	const store=new Map<string,string>();
+	vi.stubGlobal('localStorage',{getItem:()=>'{',setItem:()=>{throw new Error('full');},removeItem:()=>{throw new Error('blocked');}});
+	vi.stubGlobal('sessionStorage',{getItem:(k:string)=>store.get(k),setItem:(k:string,v:string)=>store.set(k,v),removeItem:(k:string)=>store.delete(k)});
+	try {
+		expect(saveBackup(base)).toBe(false);
+		expect(loadBackupRaw()?.trackedReps).toEqual(base.trackedReps);
+		clearBackup();
+		expect(loadBackupRaw()).toBeNull();
+	} finally {vi.unstubAllGlobals();}
+});

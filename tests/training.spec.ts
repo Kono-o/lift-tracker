@@ -80,7 +80,11 @@ test('public profile metadata, real PNG, private data boundaries and paging',asy
   expect((await request.get('/api/v1/workouts')).status()).toBe(401);
   const headers={Authorization:'Bearer test-session'};
   expect((await request.get('/api/v1/workouts?limit=101',{headers})).status()).toBe(400);
-  const res=await request.get('/api/v1/workouts?limit=1',{headers});
+  for (const query of ['from=2026-02-29','status=5','limit=5&limit=1','from=2026-12-01&to=2026-11-01','user_id=other']) {
+    expect((await request.get('/api/v1/workouts?'+query,{headers})).status()).toBe(400);
+  }
+  const res=await request.get('/api/v1/workouts?limit=1&status=0&from=2026-12-01&to=2026-12-12',{headers});
+  expect(res.headers()['server-timing']).toContain('read;dur=');
   expect(res.headers()['cache-control']).toContain('no-store');
   expect(await res.json()).toEqual({data:[{workout_date:'2026-12-10'}],nextOffset:1});
 });
@@ -103,8 +107,15 @@ test('compact signup, starter program and timed set', async ({browser}) => {
     if(key==='is_username_available') return route.fulfill({json:true});
     if(req.method()==='POST') {
       const body=req.postDataJSON();
-      if(key==='set_active_routine') {
-        tables.usernames[0].active_routine_id=rid;
+      if(key==='save_workout_progress') return route.fulfill({json:{user_id:user.id,workout_status:3,workout_date:body.p_workout_date,template_id:body.p_template_id,performance_snapshot:body.p_performance_snapshot,workout_snapshot:{in_progress:true}}});
+      if(key==='import_workout_program') {
+        tables.routines=[{id:body.p_id,user_id:uid,name:body.p_name,schedule_mode:body.p_mode}];
+        tables.templates=body.p_templates;
+        tables.exercises=body.p_exercises;
+        tables.routine_schedules=body.p_days.map((template_id:string|null,day_of_week:number)=>({template_id,day_of_week,routine_id:body.p_id}));
+        return route.fulfill({json:tables.routines[0]});
+      } else if(key==='set_active_routine') {
+        tables.usernames[0].active_routine_id=body.p_routine_id;
         tables.schedule=tables.routine_schedules;
       } else if(key==='routines') {
         tables.routines=[{...body,id:rid}];
@@ -185,4 +196,89 @@ test('paper controls, appearance switch, mobile progress and exercise editor', a
   await expect(reps).toHaveCSS('color','rgb(243, 242, 236)');
   expect(errors).toEqual([]);
   await page.close();
+});
+
+test('guest builder survives reload, undo and schedule conversions on a small screen', async ({browser})=>{
+  const page = await browser.newPage({viewport:{width:360,height:720},hasTouch:true,isMobile:true});
+  const errors:string[]=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.goto('/');
+  const open=page.getByRole('button',{name:'Program lab',exact:true});
+  await open.click();
+  const lab=page.getByRole('dialog',{name:'Program lab'});
+  await expect(lab).toBeVisible();
+  await lab.getByLabel('Program name').fill('Strength 01');
+  await lab.getByRole('button',{name:'Duplicate workout'}).click();
+  await expect(lab.getByLabel('Workout name')).toHaveValue('Upper copy');
+  await lab.getByRole('button',{name:'Undo'}).click();
+  await expect(lab.getByLabel('Workout name')).toHaveValue('Upper');
+  await lab.getByRole('button',{name:'Pair with next'}).first().click();
+  await lab.getByRole('button',{name:'Schedule'}).click();
+  await lab.getByRole('button',{name:'Custom cycle'}).click();
+  await lab.getByText('+ Day',{exact:true}).click();
+  await expect(lab.getByText('Day 8',{exact:true})).toBeVisible();
+  await page.reload();
+  await open.click();
+  await expect(lab.getByLabel('Program name')).toHaveValue('Strength 01');
+  await expect(lab.getByRole('button',{name:'Pair with next'}).first()).toHaveAttribute('aria-pressed','true');
+  await lab.getByRole('button',{name:'Preview'}).click();
+  await expect(lab.getByText(/14 days ·/)).toBeVisible();
+  await lab.getByRole('button',{name:'Health'}).click();
+  await expect(lab.getByText('Network health')).toBeVisible();
+  expect(await lab.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBeTruthy();
+  await lab.getByRole('button',{name:'Close'}).click();
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+test('saving a program retries with the same ID and leaves the active plan alone',async ({page})=>{
+  await page.setViewportSize({width:1366,height:900});
+  await signIn(page);
+  const ids:string[]=[];
+  await page.route('**/rpc/import_workout_program',async route=>{
+    if(route.request().method()!=='POST') return route.continue();
+    const body=route.request().postDataJSON();
+    expect(body.p_days).toHaveLength(7);
+    expect(body.p_days[1]).toBe(body.p_templates[0].id);
+    expect(body.p_days[4]).toBe(body.p_days[1]);
+    ids.push(body.p_id);
+    if(ids.length===1) return route.fulfill({status:409,json:{message:'Try again'}});
+    return route.fulfill({json:{id:body.p_id,user_id:'11111111-1111-4111-8111-111111111111'}});
+  });
+  await page.getByRole('button',{name:'Program lab',exact:true}).click();
+  const lab=page.getByRole('dialog',{name:'Program lab'});
+  const save=lab.getByRole('button',{name:'Save as new routine'});
+  await save.click();
+  await expect(lab.getByRole('status')).toContainText('Try again');
+  await save.click();
+  await expect(lab.getByRole('status')).toContainText('Saved to Routines');
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBe(ids[1]);
+  await expect(lab.getByRole('button',{name:'Saved',exact:true})).toBeDisabled();
+});
+
+test('a cancelled draft retries after reload before the next session starts', async ({page})=>{
+  await page.setViewportSize({width:412,height:892});
+  const requests: Array<{p_workout_date:string,p_started_at:number}> = [];
+  await page.route('**/rpc/cancel_workout_draft',async route=>{
+    if(route.request().method()!=='POST') return route.continue();
+    requests.push(route.request().postDataJSON());
+    if(requests.length===1) return route.abort();
+    return route.fulfill({json:true});
+  });
+  await signIn(page);
+  const start=page.getByText('START WORKOUT',{exact:true});
+  await start.click();
+  const cancel=page.getByRole('button',{name:'CANCEL',exact:true});
+  await cancel.hover();
+  await page.mouse.down();
+  try { await expect(start).toBeVisible(); } finally { await page.mouse.up(); }
+  await expect.poll(()=>requests.length).toBe(1);
+  await page.reload();
+  await expect(start).toBeVisible();
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toEqual(requests[0]);
+  await start.click();
+  await expect(page.locator('.set-bubble button').first()).toBeEnabled();
+  expect(requests).toHaveLength(2);
 });

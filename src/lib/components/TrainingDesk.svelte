@@ -7,7 +7,7 @@
     plan: string; navigate: (to: string) => void; select: (date: Date) => void
   } = $props();
   const actions = [
-    ['Overview', LayoutDashboard], ['Schedule', CalendarDays], ['Routines', Library], ['Metrics', ChartNoAxesCombined],
+    ['Overview', LayoutDashboard], ['Schedule', CalendarDays], ['Routines', Library], ['Program lab', Settings2], ['Metrics', ChartNoAxesCombined],
     ['Body', Scale], ['History', History]
   ] as const;
   const days = $derived(Array.from({length:21}, (_, i) => {

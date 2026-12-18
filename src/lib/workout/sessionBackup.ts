@@ -57,6 +57,7 @@ export type ActiveSessionBackup = {
 	trackedReps: Record<string, number>;
 	weights?: Record<string, number>;
 	unsynced?: boolean;
+	revision?: number;
 	completedTimers: Record<string, TimedSetResult>;
 	workoutStartedAt: number;
 	/** Wall-clock ms when this payload was written (for merge / freshness). */
@@ -83,6 +84,10 @@ export function parseBackup(raw: string | null): ActiveSessionBackup | null {
 		return null;
 	}
 	if (!isRecord(parsed)) return null;
+	if (parsed.v != null && (!Number.isInteger(parsed.v) || Number(parsed.v) > ACTIVE_SESSION_BACKUP_VERSION)) return null;
+	if (parsed.userId != null && typeof parsed.userId !== 'string') return null;
+	if (parsed.savedAt != null && !Number.isSafeInteger(parsed.savedAt)) return null;
+	if (parsed.revision != null && (!Number.isSafeInteger(parsed.revision) || Number(parsed.revision) < 0)) return null;
 	if (typeof parsed.date !== 'string' || !parseDateStr(parsed.date)) return null;
 	if (typeof parsed.workoutStartedAt !== 'number' || !Number.isFinite(parsed.workoutStartedAt)) {
 		return null;
@@ -97,13 +102,13 @@ export function parseBackup(raw: string | null): ActiveSessionBackup | null {
 	const reps: Record<string, number> = {};
 	if (isRecord(parsed.trackedReps)) {
 		for (const [k, v] of Object.entries(parsed.trackedReps)) {
-			if (typeof v === 'number' && Number.isFinite(v) && v >= 0) reps[k] = Math.round(v);
+			if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 999) reps[k] = Math.round(v);
 		}
 	}
 	const timers: Record<string, TimedSetResult> = {};
 	if (isRecord(parsed.completedTimers)) {
 		for (const [k, v] of Object.entries(parsed.completedTimers)) {
-			if (isRecord(v) && typeof v.result === 'string') {
+			if (isRecord(v) && typeof v.result === 'string' && /^(?:\d{1,6}:[0-5]\d|\d{1,6}m[0-5]?\ds|\d{1,7})$/.test(v.result)) {
 				timers[k] = {
 					result: v.result,
 					met: !!v.met,
@@ -132,7 +137,8 @@ export function judgeBackup(
 	backup: ActiveSessionBackup,
 	ctx: { today: string; now: number; userId: string | null | undefined },
 ): BackupVerdict {
-	if (backup.userId && ctx.userId && backup.userId !== ctx.userId) return 'foreign';
+	if (ctx.userId && backup.userId !== ctx.userId) return 'foreign';
+	if (backup.workoutStartedAt <= 0 || backup.workoutStartedAt > ctx.now + 60000) return 'invalid';
 	if (backup.date === ctx.today) return 'ok';
 	if (backup.date === addDays(ctx.today, -1)) {
 		const lastWrite = backup.savedAt ?? backup.workoutStartedAt;
@@ -147,61 +153,55 @@ export function judgeBackup(
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-function storages(): { local: StorageLike | null; session: StorageLike | null } {
-	try {
-		return {
-			local: typeof localStorage !== 'undefined' ? localStorage : null,
-			session: typeof sessionStorage !== 'undefined' ? sessionStorage : null,
-		};
-	} catch {
-		// Some privacy modes throw on access.
-		return { local: null, session: null };
-	}
+function storage(name: 'localStorage' | 'sessionStorage'): StorageLike | null {
+	try { return globalThis[name] ?? null; } catch { return null; }
 }
 
-/** Raw read (no freshness checks). Migrates legacy sessionStorage copies. */
+function read(store: StorageLike | null) {
+	try { return parseBackup(store?.getItem(ACTIVE_SESSION_STORAGE_KEY) ?? null); }
+	catch { return null; }
+}
+
+function remove(store: StorageLike | null) {
+	try { store?.removeItem(ACTIVE_SESSION_STORAGE_KEY); } catch { /* blocked */ }
+}
+
 export function loadBackupRaw(): ActiveSessionBackup | null {
-	const { local, session } = storages();
-	if (!local) return null;
-	try {
-		let raw = local.getItem(ACTIVE_SESSION_STORAGE_KEY);
-		if (!raw && session) {
-			raw = session.getItem(ACTIVE_SESSION_STORAGE_KEY);
-			if (raw) {
-				local.setItem(ACTIVE_SESSION_STORAGE_KEY, raw);
-				session.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-			}
-		}
-		return parseBackup(raw);
-	} catch {
-		return null;
-	}
+	const local = read(storage('localStorage'));
+	const tab = read(storage('sessionStorage'));
+	if (!tab) return local;
+	if (!local || (tab.savedAt ?? 0) > (local.savedAt ?? 0)) return tab;
+	return local;
 }
 
 export function saveBackup(backup: ActiveSessionBackup): boolean {
-	const { local, session } = storages();
-	if (!local) return false;
+	const raw = JSON.stringify({ ...backup, v: ACTIVE_SESSION_BACKUP_VERSION, savedAt: Date.now() });
+	const local = storage('localStorage');
+	const tab = storage('sessionStorage');
 	try {
-		local.setItem(
-			ACTIVE_SESSION_STORAGE_KEY,
-			JSON.stringify({ ...backup, v: ACTIVE_SESSION_BACKUP_VERSION, savedAt: Date.now() }),
-		);
-		session?.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-		return true;
-	} catch (err) {
-		console.warn('[session] failed to write active session backup', err);
-		return false;
-	}
+		if (local) {
+			local.setItem(ACTIVE_SESSION_STORAGE_KEY, raw);
+			remove(tab);
+			return true;
+		}
+	} catch { /* Try the current tab when persistent storage is full. */ }
+	try { tab?.setItem(ACTIVE_SESSION_STORAGE_KEY, raw); } catch { return false; }
+	// A tab-only copy cannot survive closing the app.
+	return false;
 }
 
 export function clearBackup(): void {
-	const { local, session } = storages();
-	try {
-		local?.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-		session?.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-	} catch {
-		/* ignore */
+	remove(storage('localStorage'));
+	remove(storage('sessionStorage'));
+}
+
+export function preferLocalDraft(backup: ActiveSessionBackup, server: { revision?: number } | null | undefined,
+	reps: Record<string, number>, times: Record<string, unknown>): boolean {
+	if (backup.revision != null || server?.revision != null) {
+		const delta = (backup.revision ?? 0) - (server?.revision ?? 0);
+		return delta > 0 || (delta === 0 && !!backup.unsynced);
 	}
+	return !!backup.unsynced || countLoggedSets(backup.trackedReps, backup.completedTimers) > countLoggedSets(reps, times);
 }
 
 /**

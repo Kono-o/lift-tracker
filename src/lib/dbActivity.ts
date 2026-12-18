@@ -1,3 +1,4 @@
+import { boundedFetch } from './reliability';
 import { PUBLIC_SUPABASE_URL } from '$lib/publicConfig';
 
 type DbActivityListener = () => void;
@@ -106,7 +107,7 @@ function labelForRequest(input: RequestInfo | URL): string {
 					? input.href
 					: input.url;
 		if (raw.startsWith('/api/')) {
-			return raw.replace(/^\//, '');
+			return raw.split('?')[0].replace(/^\//, '');
 		}
 		const url = new URL(raw);
 		const parts = url.pathname.split('/').filter(Boolean);
@@ -129,10 +130,11 @@ function labelForRequest(input: RequestInfo | URL): string {
 }
 
 export function createDbTrackingFetch(baseFetch: typeof fetch = fetch): typeof fetch {
+	const request = boundedFetch(baseFetch);
 	return async (input, init) => {
 		if (isTrackedRequest(input)) {
 			pulseDbActivity(labelForRequest(input));
 		}
-		return baseFetch(input, init);
+		return request(input, init);
 	};
 }

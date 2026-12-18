@@ -527,6 +527,7 @@ export interface WorkoutHistory {
 
 // Typed snapshot shapes
 export interface PerformanceSnapshot {
+	revision?: number;
 	total_volume_kg?: number;
 	total_sets?: number;
 	pr_count?: number;
@@ -689,6 +690,7 @@ export type StatLogSnapshotRow = {
 };
 
 export interface CompleteWorkoutResult {
+	replayed: boolean;
 	workout: WorkoutHistory;
 	updatedExercises: Array<{ id: string; current_weight: number | null }>;
 }
@@ -1550,6 +1552,10 @@ export const db = {
 		if (todayRes.error) throw todayRes.error;
 		if (profileRes.error) throw profileRes.error;
 		if (ownedRoutinesRes.error) throw ownedRoutinesRes.error;
+		// Never replace a healthy offline cache with a partial response.
+		for (const result of [recentRes, snapshotsRes, bookmarksRes, statsRes, bodyProfileRes, bodyReadingsRes]) {
+			if (result.error && !['42P01', '42703', 'PGRST205', 'PGRST204'].includes(result.error.code)) throw result.error;
+		}
 		const userMap = new Map<string, UserProfileRow>();
 		if (profileRes.data) userMap.set(profileRes.data.user_id, profileRes.data);
 		async function includeOwners(ids: string[]) {
@@ -2401,7 +2407,8 @@ export const db = {
 			p_duration_seconds: duration,
 			p_reps: performanceSnapshot.reps ?? {},
 			p_times: performanceTimesToSeconds(times),
-			p_exercises: template.exercises.map((ex) => ({
+			p_exercises: template.exercises.map((ex, index) => ({
+				...(index === 0 ? {session_started_at: performanceSnapshot.started_at, session_revision: performanceSnapshot.revision} : {}),
 				id: ex.id,
 				name: ex.name,
 				exercise_type: ex.exercise_type,
@@ -2419,11 +2426,16 @@ export const db = {
 		if (error) throw error;
 
 		const row = data as {
+			replayed?: boolean;
 			workout: WorkoutHistory;
 			updated_exercises: Array<{ id: string; current_weight: number | null }>;
 		};
 
+		if (!row?.workout || row.workout.workout_status !== 0 || row.workout.workout_date !== (workoutDate ?? todayDateString())) {
+			throw new Error('Unexpected workout confirmation. Your draft was kept.');
+		}
 		return {
+			replayed: row.replayed === true,
 			workout: row.workout,
 			updatedExercises: row.updated_exercises ?? [],
 		};
@@ -2443,17 +2455,32 @@ export const db = {
 			times: performanceSnapshot.times ?? {},
 			weights: performanceSnapshot.weights ?? {},
 			started_at: startedAtMs,
+			revision: performanceSnapshot.revision,
 			duration_seconds: elapsed,
 		});
 
+		const date = workoutDate ?? todayDateString();
 		const { data, error } = await supabase.rpc("save_workout_progress", {
-			p_workout_date: workoutDate ?? todayDateString(),
+			p_workout_date: date,
 			p_template_id: template.id,
 			p_template_name: template.name,
 			p_performance_snapshot: perfMaps,
 		});
 		if (error) throw error;
+		if (data?.workout_date !== date || ![0,1,2,3].includes(data.workout_status) ||
+			(data.workout_status === 3 && (data.template_id !== template.id ||
+				data.performance_snapshot?.started_at !== startedAtMs ||
+				data.performance_snapshot?.revision !== perfMaps.revision))) {
+			throw new Error('Unexpected workout acknowledgement.');
+		}
 		return data as WorkoutHistory;
+	},
+
+	async cancelWorkoutDraft(date: string, startedAt: number) {
+		const { error } = await supabase.rpc('cancel_workout_draft', {
+			p_workout_date: date, p_started_at: startedAt
+		});
+		if (error) throw error;
 	},
 
 	async deleteWorkoutLog(dateStr?: string) {
@@ -3225,9 +3252,16 @@ export const db = {
 			templateRows = [...templateRows, ...((extraTemplates ?? []) as Array<Record<string, any>>)];
 		}
 
+		// Export each shared exercise once, preserving each template's explicit order.
+		const unique = [...new Set<string>(templateRows.flatMap(t => t.exercise_ids ?? []))];
+		const byId = new Map<string, Exercise>();
+		for (let i = 0; i < unique.length; i += 100) {
+			for (const ex of await fetchExercisesForIds(unique.slice(i, i + 100))) byId.set(ex.id, ex);
+		}
+		if (byId.size !== unique.length) throw new Error('The program changed during export. Refresh and try again.');
 		for (const t of templateRows) {
 			const exIds = Array.isArray(t.exercise_ids) ? t.exercise_ids : [];
-			const exs = await fetchExercisesForIds(exIds);
+			const exs = (exIds as string[]).map(id => byId.get(id)!);
 			const overrides =
 				t.exercise_overrides && typeof t.exercise_overrides === "object"
 					? (t.exercise_overrides as Record<string, ExerciseOverride>)
@@ -3364,10 +3398,11 @@ export const db = {
 	 * Import a routine file (JSON v2 preferred; legacy CSV still accepted).
 	 * Batch-inserts templates + exercises like copyRoutine.
 	 */
-	async importRoutineFromText(fileText: string): Promise<Routine> {
+	async importRoutineFromText(fileText: string, requestId: string = crypto.randomUUID()): Promise<Routine> {
 		const uid = await requireUserId();
 		const text = String(fileText ?? "").replace(/^\uFEFF/, "").trim();
 		if (!text) throw new Error("File is empty.");
+		if (text.length > 2_097_152) throw new Error("Routine file exceeds 2 MB.");
 
 		const parsed = looksLikeRoutineJson(text)
 			? parseRoutineExportJson(text)
@@ -3377,7 +3412,7 @@ export const db = {
 			throw new Error("Could not parse routine file — no templates found.");
 		}
 
-		return createOwnedRoutineFromParsed(uid, parsed);
+		return createOwnedRoutineFromParsed(uid, parsed, requestId);
 	},
 
 	/** @deprecated Use importRoutineFromText — kept as alias for older call sites. */
@@ -3507,6 +3542,7 @@ function looksLikeRoutineJson(text: string): boolean {
 async function createOwnedRoutineFromParsed(
 	uid: string,
 	parsed: ParsedRoutineExport,
+	requestId: string,
 ): Promise<Routine> {
 	const nameToId = new Map<string, string>();
 	const keyToId = new Map<string, string>();
@@ -3543,7 +3579,7 @@ async function createOwnedRoutineFromParsed(
 		const supersetIds: string[] = [];
 		insertTpls.push({
 			id: newTid,
-			routine_id: '', // set after routine is created
+			routine_id: requestId,
 			name: safeName,
 			color: clampTemplateColor(tpl.color ?? 0),
 			icon: clampItemIcon(tpl.icon ?? DEFAULT_TEMPLATE_ICON),
@@ -3554,6 +3590,7 @@ async function createOwnedRoutineFromParsed(
 		});
 		registerName(tpl.name, newTid);
 		registerName(safeName, newTid);
+		if (tpl.key && keyToId.has(tpl.key)) throw new Error('Duplicate workout key.');
 		if (tpl.key) keyToId.set(tpl.key, newTid);
 
 		tpl.exercises.forEach((ex) => {
@@ -3582,134 +3619,33 @@ async function createOwnedRoutineFromParsed(
 				row.current_weight = null;
 			}
 			if (ex.override) overrides[newEid] = { ...ex.override };
-			if (ex.superset_with_next) supersetIds.push(newEid);
+			if (ex.superset_with_next && exIds.length + 1 < tpl.exercises.length) supersetIds.push(newEid);
 			insertEx.push(row);
 			exIds.push(newEid);
 		});
 	}
 
-	const importedExerciseIds = insertEx.map((row) => row.id as string);
-
-	if (insertEx.length > 0) {
-		const { error: exErr } = await supabase.from("exercises").insert(insertEx);
-		if (exErr) throw new Error(formatDbError(exErr) || "Failed to import exercises");
-	}
-
-	let createdRoutineId: string | null = null;
-	try {
-		const { data: maxRow } = await supabase
-			.from("routines")
-			.select("display_order")
-			.eq("user_id", uid)
-			.order("display_order", { ascending: false })
-			.limit(1)
-			.maybeSingle();
-		const nextOrder = (maxRow?.display_order ?? -1) + 1;
-		const safeRoutineName =
-			sanitizeTemplateName(parsed.name || "IMPORTED ROUTINE") || "IMPORTED ROUTINE";
-
-		const { data: newRoutine, error: newRoutineErr } = await supabase
-			.from("routines")
-			.insert({
-				user_id: uid,
-				name: safeRoutineName,
-				display_order: nextOrder,
-				schedule_mode: parsed.scheduleMode,
-				...(parsed.scheduleMode === "cycle"
-					? {
-							cycle_length: parsed.cycleLength,
-							cycle_anchor_date: parsed.cycleAnchorDate ?? new Date().toISOString().slice(0, 10),
-						}
-					: {}),
-			})
-			.select("id, user_id, name, created_at, display_order")
-			.single();
-		if (newRoutineErr) {
-			throw new Error(formatDbError(newRoutineErr) || "Failed to create imported routine");
-		}
-		createdRoutineId = newRoutine.id;
-
-		// Insert templates with the new routine_id
-		if (insertTpls.length > 0) {
-			for (const tpl of insertTpls) tpl.routine_id = newRoutine.id;
-			const { error: tplErr } = await supabase.from("templates").insert(insertTpls);
-			if (tplErr) throw new Error(formatDbError(tplErr) || "Failed to import templates");
-		}
-
-		const resolveTpl = (name: string | null, key?: string | null): string | null => {
-			if (key && keyToId.has(key)) return keyToId.get(key) ?? null;
-			if (!name || !name.trim()) return null;
-			const n = name.trim();
-			return (
-				nameToId.get(n) ??
-				nameToId.get(n.toUpperCase()) ??
-				nameToId.get(sanitizeTemplateName(n)) ??
-				null
-			);
-		};
-
-		if (parsed.scheduleMode === "cycle") {
-			const cycleSlots = parsed.cycleSlots.map((slot) => {
-				if (!slot) return null;
-				return resolveTpl(slot, slot);
-			});
-			const { error: cycleErr } = await supabase.rpc("save_routine_cycle", {
-				p_routine_id: newRoutine.id,
-				p_length: parsed.cycleLength,
-				p_anchor_date: parsed.cycleAnchorDate,
-				p_slots: cycleSlots,
-			});
-			if (cycleErr) {
-				throw new Error(formatDbError(cycleErr) || "Failed to import routine cycle");
-			}
-		} else {
-			const allDays: Array<{
-				routine_id: string;
-				day_of_week: number;
-				template_id: string | null;
-			}> = [];
-			for (let dow = 0; dow < 7; dow++) {
-				const src = parsed.schedule.find((s) => s.day_of_week === dow);
-				allDays.push({
-					routine_id: newRoutine.id,
-					day_of_week: dow,
-					template_id: resolveTpl(
-						src?.template_name ?? null,
-						src?.template_key ?? null,
-					),
-				});
-			}
-			const { error: schedErr } = await supabase.from("routine_schedules").insert(allDays);
-			if (schedErr) {
-				throw new Error(formatDbError(schedErr) || "Failed to import week schedule");
-			}
-		}
-
-		const templateCount = insertTpls.length;
-		return {
-			...newRoutine,
-			template_count: templateCount,
-			user_id: uid,
-		} as Routine;
-	} catch (e) {
-		// Best-effort rollback: the import spans several statements, so remove anything
-		// this call created before surfacing the error to the user.
-		if (createdRoutineId) {
-			await supabase
-				.from("routines")
-				.delete()
-				.eq("id", createdRoutineId)
-				.eq("user_id", uid);
-		}
-		if (importedExerciseIds.length > 0) {
-			await supabase
-				.from("exercises")
-				.delete()
-				.eq("user_id", uid)
-				.in("id", importedExerciseIds);
-		}
-		throw e;
-	}
+	const resolveTpl = (name?: string | null, key?: string | null) => {
+		if (key && keyToId.has(key)) return keyToId.get(key)!;
+		if (!name && !key) return null;
+		const id = name && nameToId.get(sanitizeTemplateName(name).toUpperCase());
+		if (!id) throw new Error('A scheduled workout is missing from the program.');
+		return id;
+	};
+	const days = parsed.scheduleMode === 'cycle'
+		? parsed.cycleSlots.map(slot => resolveTpl(slot, slot))
+		: Array.from({ length: 7 }, (_, day) => {
+			const item = parsed.schedule.find(s => s.day_of_week === day);
+			return resolveTpl(item?.template_name, item?.template_key);
+		});
+	const { data, error } = await supabase.rpc('import_workout_program', {
+		p_id: requestId, p_name: sanitizeTemplateName(parsed.name) || 'IMPORTED ROUTINE',
+		p_mode: parsed.scheduleMode, p_anchor: parsed.cycleAnchorDate ?? todayDateString(),
+		p_days: days, p_templates: insertTpls, p_exercises: insertEx,
+	});
+	if (error) throw error;
+	if (data?.id !== requestId || data.user_id !== uid) throw new Error('Unexpected program confirmation.');
+	return data as Routine;
 }
 
 /** Soft-fill invalid exercise rows from CSV so import doesn't hard-fail. */
@@ -3851,6 +3787,9 @@ function parseRoutineExportJson(jsonText: string): ParsedRoutineExport {
 		return typeof value === "string" && value.trim() ? value.trim() : null;
 	});
 	const anchorRaw = scheduleMeta.anchorDate ?? scheduleMeta.anchor_date;
+	if (scheduleMode === 'cycle' && anchorRaw != null && (typeof anchorRaw !== 'string' || !parseDateStr(anchorRaw))) {
+		throw new Error('Invalid cycle start date.');
+	}
 	const cycleAnchorDate =
 		typeof anchorRaw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(anchorRaw)
 			? anchorRaw

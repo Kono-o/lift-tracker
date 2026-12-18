@@ -37,3 +37,9 @@ Workout status values are 0 completed, 1 skipped, 2 rest and 3 draft. Calendar d
 | 503 | Retry later with backoff. |
 
 Errors from the handler use `{"error":"message"}`. All responses request private, no-store caching. The endpoint derives identity from the verified session, applies an owner filter and uses the caller's Supabase permissions. There is no user ID parameter. For a shareable aggregate, enable the public profile in settings and share `/u/username` instead. Anyone can view a published username and lifetime totals. Unpublishing prevents new fetches, but social networks can retain cached previews.
+
+## Incremental reads
+
+Use `GET /api/v1/workouts?from=2026-12-01&to=2026-12-14&status=0` for completed workouts in a two-week window. Both `workouts` and `logs` support inclusive `from` and `to` calendar dates in YYYY-MM-DD format. Either bound may be omitted. Only workouts accept `status`. Keep filters unchanged while following nextOffset. Backdated edits can change older pages, so periodically reconcile the full range.
+
+Unknown, duplicate, unsupported or malformed parameters and reversed ranges return 400. Successful responses include separate auth and read durations in the Server-Timing header in milliseconds. On 503, wait at least the Retry-After interval (five seconds) and increase the delay on successive failures.

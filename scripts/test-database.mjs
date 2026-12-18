@@ -15,6 +15,9 @@ try {
   // Exercise the incremental migration too, with an existing app schema.
   await db.exec('drop table public.profile_shares cascade;');
   await db.exec(migration);
+  for (const file of ['20261218000000_session_integrity','20261218010000_program_import']) {
+    await db.exec(await readFile('supabase/migrations/'+file+'.sql','utf8'));
+  }
   await assert.rejects(sql("insert into auth.users(email) values ('foo@example.org')"), /Username and password/);
   const {id} = await sql(`insert into auth.users(email,encrypted_password,raw_user_meta_data)
     values ('lt_lifter@example.com','hash','{"username":"lifter"}') returning id`);
@@ -38,6 +41,47 @@ try {
   assert.equal((await sql(`select current_weight from exercises where id='${ex}'`)).current_weight,20);
   await sql(`select save_workout_progress(current_date,'${tpl}','A','{}')`);
   assert.equal((await sql('select workout_status from workout_history where workout_date=current_date')).workout_status,0);
+  const replay = await finish({[timer+'-0']:50,[timer+'-1']:51},0);
+  assert.equal(replay.performance_snapshot.pr_count, 0);
+  await assert.rejects(finish({},0), /different log/);
+  await assert.rejects(sql(`select skip_workout_log(current_date,'${tpl}','A')`), /Cannot skip/);
+  const draft = (start, revision) => sql(`select save_workout_progress(current_date-2,'${tpl}','A',
+    '{"started_at":${start},"revision":${revision}}')`);
+  await draft(100,2);
+  await draft(100,2);
+  await assert.rejects(sql(`select save_workout_progress(current_date-2,'${tpl}','A',
+    '{"started_at":100,"revision":2,"reps":{"changed":8}}')`),/newer workout/);
+  await assert.rejects(finish({},2), /active workout changed/);
+  await assert.rejects(draft(100,1), /newer workout/);
+  await sql('select cancel_workout_draft(current_date-2,100)');
+  await assert.rejects(draft(100,3), /cancelled/);
+  await draft(200,1);
+  await sql('select cancel_workout_draft(current_date-2,100)');
+  assert.equal((await sql("select performance_snapshot from workout_history where workout_date=current_date-2")).performance_snapshot.started_at,200);
+  await sql('select cancel_workout_draft(current_date,200)');
+  assert.equal((await sql("select workout_status from workout_history where workout_date=current_date")).workout_status,0);
+  await assert.rejects(sql(`select complete_workout_session(current_date-3,'${tpl}','A',60,'{}','{}','[]')`),/at least one set/);
+  await db.exec('set role authenticated');
+  const program = crypto.randomUUID();
+  let lift = crypto.randomUUID(), workout = crypto.randomUUID();
+  const create = async (assigned,mode='cycle',pid=program) => (await db.query(
+    'select import_workout_program($1,$2,$3,$4,$5,current_date,$6) as plan',
+    [pid,'Example',JSON.stringify([{id:lift,name:'Squat',exercise_type:'reps',target_sets:3,target_reps:8,
+      rest_minutes:1,rest_seconds:0,current_weight:30,increment:2.5}]),
+      JSON.stringify([{id:workout,name:'Legs',display_order:0,icon:1,color:12,exercise_ids:[lift],
+        exercise_overrides:{},superset_with_next:[]}]),mode,JSON.stringify(assigned)])).rows[0].plan;
+  await assert.rejects(create([tpl,null]),/does not belong/);
+  assert.equal((await sql(`select count(*)::int n from exercises where id='${lift}'`)).n,0);
+  const imported=await create([workout,null,null]);
+  assert.deepEqual(imported.cycle_slots,[workout,null,null]);
+  assert.deepEqual(await create([workout,null,null]),imported);
+  assert.equal((await sql(`select count(*)::int n from exercises where id='${lift}'`)).n,1);
+  workout=crypto.randomUUID();
+  lift=crypto.randomUUID();
+  const weekly=await create([null,workout,null,workout,null,null,null],'weekly',crypto.randomUUID());
+  assert.equal(weekly.template_count,1);
+  assert.equal((await sql(`select count(*)::int n from routine_schedules where template_id='${workout}'`)).n,2);
+  await db.exec('reset role');
   const profile = async () => (await sql("select shared_training_profile('lifter') profile")).profile;
   assert.equal(await profile(),null);
   await db.exec('set role authenticated; insert into profile_shares default values; set role anon;');

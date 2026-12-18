@@ -23,6 +23,7 @@ createServer(async (req,res)=>{
   const body=raw?JSON.parse(raw):{};
   /** @param {unknown} data */
   const send = data => res.end(JSON.stringify(data));
+  if(name==='save_workout_progress') return send({user_id:user.id,workout_status:3,workout_date:body.p_workout_date,template_id:body.p_template_id,performance_snapshot:body.p_performance_snapshot,workout_snapshot:{in_progress:true}});
   if(name==='token') return send({user,access_token:'test-session',refresh_token:'test-refresh',expires_in:3600,token_type:'bearer'});
   if(name==='user') {
     if(req.headers.authorization!=='Bearer test-session'){res.statusCode=401;return send({message:'Invalid token'})}
@@ -31,6 +32,9 @@ createServer(async (req,res)=>{
   if(name==='shared_training_profile') return send(body.handle==='alex'?{username:'alex',sessions:8,minutes:203,sets:87}:null);
   if(name==='workout_history' && url.searchParams.has('offset')) {
     if(url.searchParams.get('user_id')!=='eq.'+user.id){res.statusCode=403;return send({})}
+    if(url.searchParams.get('workout_status')!=='eq.0'||url.searchParams.getAll('workout_date').join(',')!=='gte.2026-12-01,lte.2026-12-12'){
+      res.statusCode=400;return send({message:'Missing date or status filter'});
+    }
     return send([{workout_date:'2026-12-10'},{workout_date:'2026-12-09'}]);
   }
   const rows=tables[name]??[];

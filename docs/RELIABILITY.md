@@ -1,0 +1,36 @@
+# Testing the training changes
+
+## Program lab
+
+Open **Program lab** from the sign-in screen for a local guest draft, from Account and settings on a phone, or from the desktop sidebar. The temporary editor uses real program data. Guest and signed-in drafts have separate storage keys. Anyone with access to the browser profile can read local drafts.
+
+1. Start blank or copy your active plan. Duplicate a workout, reorder movements and pair two adjacent movements. Moving a partner away breaks that link. Undo and redo restore the selected workout. History retains up to 40 edits while the editor is open.
+2. On Schedule, choose a weekly plan or a 1–28 day cycle. Assign workouts, leave rest days, rotate the cycle or repeat it. Switching back to weekly keeps seven dates. Undo before closing to restore a longer cycle.
+3. Preview counts sets, estimated minutes and external load volume. It assumes three seconds per rep and counts programmed holds and between-set rests. It excludes transitions, equipment setup and body mass.
+4. Download JSON or sign in to save a new routine. A saved copy follows existing community visibility. Avoid personal details in names or exercise notes. Switch to the new plan separately in Routines. Retrying an unchanged draft reuses its ID. An edit starts a new request.
+5. Open Health and refresh after a few saves. Check success counts, failures, timeouts and cancellations separately.
+
+## Operational targets
+
+| Operation | Target p95 to response headers |
+| --- | ---: |
+| Read or draft autosave | 1.5 s |
+| Other write | 2 s |
+| Finish or API export | 3 s |
+| Program import | 5 s |
+
+These are provisional budgets. Each operation retains the most recent 100 attempts in memory. The percentile uses successful responses only. A dash means no successful sample yet. The client measures requests through the tracked fetch wrapper. External API consumers can inspect Server-Timing for verification and query costs. The Health view cannot see requests from another device or a standalone API script. Counters reset on reload or account change. They contain no credentials or workout payloads.
+
+The request deadline covers response headers, 15 seconds on the client and 8 seconds for server data calls. Body streaming, retries in upstream libraries and UI rendering can add time. Autosave retries back off from 3 to 60 seconds. A database conflict stops automated retries. Review the other device before continuing. A failed finish restores the active session. Retrying the same completed submission should never apply progression twice.
+
+## Interrupted sessions
+
+When cancelling offline, the app records the date and start time for that account. It retries on reconnect, on launch and before saving another session. The server ignores late saves for cancelled drafts. Local storage must be available for the cancellation queue to survive a restart. The browser regression test interrupts the cancellation request and reloads before starting another workout.
+
+A draft belongs to the date it started. A second device can finish it, but a different completed log for that day cannot be silently overwritten. There is still one log per calendar day. If two devices make incompatible edits, the app reports a conflict. It does not merge those edits automatically.
+
+## Regression checks
+
+Run npm test, npm run test:scale, npm run test:db, npm run check, npm run test:e2e and npm run build. Use CHROME_PATH to select an installed Chrome binary. Browser tests use a local Supabase fixture. Database tests use disposable PostgreSQL in PGlite. Never run supabase/setup.sql against an existing project.
+
+On physical hardware, check background timers across midnight, system process eviction, reconnecting after a cancelled workout, Bluetooth permissions and a stable reading on a paired scale. Simulated tests cannot verify those device behaviors.

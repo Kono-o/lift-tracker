@@ -4,7 +4,11 @@
   import { formatBodyMass } from '$lib/units';
   import TrainingDesk from '$lib/components/TrainingDesk.svelte';
   import ProfileSharing from '$lib/components/ProfileSharing.svelte';
+  import { DraftCancellations } from '$lib/workout/draftCancellations';
   import { nextSet } from '$lib/workout/nextSet';
+  import ProgramLab from '$lib/components/ProgramLab.svelte';
+  import { diagnostics } from '$lib/reliability';
+  let programLabOpen = $state(false);
   import { starterRoutine } from '$lib/workout/starter';
   import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { fade, slide } from 'svelte/transition';
@@ -27,7 +31,7 @@
   import {
     ACTIVE_SESSION_BACKUP_VERSION,
     clearBackup,
-    countLoggedSets,
+    preferLocalDraft,
     loadBackupRaw,
     judgeBackup,
     resolveBackup,
@@ -318,12 +322,38 @@ const getStatIcon = getItemIcon;
     preferences = { ...preferences, [key]: value } as Required<AppPreferences>;
     queuePreferencesSave();
   }
+  let preferenceRevision = 0;
+  let preferenceDirty = false;
+  let preferenceWriter: symbol | null = null;
+
   function queuePreferencesSave() {
+    if (!currentUser) return;
+    preferenceRevision++;
+    preferenceDirty = true;
     if (preferencesSaveTimer) clearTimeout(preferencesSaveTimer);
-    preferencesSaveTimer = setTimeout(() => {
-      preferencesSaveTimer = null;
-      void db.savePreferences(preferences).catch((err) => console.error('save preferences failed', err));
-    }, 400);
+    preferencesSaveTimer = setTimeout(flushPreferences, 400);
+  }
+
+  async function flushPreferences() {
+    if (!preferenceDirty || preferenceWriter || !currentUser) return;
+    if (preferencesSaveTimer) clearTimeout(preferencesSaveTimer);
+    preferencesSaveTimer = null;
+    const writer = Symbol();
+    preferenceWriter = writer;
+    const revision = preferenceRevision;
+    try {
+      await db.savePreferences($state.snapshot(preferences));
+      if (writer === preferenceWriter && revision === preferenceRevision) preferenceDirty = false;
+    } catch (err) {
+      console.warn('Preferences pending sync', err);
+    } finally {
+      if (writer === preferenceWriter) {
+        preferenceWriter = null;
+        if (preferenceDirty && !preferencesSaveTimer) {
+          preferencesSaveTimer = setTimeout(flushPreferences, revision === preferenceRevision ? 15000 : 400);
+        }
+      }
+    }
   }
 
   let notificationPermissionHint = $state<string | null>(null);
@@ -603,7 +633,7 @@ const getStatIcon = getItemIcon;
   // State
   let selectedDate = $state(startOfLocalDay(new Date(INITIAL_TODAY_EPOCH)));
   let viewedLog = $state<any>(null);
-  let weekLogs = $state<Record<string, any | null>>({});
+  let weekLogs = $state.raw<Record<string, any | null>>({});
   /** Dates whose log fetch failed — stops the day view from spinning forever. */
   let weekLogLoadErrors = $state<Record<string, true>>({});
   let trackedStats = $state<TrackedStat[]>([]);
@@ -1159,6 +1189,12 @@ const getStatIcon = getItemIcon;
 
   // Auth state (username + password via Supabase Auth)
   let currentUser = $state<any>(null);
+  let cancellationOwner = $derived(currentUser?.id);
+  let cancellations = $derived.by(() => {
+    const owner = cancellationOwner;
+    return owner ? new DraftCancellations(owner, (day,start)=>db.cancelWorkoutDraft(day,start),
+      ()=>currentUser?.id===owner) : null;
+  });
   let isAuthLoading = $state(true);
   let showBootScreen = $derived(isAuthLoading || (currentUser !== null && isLoading));
   let bootOverlayVisible = $state(true);
@@ -1426,7 +1462,7 @@ const getStatIcon = getItemIcon;
   let scheduleByDay = $derived(new Map<number, any>(schedule.map((s) => [Number(s.day_of_week), s])));
   let templates = $state<Template[]>([]);
   let exerciseLibrary = $state<Exercise[]>([]);
-  let todayLog = $state<any>(null);
+  let todayLog = $state.raw<any>(null);
 
   let setCounts = $derived.by(() => {
     const template =
@@ -3186,6 +3222,7 @@ const getStatIcon = getItemIcon;
   }
 
   let progressDirty = false;
+  let progressRevision = 0;
   function sessionWeights(template: Template | null | undefined): Record<string, number> {
     return Object.fromEntries((template?.exercises ?? []).flatMap(ex =>
       ex.exercise_type === 'reps' && ex.current_weight != null ? [[ex.id, ex.current_weight]] : []));
@@ -3213,6 +3250,7 @@ const getStatIcon = getItemIcon;
       templateName: template?.name,
       weights: sessionWeights(template),
       unsynced: progressDirty,
+      revision: progressRevision,
       trackedReps: { ...trackedReps },
       completedTimers: { ...completedTimers },
       workoutStartedAt: workoutStartedAt ?? Date.now(),
@@ -3220,7 +3258,9 @@ const getStatIcon = getItemIcon;
       activeRest: activeRestBackupFromState(),
       pendingRest: activeRestBackupFromState() ? null : pendingRestBackupFromState(),
     };
-    saveBackup(payload);
+    if (!saveBackup(payload) && !workoutActionError) {
+      workoutActionError = 'Device storage is unavailable. Keep this session open until it syncs.';
+    }
     ensureActiveSessionHeartbeat();
   }
 
@@ -3281,12 +3321,14 @@ const getStatIcon = getItemIcon;
       backup.templateId != null
         ? templates.find((t) => t.id === backup.templateId) ?? null
         : null;
+    if (!template && backup.templateId != null) return false;
     if (!template && backup.templateName) {
       template = templates.find((t) => t.name === backup.templateName) ?? null;
     }
     if (!template) template = activeTemplate;
     if (!template) return false;
 
+    progressRevision = backup.revision ?? 0;
     progressDirty = !!backup.unsynced;
     activeWorkoutTemplate = withSessionWeights(template, backup.weights);
     trackedReps = { ...backup.trackedReps };
@@ -3397,15 +3439,14 @@ const getStatIcon = getItemIcon;
   }
 
   function tryRestoreActiveSessionFromStorageAndLog(): boolean {
-    const backup = readActiveSessionBackup();
+    const local = readActiveSessionBackup();
+    const server = todayLog?.performance_snapshot;
+    const backup = local && (!server?.started_at || local.workoutStartedAt === server.started_at)
+      && (!todayLog || local.templateId === todayLog.template_id) ? local : null;
 
     if (todayLog && isWorkoutInProgress(todayLog)) {
       if (applyInProgressSessionFromLog(todayLog)) {
-        if (
-          backup && backup.templateId === todayLog.template_id &&
-          ((backup.unsynced && backup.workoutStartedAt === todayLog.performance_snapshot?.started_at) ||
-            countLoggedSets(backup.trackedReps, backup.completedTimers) > countLoggedSets(trackedReps, completedTimers))
-        ) {
+        if (backup && preferLocalDraft(backup, server, trackedReps, completedTimers)) {
           // Local snapshot is ahead of DB (e.g. offline sets) — prefer local.
           applyActiveSessionBackup(backup);
           void persistWorkoutProgressNow();
@@ -3449,7 +3490,8 @@ const getStatIcon = getItemIcon;
 
   function applyInProgressSessionFromLog(log: any) {
     const template = templateFromWorkoutLog(log);
-    if (!template) return false;
+    if (!template || (log.template_id && template.id !== log.template_id)) return false;
+    progressRevision = log.performance_snapshot?.revision ?? 0;
     progressDirty = false;
     activeWorkoutTemplate = withSessionWeights(template, log.performance_snapshot?.weights);
     const { reps, times } = hydrateTrackingFromLog(log, template);
@@ -3511,6 +3553,7 @@ const getStatIcon = getItemIcon;
     if (workoutState !== 'active') return;
     workoutActionError = null;
     progressDirty = true;
+    progressRevision++;
     writeActiveSessionBackup();
     void persistWorkoutProgressNow();
   }
@@ -3527,6 +3570,7 @@ const getStatIcon = getItemIcon;
     if (!template) return;
 
     const perf = {
+      revision: progressRevision,
       weights: sessionWeights(template),
       reps: { ...trackedReps },
       times: Object.fromEntries(
@@ -3541,6 +3585,8 @@ const getStatIcon = getItemIcon;
     workoutProgressSaveInFlight = true;
     try {
       const sessionDate = REAL_TODAY_STR;
+      await cancellations?.flush();
+      if (saveGen !== workoutProgressSaveGen || finishSyncPending) return;
       const refreshed = await db.saveWorkoutProgress(
         template,
         perf,
@@ -3548,7 +3594,6 @@ const getStatIcon = getItemIcon;
         startedAt,
         sessionDate,
       );
-      progressRetryDelayMs = 0;
       if (
         saveGen !== workoutProgressSaveGen ||
         workoutState !== 'active' ||
@@ -3557,12 +3602,27 @@ const getStatIcon = getItemIcon;
       ) {
         return;
       }
+      if (!isWorkoutInProgress(refreshed)) {
+        // Another tab finished or skipped this day while a save was in transit.
+        applyWorkoutLogLocally(refreshed, sessionDate);
+        resolveSessionAfterLoad();
+        stopRestTimer();
+        cancelProgressRetry();
+        return;
+      }
+      cancelProgressRetry();
       if (!workoutProgressSavePending) {
         progressDirty = false;
         writeActiveSessionBackup();
       }
       applyWorkoutLogLocally(refreshed, REAL_TODAY_STR);
     } catch (err) {
+      if (saveGen !== workoutProgressSaveGen || workoutState !== 'active') return;
+      if ((err as {code?: string})?.code === 'PT409') {
+        workoutActionError = formatDbError(err);
+        cancelProgressRetry();
+        return;
+      }
       // Local snapshot already holds every set; keep retrying the server copy
       // with backoff so a flaky gym connection catches up on its own.
       console.warn('workout progress save failed — will retry', err);
@@ -4073,6 +4133,7 @@ const getStatIcon = getItemIcon;
   }
 
   function navigateDesk(label: string) {
+    if (label === 'Program lab') { programLabOpen = true; return; }
     if (label === 'Settings') return openSettingsPanel();
     reviewingDay = false;
     if (label === 'Overview') return selectDate(REAL_TODAY);
@@ -4648,7 +4709,7 @@ const getStatIcon = getItemIcon;
       if (!tryRestoreActiveSessionFromStorageAndLog()) {
         workoutState = 'idle';
         activeWorkoutTemplate = null;
-        clearActiveSessionBackup();
+        if (localBackup) workoutActionError = 'Could not find the saved workout. Restore its routine before starting another.';
       }
     } else if (!todayLog) {
       workoutState = 'idle';
@@ -4677,15 +4738,17 @@ const getStatIcon = getItemIcon;
     exerciseLibrary = boot.exerciseLibrary ?? [];
     deletedLibraryExerciseIds = new Set(); // server state is now authoritative
     // Don't let a background sync clobber the in-memory log of a live session.
-    if (!(opts.preserveSession && workoutState === 'active' && todayLog && !boot.todayLog)) {
-      todayLog = boot.todayLog || null;
+    if (!finishSyncPending && !(opts.preserveSession && workoutState === 'active')) {
+      const log = boot.todayLog;
+      todayLog = log && isWorkoutInProgress(log) && cancellations?.has(REAL_TODAY_STR, log.performance_snapshot?.started_at ?? 0)
+        ? null : log ?? null;
     }
     trackedStats = boot.trackedStats ?? [];
     statLogSnapshots = boot.statLogSnapshots ?? [];
     statLogs = statLogsFromSnapshots(statLogSnapshots);
     activeRoutineId = boot.activeRoutineId;
     activeRoutinePlan = boot.activeRoutinePlan ?? null;
-    preferences = { ...DEFAULT_PREFERENCES, ...(boot.preferences ?? {}) };
+    if (!preferenceDirty) preferences = { ...DEFAULT_PREFERENCES, ...(boot.preferences ?? {}) };
     preloadedRoutineList = boot.routineList ?? [];
     bodyProfile = boot.bodyProfile;
     bodyReadings = boot.bodyReadings ?? [];
@@ -4693,7 +4756,7 @@ const getStatIcon = getItemIcon;
     if (opts.isInitial) {
       bootMessage = 'Almost ready…';
     }
-    if (!opts.preserveSession) resolveSessionAfterLoad();
+    if (!opts.preserveSession && !finishSyncPending) resolveSessionAfterLoad();
     // sync today + week cache + viewed on (re)load
     weekLogs = { ...weekLogs, ...Object.fromEntries((boot.recentLogs ?? []).map(row => [row.workout_date, row])), [REAL_TODAY_STR]: todayLog };
     if (isViewingToday) viewedLog = todayLog;
@@ -4713,6 +4776,7 @@ const getStatIcon = getItemIcon;
     if (newcomerBootstrapPending && !hasInitialLoad) {
       bootstrapNewcomerAppState();
     }
+    const generation = workoutProgressSaveGen;
     const isInitial = !hasInitialLoad;
     const preserveSession = !!options.preserveSession;
     const userId = currentUser?.id ?? null;
@@ -4727,6 +4791,10 @@ const getStatIcon = getItemIcon;
 
       const todayStr = REAL_TODAY_STR;
       // One coordinated bootstrap (parallel queries + single activity-light flash)
+      await cancellations?.flush().catch(() => {});
+      if (userId !== currentUser?.id) return;
+      const prefsAtStart = preferenceRevision;
+      const editedBeforeLoad = preferenceDirty;
       const boot = await runDbActivityBatch(() =>
         db.getSessionBootstrap(userId, {
           historyDays: 21,
@@ -4738,6 +4806,11 @@ const getStatIcon = getItemIcon;
       );
       // Signed out / switched account while the request was in flight.
       if ((currentUser?.id ?? null) !== userId) return;
+      if (todayStr !== REAL_TODAY_STR || generation !== workoutProgressSaveGen) {
+        scheduleLoadRetry();
+        return;
+      }
+      if (editedBeforeLoad || preferenceRevision !== prefsAtStart) boot.preferences = $state.snapshot(preferences);
       applyBootstrap(boot, { isInitial, preserveSession });
 
       if (userId) saveBootCache(userId, todayStr, boot);
@@ -4800,6 +4873,18 @@ const getStatIcon = getItemIcon;
         // holds the auth lock and getUser() can deadlock the callback.
         const previousOwner = currentUser?.id;
         currentUser = session?.user ?? null;
+        if (previousOwner !== currentUser?.id) {
+          diagnostics.clear();
+          programLabOpen = false;
+          loadInFlight = null;
+          workoutProgressSaveGen++;
+          cancelProgressRetry();
+          if (preferencesSaveTimer) clearTimeout(preferencesSaveTimer);
+          preferencesSaveTimer = null;
+          preferenceWriter = null;
+          preferenceDirty = false;
+          preferenceRevision++;
+        }
         if (event === 'SIGNED_IN' && currentUser?.id === previousOwner && hasInitialLoad) return;
 
         if (
@@ -4811,24 +4896,7 @@ const getStatIcon = getItemIcon;
           isAuthLoading = false;
         }
 
-        if (currentUser && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
-          void savePreferredAuthMode('signin');
-          if (newcomerBootstrapPending) {
-            bootstrapNewcomerAppState();
-            void loadData({ preserveSession: true });
-          } else if (!hasInitialLoad) {
-            bootMessage = 'Welcome back — loading data…';
-            loadData();
-          } else {
-            void loadData({ preserveSession: true });
-          }
-        }
-
-        if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
-          resetSettingsPanelUi();
-        }
-
-        if (!currentUser && (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION')) {
+        if ((previousOwner && previousOwner !== currentUser?.id) || !currentUser) {
           loadInFlight = null;
           if (preferencesSaveTimer) clearTimeout(preferencesSaveTimer);
           showPassword = false;
@@ -4887,6 +4955,24 @@ const getStatIcon = getItemIcon;
           cancelLoadRetry();
           offlineMode = false;
         }
+
+        if (currentUser && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+          void savePreferredAuthMode('signin');
+          if (newcomerBootstrapPending) {
+            bootstrapNewcomerAppState();
+            void loadData({ preserveSession: true });
+          } else if (!hasInitialLoad) {
+            bootMessage = 'Welcome back — loading data…';
+            loadData();
+          } else {
+            void loadData({ preserveSession: true });
+          }
+        }
+
+        if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
+          resetSettingsPanelUi();
+        }
+
       })();
     });
 
@@ -4900,6 +4986,7 @@ const getStatIcon = getItemIcon;
     })();
 
     const persistOnBackground = () => {
+      void flushPreferences();
       if (workoutState !== 'active') return;
       writeActiveSessionBackup();
       flushWorkoutProgressSave();
@@ -4922,6 +5009,8 @@ const getStatIcon = getItemIcon;
       }
     };
     const onOnline = () => {
+      void cancellations?.flush().catch(() => {});
+      void flushPreferences();
       if (!currentUser) return;
       if (loadRetryTimer || offlineMode) {
         cancelLoadRetry();
@@ -4963,6 +5052,8 @@ const getStatIcon = getItemIcon;
       window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('freeze', onFreeze);
       window.removeEventListener('beforeunload', onBeforeUnload);
+      preferenceWriter = null;
+      if (preferencesSaveTimer) clearTimeout(preferencesSaveTimer);
       window.removeEventListener('online', onOnline);
       cancelLoadRetry();
       cancelProgressRetry();
@@ -5025,7 +5116,7 @@ const getStatIcon = getItemIcon;
   }
 
   function startWorkout() {
-    if (!isViewingToday || workoutState === 'done' || workoutState === 'skipped') return;
+    if (!currentUser || !isViewingToday || workoutState !== 'idle' || finishSyncPending || skipSyncPending) return;
     const template = activeTemplate;
     if (!template) {
       workoutActionError = 'No template assigned for today.';
@@ -5034,6 +5125,7 @@ const getStatIcon = getItemIcon;
     workoutActionError = null;
     stopSkipHold();
     progressDirty = true;
+    progressRevision = 1;
     activeWorkoutTemplate = template;
     workoutProgressSaveGen++;
     cancelProgressRetry();
@@ -5084,6 +5176,9 @@ const getStatIcon = getItemIcon;
   }
 
   function applyCancelWorkoutState() {
+    const started = workoutStartedAt;
+    const owner = currentUser?.id;
+    const date = REAL_TODAY_STR;
     workoutProgressSavePending = false;
     workoutProgressSaveGen++;
     cancelProgressRetry();
@@ -5099,7 +5194,13 @@ const getStatIcon = getItemIcon;
       todayLog = null;
       weekLogs = { ...weekLogs, [REAL_TODAY_STR]: null };
       viewedLog = null;
-      void db.deleteWorkoutLog(REAL_TODAY_STR).catch((err) => console.error('cancel draft delete failed', err));
+    }
+    // Cancel even when the first autosave has not returned yet.
+    if (started != null && owner) {
+      const generation = workoutProgressSaveGen;
+      void cancellations?.cancel(date, started).catch(err => {
+        if (owner === currentUser?.id && generation === workoutProgressSaveGen) workoutActionError = formatDbError(err);
+      });
     }
     resetHeaderWorkoutTimer();
     finishedHeaderDuration = 0;
@@ -5123,6 +5224,7 @@ const getStatIcon = getItemIcon;
   }
 
   function finishWorkout() {
+    if (!currentUser || workoutState !== 'active' || finishSyncPending || skipSyncPending) return;
     const template = activeWorkoutTemplate ?? activeTemplate;
     if (!template) {
       workoutActionError = 'No template to log this workout against.';
@@ -5159,6 +5261,7 @@ const getStatIcon = getItemIcon;
       templateName: template.name,
       weights: sessionWeights(template),
       unsynced: true,
+      revision: progressRevision,
       trackedReps: snapshot.reps,
       completedTimers: snapshot.times,
       workoutStartedAt: sessionStartedAt ?? Date.now() - elapsed * 1000,
@@ -5198,14 +5301,16 @@ const getStatIcon = getItemIcon;
     const owner = currentUser?.id;
     let succeeded = false;
     try {
-      const result = await db.submitWorkoutSession(template, snapshot, duration, sessionDate);
+      await cancellations?.flush();
+      if (owner !== currentUser?.id || opGen !== workoutProgressSaveGen) return;
+      const result = await db.submitWorkoutSession(template, { ...snapshot, started_at: rollbackBackup.workoutStartedAt, revision: rollbackBackup.revision }, duration, sessionDate);
       if (owner !== currentUser?.id || opGen !== workoutProgressSaveGen) return;
       applyWorkoutLogLocally(result.workout, sessionDate);
       const overrideIds = new Set(
         (template.exercises || []).filter((ex) => !!ex.override).map((ex) => ex.id),
       );
       patchExerciseWeights(result.updatedExercises, overrideIds, template.id);
-      if (template.exercises.some(ex => ex.exercise_type === 'time' && ex.increment > 0)) {
+      if (result.replayed || template.exercises.some(ex => ex.exercise_type === 'time' && ex.increment > 0)) {
         void loadData({ preserveSession: true });
       }
       if (opGen !== workoutProgressSaveGen) return;
@@ -5213,7 +5318,7 @@ const getStatIcon = getItemIcon;
       void hapticSuccess();
       playWorkoutComplete();
     } catch (err) {
-      if (opGen !== workoutProgressSaveGen) return;
+      if (owner !== currentUser?.id || opGen !== workoutProgressSaveGen) return;
       console.error('finish workout failed', err);
       playError();
       void hapticError();
@@ -5239,7 +5344,7 @@ const getStatIcon = getItemIcon;
         writeActiveSessionBackup();
       }
     } finally {
-      if (opGen !== workoutProgressSaveGen) return;
+      if (owner !== currentUser?.id || opGen !== workoutProgressSaveGen) return;
       finishSyncPending = false;
       justFinishedStatus = null;
       if (succeeded) {
@@ -6914,6 +7019,10 @@ const getStatIcon = getItemIcon;
     if (!w.__LIFT_BACK_BUTTON_LISTENER) {
       w.__LIFT_BACK_BUTTON_LISTENER = true;
       App.addListener('backButton', () => {
+        if (programLabOpen) {
+          document.querySelector<HTMLDialogElement>('dialog[aria-label="Program lab"]')?.dispatchEvent(new Event('cancel', {cancelable:true}));
+          return;
+        }
         // Prioritize deepest "modal" first so saves happen exactly as arrow buttons do.
         if (currentView === 'edit_template') {
           void exitEditTemplate();
@@ -8392,6 +8501,12 @@ const getStatIcon = getItemIcon;
     </div>
   {/snippet}
 
+  {#if programLabOpen}
+    {#key currentUser?.id}
+      <ProgramLab owner={currentUser?.id ?? null} active={activeRoutineId} library={exerciseLibrary}
+        close={() => programLabOpen = false} saved={() => loadData({preserveSession:true})} />
+    {/key}
+  {/if}
   {#if showSettingsPanel}
     <div
       class="settings-panel-overlay settings-panel-overlay--user-menu"
@@ -8496,6 +8611,7 @@ const getStatIcon = getItemIcon;
             <div class="settings-prefs__head">
               <Settings2 class="app-icon-small" aria-hidden="true" />
               <span>APP SETTINGS</span>
+              <button type="button" class="p-2 text-app-fg-primary" onclick={() => { closeSettingsPanel(); programLabOpen = true; }}>Program lab ↗</button>
             </div>
 
             <div class="settings-prefs__theme-row">
@@ -12168,7 +12284,7 @@ const getStatIcon = getItemIcon;
   {:else if !bootOverlayVisible}
     <div class="auth-screen">
       <section class="imprint" aria-label="Lift Tracker overview">
-        <header><h1>[Lift Tracker]</h1><a href="/api" target="_blank" rel="noreferrer">Data API ↗</a></header>
+        <header><h1>[Lift Tracker]</h1><button type="button" class="text-xs" onclick={() => programLabOpen = true}>Program lab</button><a href="/api" target="_blank" rel="noreferrer">Data API ↗</a></header>
         <div class="press-print" aria-hidden="true">
           <img src="/plates.webp" alt="" width="1200" height="960" fetchpriority="high" />
           <span>V. {APP_VERSION}</span><i></i>

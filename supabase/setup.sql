@@ -40,6 +40,7 @@ begin;
 -- 1. Drop triggers and all app objects (safe dependency order)
 -- -----------------------------------------------------------------------------
 
+drop table if exists public.workout_cancellations cascade;
 drop table if exists public.profile_shares cascade;
 drop trigger if exists on_auth_user_created on auth.users;
 drop trigger if exists on_auth_user_username on auth.users;
@@ -564,6 +565,38 @@ begin
 end;
 $function$;
 
+-- One cancellation watermark per training day. Only owner-checked RPCs access it.
+create table if not exists public.workout_cancellations (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  workout_date date not null,
+  started_at bigint not null,
+  primary key (user_id, workout_date)
+);
+alter table public.workout_cancellations enable row level security;
+revoke all on public.workout_cancellations from public, anon, authenticated;
+
+create or replace function public.cancel_workout_draft(p_workout_date date, p_started_at bigint)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null or p_started_at is null or p_started_at <= 0 or p_workout_date is null
+    or p_workout_date not between date '2000-01-01' and current_date + 1 then
+    raise exception 'Invalid draft';
+  end if;
+  -- Serialize even the first write, when there is no history row to lock yet.
+  perform pg_advisory_xact_lock(hashtext(uid::text), p_workout_date - date '2000-01-01');
+  insert into public.workout_cancellations as c values (uid, p_workout_date, p_started_at)
+    on conflict (user_id, workout_date) do update
+    set started_at = greatest(c.started_at, excluded.started_at);
+  delete from public.workout_history w where w.user_id = uid and w.workout_date = p_workout_date
+    and w.workout_status = 3 and w.performance_snapshot->>'started_at' = p_started_at::text;
+  return found;
+end;
+$$;
+revoke all on function public.cancel_workout_draft(date, bigint) from public, anon;
+grant execute on function public.cancel_workout_draft(date, bigint) to authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.complete_workout_session(p_workout_date date, p_template_id uuid, p_template_name text, p_duration_seconds integer, p_reps jsonb, p_times jsonb, p_exercises jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -572,6 +605,9 @@ CREATE OR REPLACE FUNCTION public.complete_workout_session(p_workout_date date, 
 AS $function$
 declare
   uid uuid := auth.uid();
+  fingerprint text;
+  session_start bigint;
+  seen_ids uuid[] := '{}';
   ex jsonb;
   ex_id uuid;
   ex_type text;
@@ -611,6 +647,44 @@ begin
   if uid is null then
     raise exception 'Not authenticated';
   end if;
+  -- Serialize even the first write, when there is no history row to lock yet.
+  perform pg_advisory_xact_lock(hashtext(uid::text), p_workout_date - date '2000-01-01');
+
+  if jsonb_typeof(p_exercises) is distinct from 'array'
+    or jsonb_typeof(p_reps) is distinct from 'object'
+    or jsonb_typeof(p_times) is distinct from 'object'
+    or pg_column_size(p_exercises) + pg_column_size(p_reps) + pg_column_size(p_times) > 524288 then
+    raise exception 'Invalid workout payload';
+  end if;
+  -- A retry after a lost acknowledgement can have a later elapsed time.
+  fingerprint := encode(sha256(convert_to(jsonb_build_array(
+    p_template_id, p_reps, p_times, p_exercises #- '{0,session_revision}')::text, 'UTF8')), 'hex');
+  select * into workout_row from public.workout_history
+    where user_id = uid and workout_date = p_workout_date for update;
+  if found and workout_row.workout_status <> 3 then
+    if workout_row.workout_status = 0 and workout_row.workout_snapshot->>'submission' = fingerprint then
+      return jsonb_build_object('workout', to_jsonb(workout_row), 'updated_exercises', '[]'::jsonb, 'replayed', true);
+    end if;
+    raise exception 'This day already has a different log. Refresh before continuing.' using errcode = 'PT409';
+  end if;
+  session_start := (p_exercises->0->>'session_started_at')::bigint;
+  if exists (select 1 from public.workout_cancellations c where c.user_id = uid
+    and c.workout_date = p_workout_date and c.started_at >= coalesce(session_start, 0)) then
+    raise exception 'Session was cancelled' using errcode = 'PT409';
+  end if;
+  if workout_row.workout_status = 3 and (workout_row.template_id is distinct from p_template_id
+    or coalesce((workout_row.performance_snapshot->>'revision')::bigint,0) >
+       coalesce((p_exercises->0->>'session_revision')::bigint,0)
+    or (session_start is not null and workout_row.performance_snapshot ? 'started_at'
+      and workout_row.performance_snapshot->>'started_at' is distinct from session_start::text)) then
+    raise exception 'The active workout changed. Refresh before continuing.' using errcode = 'PT409';
+  end if;
+  if not exists (select 1 from public.templates t join public.routines r on r.id = t.routine_id
+    where t.id = p_template_id and (r.user_id = uid or exists
+    (select 1 from public.routine_bookmarks b where b.user_id = uid and b.routine_id = r.id))) then
+    raise exception 'Template unavailable';
+  end if;
+
   if p_duration_seconds is null or p_duration_seconds < 1 then
     raise exception 'Invalid duration';
   end if;
@@ -624,9 +698,17 @@ begin
     -- Validate before any write: accept the caller's own exercises, plus
     -- exercises referenced by the submitted template when that template's
     -- routine is owned or bookmarked by the caller.
-    if ex_type not in ('reps', 'time') then
-      raise exception 'Invalid exercise type';
+    if ex_id is null or ex_id = any(seen_ids) or ex_type is null or ex_type not in ('reps','time')
+      or coalesce((ex->>'target_sets')::int,0) not between 1 and 12
+      or coalesce((ex->>'increment')::numeric,0) not between 0 and (case when ex_type = 'time' then 1000 else 500 end)
+      or (ex_type = 'reps' and (coalesce((ex->>'current_weight')::numeric,0) not between 0 and 500
+        or coalesce((ex->>'target_reps')::int,0) not between 1 and 999))
+      or (ex_type = 'time' and (coalesce((ex->>'target_minutes')::int,0) not between 0 and 99
+        or coalesce((ex->>'target_seconds')::int,0) not between 0 and 59
+        or coalesce((ex->>'target_minutes')::int,0) + coalesce((ex->>'target_seconds')::int,0) = 0)) then
+      raise exception 'Invalid exercise or duplicate ID';
     end if;
+    seen_ids := array_append(seen_ids, ex_id);
     select exists (
       select 1 from public.exercises e
       where e.id = ex_id and e.user_id = uid
@@ -676,6 +758,7 @@ begin
         rep_val := null;
         if raw_rep is not null and raw_rep ~ '^-?\d+$' then
           rep_val := raw_rep::int;
+          if rep_val > 999 then raise exception 'Invalid reps'; end if;
           if rep_val <= 0 then
             rep_val := null;
           end if;
@@ -769,7 +852,7 @@ begin
         on conflict (exercise_id, user_id) do update set
           best_weight = excluded.best_weight,
           achieved_on = excluded.achieved_on,
-          updated_at = now();
+          updated_at = now() where exercise_personal_bests.best_weight < excluded.best_weight;
       end if;
 
       set_el := jsonb_build_object(
@@ -804,6 +887,7 @@ begin
         time_secs := null;
         if raw_time is not null and raw_time ~ '^-?\d+$' then
           time_secs := raw_time::int;
+          if time_secs < 0 then raise exception 'Invalid time'; end if;
         end if;
         if time_secs is null or time_secs < target_secs then success := false; end if;
         if time_secs > 0 then total_sets := total_sets + 1; end if;
@@ -845,7 +929,8 @@ begin
     end if;
   end loop;
 
-  is_perfect := total_sets > 0 and all_targets;
+  if total_sets = 0 then raise exception 'Log at least one set'; end if;
+  is_perfect := all_targets;
 
   insert into public.workout_history (
     user_id,
@@ -872,7 +957,7 @@ begin
       'total_sets', total_sets,
       'pr_count', pr_count
     ),
-    jsonb_build_object('exercises', snap_exercises)
+    jsonb_build_object('exercises', snap_exercises, 'submission', fingerprint)
   )
   on conflict (user_id, workout_date) do update set
     template_id = excluded.template_id,
@@ -1209,6 +1294,9 @@ begin
   if uid is null then
     raise exception 'Not authenticated';
   end if;
+  -- Serialize even the first write, when there is no history row to lock yet.
+  perform pg_advisory_xact_lock(hashtext(uid::text), p_workout_date - date '2000-01-01');
+
 
   delete from public.workout_history
   where user_id = uid
@@ -2324,6 +2412,27 @@ begin
   if uid is null then
     raise exception 'Not authenticated';
   end if;
+  -- Serialize even the first write, when there is no history row to lock yet.
+  perform pg_advisory_xact_lock(hashtext(uid::text), p_workout_date - date '2000-01-01');
+
+  select * into row from public.workout_history where user_id = uid and workout_date = p_workout_date for update;
+  if found and row.workout_status <> 3 then return row; end if;
+  if exists (select 1 from public.workout_cancellations c
+    where c.user_id = uid and c.workout_date = p_workout_date
+      and c.started_at >= coalesce((p_performance_snapshot->>'started_at')::bigint,0)) then
+    raise exception 'Session was cancelled' using errcode = 'PT409';
+  end if;
+  if row.workout_status = 3 and (
+    row.template_id is distinct from p_template_id
+    or (row.performance_snapshot ? 'started_at' and
+      row.performance_snapshot->>'started_at' is distinct from p_performance_snapshot->>'started_at')
+    or coalesce((row.performance_snapshot->>'revision')::bigint,0) >
+      coalesce((p_performance_snapshot->>'revision')::bigint,0)
+    or (row.performance_snapshot->>'revision' = p_performance_snapshot->>'revision'
+      and (row.performance_snapshot - 'duration_seconds') is distinct from (p_performance_snapshot - 'duration_seconds'))) then
+    raise exception 'A different or newer workout draft exists' using errcode = 'PT409';
+  end if;
+
 
   insert into public.workout_history (
     user_id,
@@ -2432,6 +2541,14 @@ begin
   if uid is null then
     raise exception 'Not authenticated';
   end if;
+  -- Serialize even the first write, when there is no history row to lock yet.
+  perform pg_advisory_xact_lock(hashtext(uid::text), p_workout_date - date '2000-01-01');
+  select * into row from public.workout_history where user_id = uid and workout_date = p_workout_date for update;
+  if found then
+    if row.workout_status = 1 then return row; end if;
+    raise exception 'Cannot skip an existing workout' using errcode = 'PT409';
+  end if;
+
 
   insert into public.workout_history (
     user_id,
@@ -2999,6 +3116,85 @@ $$;
 revoke all on function public.shared_training_profile(text) from public;
 grant execute on function public.shared_training_profile(text) to anon, authenticated;
 
+
+-- New UUIDs are supplied by the client so schedules, overrides and chains can
+-- reference rows in this transaction. Never trust caller-supplied owner IDs.
+create or replace function public.import_workout_program(
+  p_id uuid, p_name text, p_exercises jsonb, p_templates jsonb,
+  p_mode text, p_anchor date, p_days jsonb
+) returns jsonb language plpgsql security invoker set search_path = '' as $$
+declare
+  owner_id uuid := auth.uid();
+  plan public.routines;
+  item jsonb;
+  ids uuid[];
+  links uuid[];
+  imported uuid[];
+  day_count int;
+begin
+  if owner_id is null or p_id is null or nullif(btrim(p_name),'') is null
+    or p_mode is null or p_mode not in ('weekly','cycle')
+    or jsonb_typeof(p_exercises) is distinct from 'array'
+    or jsonb_typeof(p_templates) is distinct from 'array'
+    or jsonb_typeof(p_days) is distinct from 'array' then
+    raise exception 'Invalid program';
+  end if;
+  day_count := jsonb_array_length(p_days);
+  if day_count not between 1 and 28 or (p_mode = 'weekly' and day_count <> 7)
+    or jsonb_array_length(p_exercises) > 1000 or jsonb_array_length(p_templates) not between 1 and 100
+    or pg_column_size(p_templates) + pg_column_size(p_exercises) > 2097152 then
+    raise exception 'Program exceeds supported limits';
+  end if;
+  perform pg_advisory_xact_lock(hashtext(owner_id::text), -1);
+  select * into plan from public.routines where id = p_id and user_id = owner_id;
+  if found then
+    return to_jsonb(plan) || jsonb_build_object('template_count',
+      (select count(*) from public.templates where routine_id = plan.id));
+  end if;
+  insert into public.routines (id,user_id,name,display_order)
+    select p_id,owner_id,btrim(p_name),coalesce(max(display_order),-1)+1
+      from public.routines where user_id = owner_id;
+  with inserted as (
+    insert into public.exercises (id,user_id,name,exercise_type,target_sets,target_reps,
+      target_minutes,target_seconds,rest_minutes,rest_seconds,increment,current_weight,
+      catalog_exercise_id,catalog_muscle_ids,notes)
+    select e.id,owner_id,e.name,e.exercise_type,e.target_sets,e.target_reps,
+      e.target_minutes,e.target_seconds,e.rest_minutes,e.rest_seconds,e.increment,e.current_weight,
+      e.catalog_exercise_id,coalesce(e.catalog_muscle_ids,'{}'),e.notes
+    from jsonb_populate_recordset(null::public.exercises,p_exercises) e
+    where e.target_sets between 1 and 12 and nullif(btrim(e.name),'') is not null
+      and e.rest_minutes between 0 and 99 and e.rest_seconds between 0 and 59
+      and ((e.exercise_type='reps' and e.target_reps between 1 and 999
+        and coalesce(e.current_weight,0) between 0 and 500 and e.increment between 0 and 500)
+      or (e.exercise_type='time' and e.target_minutes between 0 and 99 and e.target_seconds between 0 and 59
+        and e.target_minutes + e.target_seconds > 0 and e.increment between 0 and 1000))
+    returning id
+  ) select coalesce(array_agg(id),'{}') into imported from inserted;
+  if cardinality(imported) <> jsonb_array_length(p_exercises) then raise exception 'Invalid exercise targets'; end if;
+  for item in select value from jsonb_array_elements(p_templates) loop
+    ids := array(select jsonb_array_elements_text(item->'exercise_ids')::uuid);
+    links := array(select jsonb_array_elements_text(item->'superset_with_next')::uuid);
+    if not ids <@ imported or not links <@ ids[1:cardinality(ids)-1]
+      or cardinality(ids) <> (select count(distinct x) from unnest(ids) x)
+      or exists (select 1 from jsonb_object_keys(item->'exercise_overrides') k where not k::uuid = any(ids)) then
+      raise exception 'Invalid workout references';
+    end if;
+    insert into public.templates (id,routine_id,name,color,icon,display_order,exercise_ids,exercise_overrides,superset_with_next)
+      values ((item->>'id')::uuid,p_id,item->>'name',(item->>'color')::smallint,(item->>'icon')::smallint,
+        (item->>'display_order')::int,ids,coalesce(item->'exercise_overrides','{}'),links);
+  end loop;
+  if p_mode = 'cycle' then
+    perform public.save_routine_cycle(p_id,day_count,p_anchor,p_days);
+  else
+    perform public.save_routine_schedule(p_id,(select jsonb_agg(jsonb_build_object(
+      'day_of_week',n,'template_id',p_days->n)) from generate_series(0,6) n));
+  end if;
+  select * into plan from public.routines where id = p_id;
+  return to_jsonb(plan) || jsonb_build_object('template_count',jsonb_array_length(p_templates));
+end;
+$$;
+revoke all on function public.import_workout_program(uuid,text,jsonb,jsonb,text,date,jsonb) from public, anon;
+grant execute on function public.import_workout_program(uuid,text,jsonb,jsonb,text,date,jsonb) to authenticated;
 notify pgrst, 'reload schema';
 
 commit;

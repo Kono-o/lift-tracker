@@ -1,3 +1,4 @@
+import { boundedFetch } from '../reliability';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$lib/publicConfig';
 import { error } from '@sveltejs/kit';
@@ -5,7 +6,7 @@ import { error } from '@sveltejs/kit';
 export function dataClient(token?: string) {
 	return createClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
 		auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-		global: { headers: token ? { Authorization: 'Bearer ' + token } : {} }
+		global: { fetch: boundedFetch(fetch, 8000), headers: token ? { Authorization: 'Bearer ' + token } : {} }
 	});
 }
 

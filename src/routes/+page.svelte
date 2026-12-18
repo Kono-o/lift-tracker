@@ -179,9 +179,13 @@
   import { isNativeApp, applyChrome } from '$lib/native';
   import { App } from '@capacitor/app';
   import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+  import { remainingSets, mergeNoticeSets, type NoticeChanges } from '$lib/workout/noticePlan';
   import { liveNotice, noticeButtons, type NoticeButton } from '$lib/workout/liveNotice';
   const noticePlugin = registerPlugin<{
-    update(value: (ReturnType<typeof liveNotice> & {token:string;buttons:NoticeButton[]}) | {start:0}): Promise<void>;
+    update(value: (ReturnType<typeof liveNotice> & {
+      token:string;buttons:NoticeButton[];owner:string;template:string;revision:number;ack:string;
+      queue:ReturnType<typeof remainingSets>;restAlerts:boolean;confirmUntil:number|null;timer:OngoingTimerBackup|null;rest:ActiveRestBackup|null;restUntil:number|null;
+    }) | {start:0; finishing?:true}): Promise<NoticeChanges|undefined>;
     addListener(event:'control', fn:(event:{token:string;command:string;sentAt:number})=>void): Promise<PluginListenerHandle>;
     addListener(event:'openSession', fn:()=>void): Promise<PluginListenerHandle>;
   }>('WorkoutNotice');
@@ -3278,6 +3282,8 @@ const getStatIcon = getItemIcon;
       weights: sessionWeights(template),
       unsynced: progressDirty,
       revision: progressRevision,
+      noticeAck,
+      stoppedAt: stoppedFromNotice,
       trackedReps: { ...trackedReps },
       completedTimers: { ...completedTimers },
       workoutStartedAt: workoutStartedAt ?? Date.now(),
@@ -3356,6 +3362,8 @@ const getStatIcon = getItemIcon;
     if (!template) return false;
 
     progressRevision = backup.revision ?? 0;
+    noticeAck = backup.noticeAck ?? '';
+    stoppedFromNotice = backup.stoppedAt;
     progressDirty = !!backup.unsynced;
     activeWorkoutTemplate = withSessionWeights(template, backup.weights);
     trackedReps = { ...backup.trackedReps };
@@ -3578,6 +3586,7 @@ const getStatIcon = getItemIcon;
 
   function scheduleWorkoutProgressSave() {
     if (workoutState !== 'active') return;
+    stoppedFromNotice = undefined;
     workoutActionError = null;
     progressDirty = true;
     progressRevision++;
@@ -4845,7 +4854,10 @@ const getStatIcon = getItemIcon;
       lastSyncAt = Date.now();
       cancelLoadRetry();
       // A session restored from the local snapshot may hold sets the server never saw.
-      if (workoutState === 'active') void persistWorkoutProgressNow();
+      if (workoutState === 'active') {
+        if (isInitial && stoppedFromNotice && setCounts.done) finishWorkout(stoppedFromNotice);
+        else void persistWorkoutProgressNow();
+      }
     } catch (err) {
       console.error('bootstrap failed', err);
       if ((currentUser?.id ?? null) !== userId) return;
@@ -5028,6 +5040,7 @@ const getStatIcon = getItemIcon;
         stopSignOutHold();
         persistOnBackground();
       } else if (document.visibilityState === 'visible') {
+        if (canShowLive && workoutState === 'active') noticeRefresh++;
         refreshTodayIfNeeded();
         resyncActiveSessionFromWallClock();
         if (currentUser && hasInitialLoad && Date.now() - lastSyncAt > RESUME_SYNC_AFTER_MS) {
@@ -5153,6 +5166,8 @@ const getStatIcon = getItemIcon;
     stopSkipHold();
     progressDirty = true;
     progressRevision = 1;
+    noticeAck = '';
+    stoppedFromNotice = undefined;
     activeWorkoutTemplate = template;
     workoutProgressSaveGen++;
     cancelProgressRetry();
@@ -5259,7 +5274,7 @@ const getStatIcon = getItemIcon;
     justFinishedStatus = null;
   }
 
-  function finishWorkout() {
+  function finishWorkout(stoppedAt?:number) {
     if (!currentUser || workoutState !== 'active' || finishSyncPending || skipSyncPending) return;
     const template = activeWorkoutTemplate ?? activeTemplate;
     if (!template) {
@@ -5277,7 +5292,9 @@ const getStatIcon = getItemIcon;
     cancelProgress = 0;
     eraseProgress = 0;
 
-    const elapsed = workoutElapsedSeconds();
+    stoppedAt ??= stoppedFromNotice;
+    const elapsed = stoppedAt && workoutStartedAt
+      ? Math.max(1,Math.round((stoppedAt-workoutStartedAt)/1000)) : workoutElapsedSeconds();
     const sessionStartedAt = workoutStartedAt;
     workoutDuration = elapsed;
     finishedHeaderDuration = elapsed;
@@ -5298,6 +5315,8 @@ const getStatIcon = getItemIcon;
       weights: sessionWeights(template),
       unsynced: true,
       revision: progressRevision,
+      noticeAck,
+      stoppedAt: stoppedFromNotice,
       trackedReps: snapshot.reps,
       completedTimers: snapshot.times,
       workoutStartedAt: sessionStartedAt ?? Date.now() - elapsed * 1000,
@@ -5433,7 +5452,38 @@ const getStatIcon = getItemIcon;
   let noticeRefresh = $state(0);
   let lastNotice = '';
   let actionToken = '';
+  let noticeAck = '';
+  let stoppedFromNotice: number | undefined;
+  function acceptClosedActions(changes:NoticeChanges) {
+    const template = activeWorkoutTemplate;
+    if (!template || changes.owner !== currentUser?.id || changes.template !== template.id ||
+        changes.start !== workoutStartedAt || workoutState !== 'active') return;
+    if (changes.token === noticeAck) return;
+    const merged = mergeNoticeSets(template,trackedReps,completedTimers,changes);
+    if (!merged || changes.revision !== progressRevision) {
+      workoutActionError = 'Workout changed on another device. Review your sets before continuing.';
+      return;
+    }
+    if (changes.discard && !setCounts.done) {
+      beginCancelRevert();
+      return;
+    }
+    cancelActiveTimer();
+    noticeAck = changes.token;
+    trackedReps = merged.trackedReps;
+    completedTimers = merged.completedTimers;
+    if (changes.timer && !changes.finish) restoreOngoingExerciseTimer(changes.timer,template);
+    if (changes.rest && !changes.finish) restoreActiveRest(changes.rest,template);
+    noticeRefresh++;
+    if (changes.finish && setCounts.done) {
+      stoppedFromNotice = changes.finish;
+      progressRevision++;
+      writeActiveSessionBackup();
+      finishWorkout(changes.finish);
+    } else scheduleWorkoutProgressSave();
+  }
   let confirmStop = $state<number | null>(null);
+  let confirmUntil = 0;
   let allowedActions: NoticeButton[] = [];
   let confirmationTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -5454,12 +5504,29 @@ const getStatIcon = getItemIcon;
     const value = session ? {...session,buttons,
       move:confirming ? 'Stop workout?' : session.move,
       detail:confirming ? 'Keep going or confirm below' : session.detail} : null;
-    const key = noticeRefresh + JSON.stringify(value);
+    const restEnabled = preferences.auto_rest_timer !== false;
+    const restAlerts = preferences.rest_notifications !== false;
+    const queue = value && activeWorkoutTemplate
+      ? remainingSets(activeWorkoutTemplate,trackedReps,completedTimers,restEnabled,null) : [];
+    const key = noticeRefresh + JSON.stringify([value,queue,restAlerts,finishSyncPending]);
     if (key === lastNotice) return;
     lastNotice = key;
     allowedActions = buttons;
     actionToken = value ? crypto.randomUUID() : '';
-    void noticePlugin.update(value ? {...value,token:actionToken} : {start:0}).catch(()=>{
+    const sentToken=actionToken;
+    const timer=untrack(ongoingTimerBackupFromState);
+    const rest=untrack(activeRestBackupFromState);
+    const pending=untrack(pendingRestBackupFromState);
+    void noticePlugin.update(value && activeWorkoutTemplate ? {
+      ...value, token:actionToken,owner:currentUser.id,template:activeWorkoutTemplate.id,
+      revision:progressRevision,ack:noticeAck,timer,restAlerts,confirmUntil:confirming ? confirmUntil : null,
+      queue:timer ? remainingSets(activeWorkoutTemplate,trackedReps,completedTimers,restEnabled,timer) : queue,
+      rest:rest ?? (pending ? {...pending,remainingSeconds:pending.targetSeconds,startTimestamp:pending.startAt} : null),
+      restUntil:restTimerStartTimestamp ? restTimerStartTimestamp+restCurrentTargetSeconds*1000 :
+        pending ? pending.startAt+pending.targetSeconds*1000 : null
+    } : finishSyncPending && noticeAck ? {start:0,finishing:true} : {start:0}).then(changes=>{
+      if (changes && sentToken===actionToken) acceptClosedActions(changes);
+    }).catch(()=>{
       if (lastNotice === key) lastNotice = '';
     });
   });
@@ -5472,10 +5539,11 @@ const getStatIcon = getItemIcon;
     actionToken = '';
     noticeRefresh++;
     clearTimeout(confirmationTimeout);
-    const confirmed = confirmStop === workoutStartedAt;
+    const confirmed = confirmStop === workoutStartedAt && Date.now() < confirmUntil;
     confirmStop = null;
     if (command === 'stop') {
       confirmStop = workoutStartedAt;
+      confirmUntil = Date.now()+20000;
       confirmationTimeout = setTimeout(()=>confirmStop=null, 20000);
     } else if (command === 'finish' && confirmed) {
       finishWorkout();

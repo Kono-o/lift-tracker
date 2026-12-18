@@ -58,6 +58,8 @@ export type ActiveSessionBackup = {
 	weights?: Record<string, number>;
 	unsynced?: boolean;
 	revision?: number;
+	noticeAck?: string;
+	stoppedAt?: number;
 	completedTimers: Record<string, TimedSetResult>;
 	workoutStartedAt: number;
 	/** Wall-clock ms when this payload was written (for merge / freshness). */

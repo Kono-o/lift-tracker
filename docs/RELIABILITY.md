@@ -47,9 +47,9 @@ For a physical test, grant access, note today's total, swipe Lift Tracker away, 
 
 ## Live Android workout notification
 
-Start a session in the installed Android app and allow notifications. **Account and settings → Live workout notification** controls the ongoing notification separately from rest alerts and weekly reminders. The Android channel is named **Live workout**. The notification is silent by default. Android lock-screen privacy settings determine what is visible while locked.
+Start a session in the installed Android app and allow notifications. **Account and settings → Live workout notification** controls the live notification separately from rest alerts and weekly reminders. The Android channel is named **Live workout**. The notification is silent by default. Android lock-screen privacy settings determine what is visible while locked.
 
-The collapsed view shows elapsed time, workout name and set progress. Expand it to check the next movement, target, current timed set or rest end time. Tap to reopen the app. Set changes update the same notification. Android runs the clock while the screen is off. There is no polling service. Finishing, cancelling, signing out or disabling the switch clears the notice. A failed finish restores it with the draft. A 12-hour timeout after the last update limits stale notices if the process is killed.
+The collapsed view shows elapsed time, workout name and set progress. Expand it to check the next movement, target, current timed set or rest end time. Tap to reopen the app. Set changes update the same notification. Android runs the clock while the screen is off. There is no polling service. Finishing, cancelling, signing out or disabling the switch clears the notice. A failed finish restores it with the draft. Swipe it away to hide it for the current session. The notification expires after 90 minutes without an update.
 
 For device testing, lock the phone after starting a workout. After a minute, compare the notification clock to the in-app timer. Verify the collapsed and expanded views at large font sizes, exercise a superset, edit a weight, then cancel and check the shade. Also test with Android notification permission denied. Logging must still work.
 
@@ -57,7 +57,7 @@ For device testing, lock the phone after starting a workout. After a minute, com
 
 Expand the Android notification to log the displayed rep target at the current working weight. Enter a missing weight in the app first. For a timed exercise, start the timer, pause or resume, then log the elapsed time. During rest, Skip rest cancels the pending alert. Stop workout changes the buttons for 20 seconds. Choose Finish & save or Keep going. Only an empty session without an active timer offers End empty session. A failed finish restores the draft.
 
-The receiver is private to the app. Each notification update replaces its action token. Duplicate or stale commands cannot log a second set, and commands delayed more than eight seconds are ignored. Android 12 and later require unlocking before an action. If Android evicts the process, tap the recovery notification to reopen the session and repeat the action. The app does not start a persistent service.
+The receiver is private to the app. Each notification update replaces its action token. Duplicate or stale commands cannot log a second set, and commands delayed more than eight seconds are ignored. Android 12 and later require unlocking before an action. Swiping the app out of Recents or process eviction leaves the actions available. They save changes on the device and reconcile them with the same draft when you reopen the app. A conflicting draft on another device requires review. Force Stop in Android settings disables actions until you relaunch. No persistent service is needed.
 
 ### Timed reminders
 

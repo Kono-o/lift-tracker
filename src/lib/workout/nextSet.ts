@@ -1,7 +1,7 @@
 import type { Exercise } from '$lib/db';
 
 /** Follow template order, alternating linked exercises by round. Manual entries can be out of order. */
-export function nextSet(exercises: Exercise[], links: string[], reps: Record<string, number>, times: Record<string, unknown>) {
+export function* pendingSets(exercises: Exercise[], links: string[], reps: Record<string, number>, times: Record<string, unknown>) {
 	const linked = new Set(links);
 	for (let start = 0; start < exercises.length;) {
 		let end = start;
@@ -12,10 +12,13 @@ export function nextSet(exercises: Exercise[], links: string[], reps: Record<str
 			for (const exercise of group) {
 				if (index >= exercise.target_sets) continue;
 				const key = exercise.id + '-' + index;
-				if (exercise.exercise_type === 'time' ? !times[key] : !reps[key]) return { exercise, index };
+				if (exercise.exercise_type === 'time' ? !times[key] : !reps[key]) yield { exercise, index };
 			}
 		}
 		start = end + 1;
 	}
-	return null;
+}
+
+export function nextSet(...args: Parameters<typeof pendingSets>) {
+	return pendingSets(...args).next().value ?? null;
 }

@@ -326,7 +326,14 @@ test('live workout controls reject duplicate taps, skip rest and recover a faile
         return 1;
       },
       nativePromise:async (_plugin:string,method:string,value:unknown)=>{
-        if(method==='update') sessionStorage.setItem('noticeTest',JSON.stringify(value));
+        if(method==='update') {
+          sessionStorage.setItem('noticeTest',JSON.stringify(value));
+          const pending=JSON.parse(sessionStorage.getItem('closedActions')??'null');
+          if(pending && (value as {start:number}).start===pending.start) {
+            sessionStorage.removeItem('closedActions');
+            return pending;
+          }
+        }
       }
     }});
   });
@@ -357,13 +364,21 @@ test('live workout controls reject duplicate taps, skip rest and recover a faile
   await expect.poll(notice).toMatchObject({detail:expect.stringContaining('Rest until')});
   await act('skip',(await notice()).token);
   await expect.poll(notice).toMatchObject({done:1,detail:'Set 2/12 · 40 kg × 8 reps'});
-  await page.evaluate(()=>sessionStorage.removeItem('noticeTest'));
+  const beforeClose=await notice();
+  await page.evaluate(state=>{
+    const [next]=state.queue;
+    sessionStorage.setItem('closedActions',JSON.stringify({
+      token:'closed-action',start:state.start,revision:state.revision,owner:state.owner,template:state.template,
+      logged:[{...next,seconds:0}]
+    }));
+    sessionStorage.removeItem('noticeTest');
+  },beforeClose);
   await page.reload();
-  await expect.poll(notice).toMatchObject({start:first.start,done:1});
+  await expect.poll(notice).toMatchObject({start:first.start,done:2});
   await act('stop',(await notice()).token);
   await expect.poll(notice).toMatchObject({buttons:[{command:'keep'},{command:'finish'}]});
   await act('keep',(await notice()).token);
-  await expect.poll(notice).toMatchObject({done:1,buttons:[{command:'log'},{command:'stop'}]});
+  await expect.poll(notice).toMatchObject({done:2,buttons:[{command:'log'},{command:'stop'}]});
   const submissions:Record<string,number>[]=[];
   await page.route('**/rpc/complete_workout_session',async route=>{
     if(route.request().method()!=='POST') return route.continue();
@@ -381,9 +396,9 @@ test('live workout controls reject duplicate taps, skip rest and recover a faile
     await expect.poll(notice).toMatchObject({buttons:[{command:'keep'},{command:'finish'}]});
     await act('finish',(await notice()).token);
     await expect.poll(()=>submissions.length).toBe(attempt);
-    if(attempt===1) await expect.poll(notice).toMatchObject({done:1,start:first.start});
+    if(attempt===1) await expect.poll(notice).toMatchObject({done:2,start:first.start});
   }
-  expect(Object.values(submissions[0])).toEqual([8]);
+  expect(Object.values(submissions[0])).toEqual([8,8]);
   expect(submissions[1]).toEqual(submissions[0]);
   await expect.poll(notice).toEqual({start:0});
 });

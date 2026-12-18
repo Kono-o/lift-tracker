@@ -313,3 +313,33 @@ test('phone steps require consent, handle missing days and reread on reopening',
   await panel.getByText('Hide steps').click();
   await expect(panel.getByText('Connect steps')).toBeVisible();
 });
+
+test('live workout notice follows set edits, restores elapsed time and clears on cancel',async({page})=>{
+  await page.setViewportSize({width:412,height:892});
+  await page.addInitScript(()=>{
+    Object.assign(window,{Capacitor:{
+      PluginHeaders:[{name:'WorkoutNotice',methods:[
+        {name:'update',rtype:'promise'},{name:'addListener',rtype:'callback'},{name:'removeListener',rtype:'promise'}
+      ]}],
+      nativeCallback:()=>1,
+      nativePromise:async (_plugin:string,method:string,value:unknown)=>{
+        if(method==='update') sessionStorage.setItem('noticeTest',JSON.stringify(value));
+      }
+    }});
+  });
+  const notice=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('noticeTest')??'null'));
+  await signIn(page);
+  const start=page.getByText('START WORKOUT',{exact:true});
+  await start.click();
+  await expect.poll(notice).toMatchObject({name:'Strength',done:0,total:12,move:'Next · Barbell squat'});
+  const first=await notice();
+  await page.getByRole('button',{name:'Log 8 reps'}).click();
+  await expect.poll(notice).toMatchObject({done:1,detail:'Set 2/12 · 40 kg × 8 reps'});
+  await page.evaluate(()=>sessionStorage.removeItem('noticeTest'));
+  await page.reload();
+  await expect.poll(notice).toMatchObject({start:first.start,done:1});
+  await page.getByRole('button',{name:'CANCEL',exact:true}).hover();
+  await page.mouse.down();
+  try { await expect(start).toBeVisible(); } finally { await page.mouse.up(); }
+  await expect.poll(notice).toEqual({start:0});
+});

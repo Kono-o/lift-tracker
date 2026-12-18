@@ -775,6 +775,7 @@ export interface AppPreferences {
 	week_starts_on?: 0 | 1;
 	haptics?: boolean;
 	sounds?: boolean;
+	live_workout_notification?: boolean;
 	rest_notifications?: boolean;
 	workout_reminders?: boolean;
 	reminder_time?: string;
@@ -796,6 +797,7 @@ export const DEFAULT_PREFERENCES: Required<AppPreferences> = {
 	week_starts_on: 0,
 	haptics: true,
 	sounds: true,
+	live_workout_notification: true,
 	rest_notifications: true,
 	workout_reminders: false,
 	reminder_time: "18:00",

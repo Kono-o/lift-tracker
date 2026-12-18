@@ -44,3 +44,11 @@ The panel reads aggregated calendar days across Health Connect sources. A watch 
 Only the panel preference is saved per Lift Tracker account. Health Connect permissions apply to the Android profile. Other people using that profile could enable the panel and see the same steps. Hide steps removes the panel preference. Use Permissions to revoke Android access. Counts are never sent to Supabase or added to manual metrics.
 
 For a physical test, grant access, note today's total, swipe Lift Tracker away, walk with the phone, wait for Health Connect to update and reopen Metrics. Compare against Health Connect's daily total. Revoke the permission and confirm readings disappear when returning to the panel.
+
+## Live Android workout notification
+
+Start a session in the installed Android app and allow notifications. **Account and settings → Live workout notification** controls the ongoing notification separately from rest alerts and weekly reminders. The Android channel is named **Live workout**. The notification is silent by default. Android lock-screen privacy settings determine what is visible while locked.
+
+The collapsed view shows elapsed time, workout name and set progress. Expand it to check the next movement, target, current timed set or rest end time. Tap to reopen the app. Set changes update the same notification. Android runs the clock while the screen is off. There is no polling service. Finishing, cancelling, signing out or disabling the switch clears the notice. A failed finish restores it with the draft. A 12-hour timeout after the last update limits stale notices if the process is killed.
+
+For device testing, lock the phone after starting a workout. After a minute, compare the notification clock to the in-app timer. Verify the collapsed and expanded views at large font sizes, exercise a superset, edit a weight, then cancel and check the shade. Also test with Android notification permission denied. Logging must still work.

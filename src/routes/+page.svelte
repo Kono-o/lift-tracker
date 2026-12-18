@@ -178,6 +178,13 @@
   } from '$lib/updater';
   import { isNativeApp, applyChrome } from '$lib/native';
   import { App } from '@capacitor/app';
+  import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+  import { liveNotice } from '$lib/workout/liveNotice';
+  const noticePlugin = registerPlugin<{
+    update(value: ReturnType<typeof liveNotice> | {start:0}): Promise<void>;
+    addListener(event:'openSession', fn:()=>void): Promise<PluginListenerHandle>;
+  }>('WorkoutNotice');
+  const canShowLive = Capacitor.isPluginAvailable('WorkoutNotice');
   import { showUndoToast } from '$lib/undo.svelte';
   import UndoToast from '$lib/components/UndoToast.svelte';
   import { hapticError, hapticLight, hapticMedium, hapticPlace, hapticSuccess, hapticWarning, setHapticsEnabled } from '$lib/haptics';
@@ -395,7 +402,7 @@ const getStatIcon = getItemIcon;
   });
 
   async function toggleNotificationPreference(
-    key: 'rest_notifications' | 'workout_reminders',
+    key: 'rest_notifications' | 'workout_reminders' | 'live_workout_notification',
     next: boolean,
   ) {
     notificationPermissionHint = null;
@@ -5137,6 +5144,15 @@ const getStatIcon = getItemIcon;
     stopRestTimer();
     workoutDuration = 0;
     workoutStartedAt = Date.now();
+    if (canShowLive && preferences.live_workout_notification !== false) {
+      const owner = currentUser.id;
+      const start = workoutStartedAt;
+      void ensureNotificationPermission().then(granted=>{
+        if (currentUser?.id !== owner || workoutStartedAt !== start) return;
+        if (granted) noticeRefresh++;
+        else notificationPermissionHint = 'Allow notifications in Android settings to see live workout progress.';
+      });
+    }
     clearInterval(workoutTimer);
     clearInterval(countdownTimer);
     clearInterval(visualUpdateTimer);
@@ -5393,6 +5409,35 @@ const getStatIcon = getItemIcon;
       Array.isArray(t?.superset_with_next) && (t!.superset_with_next as string[]).includes(exerciseId);
     return !(linked && upcoming && upcoming.exercise.id !== exerciseId && upcoming?.index === setIndex) && !(linked && isLastSet);
   }
+
+  // Only set edits and timer transitions cross the bridge. Android ticks the clock.
+  let noticeRefresh = $state(0);
+  let lastNotice = '';
+  $effect(() => {
+    if (!canShowLive || isAuthLoading || (currentUser && !hasInitialLoad)) return;
+    const value = currentUser && preferences.live_workout_notification !== false &&
+      workoutState === 'active' && activeWorkoutTemplate && workoutStartedAt
+      ? liveNotice(activeWorkoutTemplate, workoutStartedAt, trackedReps, completedTimers,
+        restCountdownRunning && restTimerStartTimestamp ? restTimerStartTimestamp + restCurrentTargetSeconds*1000 : null,
+        activeTimerExerciseId && activeTimerSetIndex != null
+          ? {id:activeTimerExerciseId,index:activeTimerSetIndex,running:countdownRunning} : null)
+      : {start:0 as const};
+    const key = noticeRefresh + JSON.stringify(value);
+    if (key === lastNotice) return;
+    lastNotice = key;
+    void noticePlugin.update(value).catch(()=>{
+      if (lastNotice === key) lastNotice = '';
+    });
+  });
+  onMount(()=>{
+    if (!canShowLive) return;
+    const subscription = noticePlugin.addListener('openSession',()=>{
+      if (workoutState !== 'active') return;
+      if (showSettingsPanel) closeSettingsPanel();
+      if (currentView === 'stats') exitStatsView();
+    });
+    return ()=>{void subscription.then(handle=>handle.remove());};
+  });
 
   const upcoming = $derived(workoutExercisesEditable && activeWorkoutTemplate
     ? nextSet(activeWorkoutTemplate.exercises, activeWorkoutTemplate.superset_with_next ?? [], trackedReps, completedTimers)
@@ -5796,8 +5841,9 @@ const getStatIcon = getItemIcon;
         writeActiveSessionBackup();
         // Show the 100% filled bar briefly (via the isPast force + effectiveRawDot), then stop the rest UI.
         // This makes the visual reach 100% at 00:00 and then the rest "completes" (bar disappears, back to sets).
+        const ended = restTimerStartTimestamp;
         setTimeout(() => {
-          stopRestTimer();
+          if (!restCountdownRunning && restTimerStartTimestamp === ended) stopRestTimer();
         }, 250);
       } else {
         writeActiveSessionBackup();
@@ -8739,6 +8785,24 @@ const getStatIcon = getItemIcon;
                 <span class="settings-prefs__thumb"></span>
               </span>
             </button>
+
+            {#if canShowLive}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={preferences.live_workout_notification !== false}
+              class="settings-prefs__row"
+              onclick={() => void toggleNotificationPreference('live_workout_notification', preferences.live_workout_notification === false)}
+            >
+              <span class="settings-prefs__label">
+                <Bell class="app-icon-small" aria-hidden="true" />
+                <span>Live workout notification</span>
+              </span>
+              <span class="settings-prefs__switch" class:settings-prefs__switch--on={preferences.live_workout_notification !== false} aria-hidden="true">
+                <span class="settings-prefs__thumb"></span>
+              </span>
+            </button>
+            {/if}
 
             <button
               type="button"

@@ -107,6 +107,7 @@ async function scheduleRest(at: number, version: number): Promise<void> {
           title: 'Rest complete',
           body: 'Time for your next set.',
           channelId: 'lift-rest',
+          smallIcon: 'ic_workout',
           schedule: {
             at: new Date(at),
             allowWhileIdle: true,
@@ -166,6 +167,7 @@ async function replaceReminders(
         title: 'Time to train',
         body: 'Your workout is waiting. Open Lift Tracker to get started.',
         channelId: 'lift-reminders',
+        smallIcon: 'ic_workout',
         schedule: {
           on: { weekday: day + 1, hour, minute },
           repeats: true,

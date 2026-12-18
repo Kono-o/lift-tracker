@@ -1,0 +1,22 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <Chronometer android:id="@+id/elapsed" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Title" android:fontFamily="monospace" android:textStyle="bold"/>
+        <TextView android:id="@+id/session_name" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:layout_marginHorizontal="10dp" android:maxLines="1"
+            android:ellipsize="end" android:textAppearance="@style/TextAppearance.Compat.Notification.Title"/>
+        <TextView android:id="@+id/set_count" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.Compat.Notification" android:maxLines="1"/>
+    </LinearLayout>
+    <ProgressBar android:id="@+id/set_progress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="10dp" android:layout_marginTop="3dp"
+        android:progressTint="#497DE0" android:progressBackgroundTint="#558290A6"/>
+    <TextView android:id="@+id/next_move" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:maxLines="2" android:ellipsize="end"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Title"/>
+    <TextView android:id="@+id/targets" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="3dp" android:maxLines="2" android:ellipsize="end"
+        android:textAppearance="@style/TextAppearance.Compat.Notification"/>
+</LinearLayout>

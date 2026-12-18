@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
         // Register our local self-update plugin before the bridge initializes.
         registerPlugin(UpdaterPlugin.class);
         registerPlugin(PhoneStepsPlugin.class);
+        registerPlugin(WorkoutNoticePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

@@ -9,7 +9,7 @@ const tables = {
   routines:[routine], usernames:[{...own,username:'alex',active_routine_id:rid,preferences:{auto_rest_timer:false}}],
   schedule:Array.from({length:7},(_,day_of_week)=>({...own,day_of_week,template_id:tid})),
   templates:[{id:tid,name:'Strength',routine_id:rid,exercise_ids:[eid],routines:own,color:242,icon:1}],
-  exercises:[{...own,id:eid,name:'Barbell squat',exercise_type:'reps',target_sets:12,target_reps:8,current_weight:40,increment:2.5,rest_minutes:0,rest_seconds:0}],
+  exercises:[{...own,id:eid,name:'Barbell squat',exercise_type:'reps',target_sets:12,target_reps:8,current_weight:40,increment:2.5,rest_minutes:1,rest_seconds:0}],
 };
 createServer(async (req,res)=>{
   const url = new URL(req.url ?? '/','http://localhost');

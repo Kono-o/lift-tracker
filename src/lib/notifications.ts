@@ -80,10 +80,47 @@ export function cancelRestEndNotification(): Promise<void> {
   return restQueue;
 }
 
-export function syncWorkoutReminders(enabled: boolean, time: string, days: number[]): Promise<boolean> {
-  const schedule = [...new Set(days.filter(day => Number.isInteger(day) && day >= 0 && day <= 6))];
-  reminderQueue = reminderQueue.then(() => replaceReminders(enabled, time, schedule)).catch(() => false);
+export const reminderTypes = {
+  train: ['Time to train', 'Open your plan and start a session.'],
+  weigh: ['Weigh-in', 'Record your weight or connect your scale.'],
+  walk: ['Time for a walk', 'Take a break and check your steps.'],
+  review: ['Training review', 'Look back at your sessions and plan your next workout.'],
+  stretch: ['Mobility break', 'Take a moment to stretch and move.'],
+} as const;
+export type Reminder = {kind:keyof typeof reminderTypes; time:string; days:number[]};
+export const MAX_REMINDERS = 6;
+const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+export function cleanReminders(value: unknown): Reminder[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0,MAX_REMINDERS).flatMap(r=>{
+    if (!r || !Object.hasOwn(reminderTypes,r.kind) || !validTime.test(r.time) || !Array.isArray(r.days)) return [];
+    const days = [...new Set<number>(r.days.filter((d:number)=>Number.isInteger(d) && d>=0 && d<=6))];
+    return days.length ? [{kind:r.kind,time:r.time,days}] : [];
+  });
+}
+
+let reminderVersion = 0;
+export function syncWorkoutReminders(enabled: boolean, time: string, days: number[], extra: Reminder[]=[]): Promise<boolean> {
+  const schedule = cleanReminders(extra);
+  if (enabled) {
+    const validDays = [...new Set(days.filter(day => Number.isInteger(day) && day >= 0 && day <= 6))];
+    if (!validDays.length) return Promise.resolve(false);
+    schedule.unshift({kind:'train',time:validTime.test(time)?time:'18:00',days:validDays});
+  }
+  const version = ++reminderVersion;
+  reminderQueue = reminderQueue.then(() => version===reminderVersion ? replaceReminders(schedule) : true).catch(() => false);
   return reminderQueue;
+}
+
+// Never launch the Android special-access screen during a set or app startup.
+export async function exactAlarmAccess(request = false): Promise<boolean> {
+  const mod = await loadModule();
+  if (!mod) return false;
+  try {
+    const result = request ? await mod.LocalNotifications.changeExactNotificationSetting()
+      : await mod.LocalNotifications.checkExactNotificationSetting();
+    return result.exact_alarm === 'granted';
+  } catch { return false; }
 }
 
 async function scheduleRest(at: number, version: number): Promise<void> {
@@ -99,11 +136,12 @@ async function scheduleRest(at: number, version: number): Promise<void> {
     /* nothing scheduled */
   }
   try {
+    const isExactNotification = await exactAlarmAccess();
     if (version !== restVersion || at <= Date.now()) return;
     await mod.LocalNotifications.schedule({
       notifications: [
         {
-          id: REST_NOTIFICATION_ID,
+          id: REST_NOTIFICATION_ID, isExactNotification,
           title: 'Rest complete',
           body: 'Time for your next set.',
           channelId: 'lift-rest',
@@ -137,48 +175,28 @@ async function cancelRest(): Promise<void> {
  * `days` uses JS weekday numbers (0 = Sunday). Returns false when permission
  * was denied or the platform has no native scheduler.
  */
-async function replaceReminders(
-  enabled: boolean,
-  time: string,
-  days: number[],
-): Promise<boolean> {
+async function replaceReminders(schedule: Reminder[]): Promise<boolean> {
   const mod = await ensureChannels();
   if (!mod) return false;
-  const ids = Array.from({ length: 7 }, (_, index) => ({
-    id: REMINDER_ID_BASE + index,
-  }));
-  try {
-    await mod.LocalNotifications.cancel({ notifications: ids });
-  } catch {
-    /* nothing scheduled */
-  }
-  if (!enabled) return true;
-  if (!(await ensureNotificationPermission())) return false;
-
-  const [hourRaw, minuteRaw] = (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : '18:00').split(':').map(Number);
-  const hour = Number.isFinite(hourRaw) ? Math.min(23, Math.max(0, Math.round(hourRaw))) : 18;
-  const minute = Number.isFinite(minuteRaw) ? Math.min(59, Math.max(0, Math.round(minuteRaw))) : 0;
-  if (days.length === 0) return false;
-
-  try {
-    await mod.LocalNotifications.schedule({
-      notifications: days.map((day) => ({
-        id: REMINDER_ID_BASE + day,
-        title: 'Time to train',
-        body: 'Your workout is waiting. Open Lift Tracker to get started.',
-        channelId: 'lift-reminders',
-        smallIcon: 'ic_workout',
-        schedule: {
-          on: { weekday: day + 1, hour, minute },
-          repeats: true,
-          allowWhileIdle: true,
-        },
-      })),
+  const ids = Array.from({length:(MAX_REMINDERS+1)*7},(_,i)=>({id:REMINDER_ID_BASE+i}));
+  const seen = new Set<string>();
+  const notifications = schedule.flatMap(({kind,time,days},slot)=>{
+    const [hour,minute] = time.split(':').map(Number);
+    const [title,body] = reminderTypes[kind];
+    return days.flatMap(day=>{
+      const key = [kind,day,time].join('/');
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [{id:REMINDER_ID_BASE+slot*7+day,title,body,channelId:'lift-reminders',smallIcon:'ic_workout',
+        schedule:{on:{weekday:day+1,hour,minute,second:0},repeats:true,allowWhileIdle:true}}];
     });
-    return true;
-  } catch {
-    return false;
-  }
+  });
+  await mod.LocalNotifications.cancel({notifications:ids});
+  if (!notifications.length) return true;
+  if (!(await ensureNotificationPermission())) return false;
+  const isExactNotification = await exactAlarmAccess();
+  await mod.LocalNotifications.schedule({notifications:notifications.map(row=>({...row,isExactNotification}))});
+  return true;
 }
 
 export function notificationsAvailable(): boolean {

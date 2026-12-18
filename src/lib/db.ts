@@ -780,6 +780,7 @@ export interface AppPreferences {
 	workout_reminders?: boolean;
 	reminder_time?: string;
 	reminder_days?: number[];
+	reminder_slots?: import('./notifications').Reminder[];
 	auto_rest_timer?: boolean;
 	reduce_motion?: boolean;
 	confirm_deletes?: boolean;
@@ -801,6 +802,7 @@ export const DEFAULT_PREFERENCES: Required<AppPreferences> = {
 	rest_notifications: true,
 	workout_reminders: false,
 	reminder_time: "18:00",
+	reminder_slots: [],
 	reminder_days: [1, 2, 3, 4, 5, 6, 0],
 	auto_rest_timer: true,
 	reduce_motion: false,

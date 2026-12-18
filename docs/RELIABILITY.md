@@ -52,3 +52,15 @@ Start a session in the installed Android app and allow notifications. **Account 
 The collapsed view shows elapsed time, workout name and set progress. Expand it to check the next movement, target, current timed set or rest end time. Tap to reopen the app. Set changes update the same notification. Android runs the clock while the screen is off. There is no polling service. Finishing, cancelling, signing out or disabling the switch clears the notice. A failed finish restores it with the draft. A 12-hour timeout after the last update limits stale notices if the process is killed.
 
 For device testing, lock the phone after starting a workout. After a minute, compare the notification clock to the in-app timer. Verify the collapsed and expanded views at large font sizes, exercise a superset, edit a weight, then cancel and check the shade. Also test with Android notification permission denied. Logging must still work.
+
+### Notification controls
+
+Expand the Android notification to log the displayed rep target at the current working weight. Enter a missing weight in the app first. For a timed exercise, start the timer, pause or resume, then log the elapsed time. During rest, Skip rest cancels the pending alert. Stop workout changes the buttons for 20 seconds. Choose Finish & save or Keep going. Only an empty session without an active timer offers End empty session. A failed finish restores the draft.
+
+The receiver is private to the app. Each notification update replaces its action token. Duplicate or stale commands cannot log a second set, and commands delayed more than eight seconds are ignored. Android 12 and later require unlocking before an action. If Android evicts the process, tap the recovery notification to reopen the session and repeat the action. The app does not start a persistent service.
+
+### Timed reminders
+
+In Account and settings, use Add timed reminder for up to six schedules in addition to the original weekly training reminder. Choose training, walking, a weigh-in, mobility or a review, then set a local time and weekdays. New reminders start at 08:00 daily. The × removes a schedule. Turning off the original workout reminder leaves the extra schedules active. Matching type, time and weekday combinations produce only one alert.
+
+Android schedules the reminders independently. Precise alarm access is optional. Without it Android can batch or delay alerts. Changes to the schedule replace the previous requests. Sign-out cancels them. For a device test, schedule a walk two minutes ahead for today, close the app and verify the alert. Repeat with a changed time and confirm the old time no longer triggers.

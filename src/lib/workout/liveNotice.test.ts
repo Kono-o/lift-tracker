@@ -21,3 +21,15 @@ it('prioritizes a running timer and leaves completion for the user',()=>{
 	expect(liveNotice(plan,123,{'a-0':8,'a-1':8},{'b-0':{}},null,null))
 		.toMatchObject({done:3,total:3,move:'All sets logged'});
 });
+
+import { noticeButtons } from './liveNotice';
+it('only offers actions that make sense for the current set',()=>{
+	const next={exercise:plan.exercises[0],index:0};
+	const commands=(...args:Parameters<typeof noticeButtons>)=>noticeButtons(...args).map(b=>b.command);
+	expect(commands(next,0,false,null,false)).toEqual(['log','stop']);
+	expect(commands(next,1,true,null,false)).toEqual(['skip','stop']);
+	expect(commands(next,1,false,'running',false)).toEqual(['saveTime','toggle','stop']);
+	expect(commands(next,1,false,null,true)).toEqual(['keep','finish']);
+	expect(commands(next,0,false,null,true)).toEqual(['keep','discard']);
+	expect(commands({...next,exercise:{...next.exercise,current_weight:null}},0,false,null,false)).toEqual(['stop']);
+});

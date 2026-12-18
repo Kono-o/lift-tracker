@@ -179,9 +179,10 @@
   import { isNativeApp, applyChrome } from '$lib/native';
   import { App } from '@capacitor/app';
   import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-  import { liveNotice } from '$lib/workout/liveNotice';
+  import { liveNotice, noticeButtons, type NoticeButton } from '$lib/workout/liveNotice';
   const noticePlugin = registerPlugin<{
-    update(value: ReturnType<typeof liveNotice> | {start:0}): Promise<void>;
+    update(value: (ReturnType<typeof liveNotice> & {token:string;buttons:NoticeButton[]}) | {start:0}): Promise<void>;
+    addListener(event:'control', fn:(event:{token:string;command:string;sentAt:number})=>void): Promise<PluginListenerHandle>;
     addListener(event:'openSession', fn:()=>void): Promise<PluginListenerHandle>;
   }>('WorkoutNotice');
   const canShowLive = Capacitor.isPluginAvailable('WorkoutNotice');
@@ -194,7 +195,7 @@
     notificationsAvailable,
     cancelRestEndNotification,
     scheduleRestEndNotification,
-    syncWorkoutReminders,
+    syncWorkoutReminders, exactAlarmAccess, cleanReminders, reminderTypes, MAX_REMINDERS, type Reminder,
   } from '$lib/notifications';
 
   // Constants
@@ -380,23 +381,41 @@ const getStatIcon = getItemIcon;
   });
 
   let remindersSyncKey = '';
+  let preciseAlarms = $state<boolean|null>(null);
+  $effect(()=>{
+    if (showSettingsPanel && canShowLive) void exactAlarmAccess().then(ok=>preciseAlarms=ok);
+  });
+  const extraReminders = $derived(cleanReminders(preferences.reminder_slots));
+  function changeReminder(index:number, slot:Reminder|null) {
+    const slots = extraReminders.slice();
+    if (slot) slots[index] = slot;
+    else slots.splice(index,1);
+    notificationPermissionHint = null;
+    setPreference('reminder_slots',slots);
+  }
+  function changeReminderDay(index:number, slot:Reminder, day:number) {
+    const days = slot.days.includes(day) ? slot.days.filter(d=>d!==day) : [...slot.days,day];
+    if (!days.length) {
+      notificationPermissionHint = 'Choose at least one day or remove this reminder.';
+      return;
+    }
+    changeReminder(index,{...slot,days});
+  }
   /** Re-register weekly reminders when their schedule changes (native only). */
   $effect(() => {
     if (!notificationsAvailable() || isAuthLoading || (currentUser && !hasInitialLoad)) return;
-    const key = `${currentUser?.id}|${preferences.workout_reminders === true}|${preferences.reminder_time}|${(preferences.reminder_days ?? []).join(',')}`;
+    const key = `${preciseAlarms === true}|${JSON.stringify(extraReminders)}|${currentUser?.id}|${preferences.workout_reminders === true}|${preferences.reminder_time}|${(preferences.reminder_days ?? []).join(',')}`;
     if (key === remindersSyncKey) return;
     remindersSyncKey = key;
     void syncWorkoutReminders(
-      preferences.workout_reminders === true,
+      !!currentUser && preferences.workout_reminders === true,
       preferences.reminder_time,
       preferences.reminder_days ?? [],
+      currentUser ? extraReminders : [],
     ).then((ok) => {
       if (key !== remindersSyncKey) return;
-      if (!ok && preferences.workout_reminders === true) {
-        preferences = { ...preferences, workout_reminders: false };
-        queuePreferencesSave();
-        notificationPermissionHint =
-          'Notification permission is off. Enable it in Android settings to use reminders.';
+      if (!ok && currentUser) {
+        notificationPermissionHint = 'Could not sync reminders. Check notification access, then retry.';
       }
     });
   });
@@ -5413,30 +5432,79 @@ const getStatIcon = getItemIcon;
   // Only set edits and timer transitions cross the bridge. Android ticks the clock.
   let noticeRefresh = $state(0);
   let lastNotice = '';
+  let actionToken = '';
+  let confirmStop = $state<number | null>(null);
+  let allowedActions: NoticeButton[] = [];
+  let confirmationTimeout: ReturnType<typeof setTimeout> | undefined;
+
   $effect(() => {
     if (!canShowLive || isAuthLoading || (currentUser && !hasInitialLoad)) return;
-    const value = currentUser && preferences.live_workout_notification !== false &&
+    const session = currentUser && preferences.live_workout_notification !== false &&
       workoutState === 'active' && activeWorkoutTemplate && workoutStartedAt
       ? liveNotice(activeWorkoutTemplate, workoutStartedAt, trackedReps, completedTimers,
         restCountdownRunning && restTimerStartTimestamp ? restTimerStartTimestamp + restCurrentTargetSeconds*1000 : null,
         activeTimerExerciseId && activeTimerSetIndex != null
           ? {id:activeTimerExerciseId,index:activeTimerSetIndex,running:countdownRunning} : null)
-      : {start:0 as const};
+      : null;
+    const confirming = session && confirmStop === session.start;
+    const buttons = session && !editingSetKey && workoutExercisesEditable
+      ? noticeButtons(upcoming,session.done,!!(restFadeExerciseId || activeRestExerciseId),
+        activeTimerExerciseId ? (countdownRunning ? 'running' : 'paused') : null,!!confirming)
+      : [];
+    const value = session ? {...session,buttons,
+      move:confirming ? 'Stop workout?' : session.move,
+      detail:confirming ? 'Keep going or confirm below' : session.detail} : null;
     const key = noticeRefresh + JSON.stringify(value);
     if (key === lastNotice) return;
     lastNotice = key;
-    void noticePlugin.update(value).catch(()=>{
+    allowedActions = buttons;
+    actionToken = value ? crypto.randomUUID() : '';
+    void noticePlugin.update(value ? {...value,token:actionToken} : {start:0}).catch(()=>{
       if (lastNotice === key) lastNotice = '';
     });
   });
+
+  function handleControl({token,command,sentAt}:{token:string;command:string;sentAt:number}) {
+    if (!Number.isFinite(sentAt) || Math.abs(Date.now()-sentAt)>8000 || !token || token !== actionToken || !allowedActions.some(b=>b.command===command) ||
+        !currentUser || !workoutExercisesEditable || !workoutStartedAt || editingSetKey ||
+        finishSyncPending || preferences.live_workout_notification === false) return;
+    // Consume synchronously, before any async persistence or Svelte effects.
+    actionToken = '';
+    noticeRefresh++;
+    clearTimeout(confirmationTimeout);
+    const confirmed = confirmStop === workoutStartedAt;
+    confirmStop = null;
+    if (command === 'stop') {
+      confirmStop = workoutStartedAt;
+      confirmationTimeout = setTimeout(()=>confirmStop=null, 20000);
+    } else if (command === 'finish' && confirmed) {
+      finishWorkout();
+    } else if (command === 'discard' && confirmed && !setCounts.done && !activeTimerExerciseId) {
+      beginCancelRevert();
+    } else if (command === 'skip') {
+      stopRestTimer();
+      void hapticLight();
+    } else if (command === 'toggle' && activeTimerExerciseId) {
+      toggleExerciseTimer();
+    } else if (command === 'saveTime' && activeTimerExerciseId) {
+      if (timerStartTimestamp ? Date.now()-timerStartTimestamp >= 1000 : countdownSeconds > 0) saveActiveTimerIfAny();
+    } else if (command === 'log' || command === 'startTime') {
+      quickLog();
+    }
+  }
   onMount(()=>{
     if (!canShowLive) return;
+    const control = noticePlugin.addListener('control',handleControl);
     const subscription = noticePlugin.addListener('openSession',()=>{
       if (workoutState !== 'active') return;
       if (showSettingsPanel) closeSettingsPanel();
       if (currentView === 'stats') exitStatsView();
     });
-    return ()=>{void subscription.then(handle=>handle.remove());};
+    return ()=>{
+      clearTimeout(confirmationTimeout);
+      void control.then(handle=>handle.remove());
+      void subscription.then(handle=>handle.remove());
+    };
   });
 
   const upcoming = $derived(workoutExercisesEditable && activeWorkoutTemplate
@@ -8865,8 +8933,49 @@ const getStatIcon = getItemIcon;
               </div>
             {/if}
 
+            {#if notificationsAvailable()}
+              {#if canShowLive && preciseAlarms !== null}
+                <button class="settings-prefs__row" onclick={async()=>{preciseAlarms=await exactAlarmAccess(true);}}>
+                  <span class="settings-prefs__label">Precise alarm access</span>
+                  <span>{preciseAlarms ? 'Allowed' : 'Allow'} ↗</span>
+                </button>
+                {#if !preciseAlarms}<p class="settings-prefs__hint">Android may delay rest alerts and scheduled reminders.</p>{/if}
+              {/if}
+              {#each extraReminders as slot, i}
+                <div class="settings-prefs__schedule">
+                  <div class="flex items-center gap-2">
+                    <select class="min-w-0 flex-1 h-11 bg-app-surface-1 rounded-lg px-2" aria-label={'Reminder '+(i+1)+' type'}
+                      value={slot.kind} onchange={e=>changeReminder(i,{...slot,kind:e.currentTarget.value as Reminder['kind']})}>
+                      {#each Object.entries(reminderTypes) as [kind,copy]}<option value={kind}>{copy[0]}</option>{/each}
+                    </select>
+                    <input type="time" class="min-w-0 h-11 bg-app-surface-1 rounded-lg px-1" aria-label={'Reminder '+(i+1)+' time'}
+                      value={slot.time} onchange={e=>{if(e.currentTarget.value) changeReminder(i,{...slot,time:e.currentTarget.value});else e.currentTarget.value=slot.time;}} />
+                    <button class="h-11 w-11" aria-label={'Remove reminder '+(i+1)} onclick={()=>changeReminder(i,null)}>×</button>
+                  </div>
+                  <div class="settings-prefs__days" role="group" aria-label={'Reminder '+(i+1)+' days'}>
+                    {#each [1,2,3,4,5,6,0] as day}
+                      <button class="settings-prefs__day" class:settings-prefs__day--on={slot.days.includes(day)}
+                        aria-label={DAY_NAMES[day]} aria-pressed={slot.days.includes(day)}
+                        onclick={()=>changeReminderDay(i,slot,day)}>{DAYS[day]}</button>
+                    {/each}
+                  </div>
+                </div>
+              {/each}
+              {#if extraReminders.length < MAX_REMINDERS}
+                <button class="settings-prefs__row" onclick={()=>changeReminder(extraReminders.length,
+                  {kind:'weigh',time:'08:00',days:[1,2,3,4,5,6,0]})}>
+                  <span class="settings-prefs__label">+ Add timed reminder</span>
+                </button>
+              {/if}
+            {/if}
             {#if notificationPermissionHint}
-              <p class="settings-prefs__hint">{notificationPermissionHint}</p>
+              <p class="settings-prefs__hint">{notificationPermissionHint}
+                {#if notificationsAvailable()}<button class="underline p-2" onclick={()=>{
+                  notificationPermissionHint=null;
+                  void syncWorkoutReminders(preferences.workout_reminders,preferences.reminder_time,preferences.reminder_days,extraReminders)
+                    .then(ok=>{if(!ok)notificationPermissionHint='Check notification access in Android settings.';});
+                }}>Retry reminders</button>{/if}
+              </p>
             {/if}
           </div>
 

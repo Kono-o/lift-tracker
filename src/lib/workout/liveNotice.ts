@@ -29,3 +29,21 @@ export function liveNotice(template: Template, start: number, reps: Record<strin
 	}) : '';
 	return {...base,move:label+' · '+ex.name, detail:'Set '+(index+1)+'/'+ex.target_sets+' · '+target+rest};
 }
+
+export type NoticeButton = {command:string; label:string};
+export function noticeButtons(next: ReturnType<typeof nextSet>, logged:number, resting:boolean,
+	timer:'running'|'paused'|null, confirming:boolean): NoticeButton[] {
+	if (confirming) return [
+		{command:'keep',label:'Keep going'},
+		logged || timer ? {command:'finish',label:'Finish & save'} : {command:'discard',label:'End empty session'}
+	];
+	const buttons: NoticeButton[] = [];
+	if (resting) buttons.push({command:'skip',label:'Skip rest'});
+	else if (timer) buttons.push({command:'saveTime',label:'Log time'},
+		{command:'toggle',label:timer==='running'?'Pause':'Resume'});
+	else if (next?.exercise.exercise_type === 'time') buttons.push({command:'startTime',label:'Start timer'});
+	else if (next && next.exercise.current_weight != null)
+		buttons.push({command:'log',label:'Log '+next.exercise.target_reps+' reps'});
+	buttons.push({command:'stop',label:'Stop workout'});
+	return buttons;
+}

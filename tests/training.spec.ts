@@ -282,3 +282,34 @@ test('a cancelled draft retries after reload before the next session starts', as
   await expect(page.locator('.set-bubble button').first()).toBeEnabled();
   expect(requests).toHaveLength(2);
 });
+
+test('phone steps require consent, handle missing days and reread on reopening',async({page})=>{
+  await page.setViewportSize({width:412,height:892});
+  await page.addInitScript(()=>{
+    let reads=0;
+    Object.assign(window,{Capacitor:{
+      PluginHeaders:[{name:'PhoneSteps',methods:[{name:'week',rtype:'promise'}]}],
+      nativePromise:async (_plugin:string,_method:string,options:{ask:boolean})=>{
+        reads++;
+        if(reads===1) return {status:'denied'};
+        return {status:'ready',today:'2026-12-19',builtIn:true,
+          totals:{'2026-12-17':0,'2026-12-19':options.ask?1234:2345}};
+      }
+    }});
+  });
+  await signIn(page);
+  const open=page.getByText('STATS',{exact:true}).first();
+  await open.click();
+  const panel=page.getByRole('region',{name:'Daily steps'});
+  await panel.getByText('Connect steps').click();
+  await expect(panel).toContainText('Step access is off');
+  await panel.getByText('Try again').click();
+  await expect(panel.locator('strong')).toHaveText('1,234');
+  await expect(panel.getByText('0',{exact:true})).toHaveCount(1);
+  await expect(panel.getByText('—',{exact:true})).toHaveCount(5);
+  await page.getByRole('tab',{name:'Body',exact:true}).click();
+  await page.getByRole('tab',{name:'Metrics',exact:true}).click();
+  await expect(panel.locator('strong')).toHaveText('2,345');
+  await panel.getByText('Hide steps').click();
+  await expect(panel.getByText('Connect steps')).toBeVisible();
+});

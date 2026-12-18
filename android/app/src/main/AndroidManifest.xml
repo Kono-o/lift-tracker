@@ -20,6 +20,17 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".StepsPrivacyActivity" android:exported="false"
+            android:theme="@style/AppTheme.NoActionBar" />
+        <activity-alias android:name=".StepsPermissionUsage"
+            android:targetActivity=".StepsPrivacyActivity" android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -29,7 +40,7 @@
         </provider>
     </application>
 
-    <!-- Permissions -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Required for sideloading / self-update APK installs from GitHub releases -->

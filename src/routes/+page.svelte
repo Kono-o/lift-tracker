@@ -6,6 +6,7 @@
   import ProfileSharing from '$lib/components/ProfileSharing.svelte';
   import { DraftCancellations } from '$lib/workout/draftCancellations';
   import { nextSet } from '$lib/workout/nextSet';
+  import PhoneSteps from '$lib/components/PhoneSteps.svelte';
   import ProgramLab from '$lib/components/ProgramLab.svelte';
   import { diagnostics } from '$lib/reliability';
   let programLabOpen = $state(false);
@@ -10590,6 +10591,7 @@ const getStatIcon = getItemIcon;
 
       {#if statsTab === 'tracked'}
       <div class="stats-screen__body flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar p-2.5 space-y-2">
+      {#key currentUser?.id}{#if currentUser}<PhoneSteps owner={currentUser.id} />{/if}{/key}
       {#if trackedStats.length === 0}
         <div class="stats-empty flex flex-col items-center justify-center gap-3 py-12 px-4 text-center border border-dashed border-app-outline-subtle rounded-lg bg-app-surface-0">
           <div class="metric-print" aria-hidden="true"></div>

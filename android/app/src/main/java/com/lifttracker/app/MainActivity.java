@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Register our local self-update plugin before the bridge initializes.
         registerPlugin(UpdaterPlugin.class);
+        registerPlugin(PhoneStepsPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

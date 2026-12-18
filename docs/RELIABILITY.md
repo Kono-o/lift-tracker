@@ -34,3 +34,13 @@ A draft belongs to the date it started. A second device can finish it, but a dif
 Run npm test, npm run test:scale, npm run test:db, npm run check, npm run test:e2e and npm run build. Use CHROME_PATH to select an installed Chrome binary. Browser tests use a local Supabase fixture. Database tests use disposable PostgreSQL in PGlite. Never run supabase/setup.sql against an existing project.
 
 On physical hardware, check background timers across midnight, system process eviction, reconnecting after a cancelled workout, Bluetooth permissions and a stable reading on a paired scale. Simulated tests cannot verify those device behaviors.
+
+## Android phone steps
+
+In the Android app open **Stats → Metrics → Connect steps** and allow read access. On Android 14 or later with SDK extension 20 or newer, [Health Connect can count phone steps](https://developer.android.com/health-and-fitness/health-connect/features/steps) while Lift Tracker is closed. On older extensions a separate connected source must supply the readings. The app uses Android 14 framework APIs. No background service, scheduled polling job, activity recognition permission or write permission is needed.
+
+The panel reads aggregated calendar days across Health Connect sources. A watch or another app can contribute to the result. The Nothing widget may use a different source. Missing days show a dash. No previous steps can be recovered if no source recorded them. The panel refreshes on opening, on foregrounding and every minute while visible.
+
+Only the panel preference is saved per Lift Tracker account. Health Connect permissions apply to the Android profile. Other people using that profile could enable the panel and see the same steps. Hide steps removes the panel preference. Use Permissions to revoke Android access. Counts are never sent to Supabase or added to manual metrics.
+
+For a physical test, grant access, note today's total, swipe Lift Tracker away, walk with the phone, wait for Health Connect to update and reopen Metrics. Compare against Health Connect's daily total. Revoke the permission and confirm readings disappear when returning to the panel.

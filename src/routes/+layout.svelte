@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import './layout.css';
-	import { initNativeShell } from '$lib/native';
+	import Failure from '$lib/components/Failure.svelte';
+	import { initNativeShell, isNativeApp } from '$lib/native';
 	import { installTapHaptics } from '$lib/haptics';
 
 	let { children } = $props();
 
 	onMount(() => {
 		void initNativeShell();
+		// The Android app carries its own files.
+		if (import.meta.env.PROD && !isNativeApp()) navigator.serviceWorker?.register('/service-worker.js').catch((error) => console.warn('[offline]', error));
 		// Every control gets the same selection tick; handlers can override with stronger kinds.
 		return installTapHaptics();
 	});
@@ -17,4 +20,7 @@
 	<title>Lift Tracker</title>
 	<meta name="description" content="Track workouts, routines, and logs" />
 </svelte:head>
-{@render children()}
+<svelte:boundary onerror={(error) => console.error('[app]', error)}>
+	{@render children()}
+	{#snippet failed()}<Failure message="Something went wrong." />{/snippet}
+</svelte:boundary>

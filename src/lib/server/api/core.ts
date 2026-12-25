@@ -53,13 +53,19 @@ export function readCredential(request: Request, url: URL): { key: string | null
 export function databaseCaller(request: Request, url: URL): Caller {
 	const { key, token, inUrl } = readCredential(request, url);
 	const client = dataClient(token ?? undefined);
-	return async (action, args) => {
-		if (!key && !token) throw new ApiError(401, 'missing_key', 'Send an API key', HINTS.missing_key);
+	const ask = async (action: string, args: Record<string, unknown>) => {
 		const { data, error } = await client.rpc('api', { p_action: action, p_args: args, p_key: key }).abortSignal(request.signal);
 		if (error) throw fromDatabase(error);
 		// URLs end up in logs, spreadsheets and chat history. A key there must not be able to change anything.
 		if (inUrl && data.key?.can_write) throw new ApiError(403, 'write_key_in_url', 'A key with write access cannot be used in a URL', 'Create a read-only key for links and spreadsheets, or send this one in a header.');
 		return data;
+	};
+	// A request that could change something must have its key checked before it runs, not after.
+	let checked = !inUrl || ['GET', 'HEAD'].includes(request.method);
+	return async (action, args) => {
+		if (!key && !token) throw new ApiError(401, 'missing_key', 'Send an API key', HINTS.missing_key);
+		if (!checked) { await ask('account', {}); checked = true; }
+		return ask(action, args);
 	};
 }
 

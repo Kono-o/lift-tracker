@@ -124,7 +124,7 @@ Webhooks need the `pg_net` extension and retries need `pg_cron`. The migration t
 claude mcp add --transport http lift-tracker https://YOUR-SITE/api/v2/mcp --header "Authorization: Bearer lt_…"
 ```
 
-With a read-only key the assistant can look but not log.
+With a read-only key the assistant can look but not log. If a client only asks for an address, use `/api/v2/mcp?key=lt_…` with a read-only key.
 
 ## For contributors
 

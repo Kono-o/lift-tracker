@@ -191,6 +191,7 @@
     type UpdateInfo,
   } from '$lib/updater';
   import { isNativeApp, applyChrome } from '$lib/native';
+  import { storedSession } from '$lib/session';
   import { App } from '@capacitor/app';
   import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
   import { remainingSets, mergeNoticeSets, type NoticeChanges } from '$lib/workout/noticePlan';
@@ -4637,7 +4638,8 @@ const getStatIcon = getItemIcon;
 
   /** Single-flight: overlapping triggers (auth events, online, retry) share one request. */
   function loadData(options: { preserveSession?: boolean } = {}): Promise<void> {
-    if (loadInFlight) return loadInFlight;
+    // A save made while the first load is still running needs a newer answer than that load can give.
+    if (loadInFlight) return openedEarly ? loadInFlight.then(() => loadData(options)) : loadInFlight;
     const request = loadDataOnce(options).finally(() => {
       if (loadInFlight === request) loadInFlight = null;
     });
@@ -4645,15 +4647,37 @@ const getStatIcon = getItemIcon;
     return request;
   }
 
+  /** True from opening on saved data until the server's first answer. */
+  let openedEarly = false;
+
+  /** Open from the last good copy; today's log only if it is still today. */
+  function openFromCache(userId: string, preserveSession: boolean): boolean {
+    const cached = loadBootCache<SessionBootstrap>(userId);
+    if (!cached) return false;
+    applyBootstrap({ ...cached.data, todayLog: cached.todayStr === REAL_TODAY_STR ? cached.data.todayLog : null }, { isInitial: true, preserveSession });
+    offlineMode = true;
+    void training.open(userId);
+    if (workoutState === 'active' && stoppedFromNotice && sessionCounts.done) finishWorkout(stoppedFromNotice);
+    return true;
+  }
+
   async function loadDataOnce(options: { preserveSession?: boolean } = {}) {
     if (newcomerBootstrapPending && !hasInitialLoad) {
       bootstrapNewcomerAppState();
     }
     const generation = workoutProgressSaveGen;
-    const isInitial = !hasInitialLoad;
-    const preserveSession = !!options.preserveSession;
+    let isInitial = !hasInitialLoad;
+    let preserveSession = !!options.preserveSession;
     const userId = currentUser?.id ?? null;
+    let slow: ReturnType<typeof setTimeout> | undefined;
     if (isInitial) {
+      // A weak signal can take half a minute to fail. Don't make the lifter wait for that.
+      if (userId) slow = setTimeout(() => {
+        if (currentUser?.id !== userId || hasInitialLoad || !openFromCache(userId, preserveSession)) return;
+        openedEarly = hasInitialLoad = true;
+        isInitial = isLoading = false;
+        isSyncing = true;
+      }, navigator.onLine === false ? 0 : 1500);
       isLoading = true;
       bootMessage = 'Loading your workout data…';
     } else {
@@ -4684,6 +4708,9 @@ const getStatIcon = getItemIcon;
         scheduleLoadRetry();
         return;
       }
+      clearTimeout(slow);
+      // Nothing was started meanwhile, so a session from another device can still be picked up.
+      if (openedEarly && workoutState !== 'active') preserveSession = false;
       if (editedBeforeLoad || preferenceRevision !== prefsAtStart) boot.preferences = $state.snapshot(preferences);
       applyBootstrap(boot, { isInitial, preserveSession });
 
@@ -4702,18 +4729,7 @@ const getStatIcon = getItemIcon;
       console.error('bootstrap failed', err);
       if ((currentUser?.id ?? null) !== userId) return;
       if (isInitial && userId) {
-        const cached = loadBootCache<SessionBootstrap>(userId);
-        if (cached) {
-          // Open from the last good copy; today's log only if it is still today.
-          const data: SessionBootstrap = {
-            ...cached.data,
-            todayLog: cached.todayStr === REAL_TODAY_STR ? cached.data.todayLog : null,
-          };
-          applyBootstrap(data, { isInitial, preserveSession });
-          offlineMode = true;
-          void training.open(userId);
-          if (workoutState === 'active' && stoppedFromNotice && sessionCounts.done) finishWorkout(stoppedFromNotice);
-        } else {
+        if (!openFromCache(userId, preserveSession)) {
           bootMessage = navigator.onLine === false ? 'Offline — waiting for a connection…' : 'Can’t reach the server — retrying…';
           // Stay on the boot screen: an empty app would look like lost data and invite
           // duplicate routines. Retry until we have real data.
@@ -4725,6 +4741,8 @@ const getStatIcon = getItemIcon;
       }
       scheduleLoadRetry();
     } finally {
+      clearTimeout(slow);
+      openedEarly = false;
       if (userId !== currentUser?.id) return;
       isSyncing = false;
       if (isInitial && (hasInitialLoad || offlineMode || workoutState !== 'idle' || !loadRetryTimer)) {
@@ -4753,7 +4771,8 @@ const getStatIcon = getItemIcon;
         // Never await another auth network call inside onAuthStateChange — Supabase
         // holds the auth lock and getUser() can deadlock the callback.
         const previousOwner = currentUser?.id;
-        currentUser = session?.user ?? null;
+        // No session at start can also mean the token could not be renewed without a connection.
+        currentUser = session?.user ?? (event === 'INITIAL_SESSION' ? storedSession()?.user : null) ?? null;
         if (previousOwner !== currentUser?.id) {
           diagnostics.clear();
           programLabOpen = false;
@@ -4861,6 +4880,14 @@ const getStatIcon = getItemIcon;
 
       })();
     });
+
+    // Renewing an expired token can take half a minute on a bad connection. Open right away as the person this device knows.
+    const known = storedSession();
+    if (known?.expired) {
+      currentUser = known.user;
+      isAuthLoading = false;
+      void loadData();
+    }
 
     void (async () => {
       try {

@@ -55,11 +55,12 @@ export async function installBackend(page, { schema = 20261226, history = true, 
   };
   /** @type {{ name: string; body: any }[]} */
   const calls = [];
-  const state = { tables, calls, offline: false, schema };
+  const state = { tables, calls, offline: false, delay: 0, schema };
   let nextId = 100;
 
   await page.route('http://127.0.0.1:5199/rest/v1/**', async (route) => {
     if (state.offline) return route.abort('internetdisconnected');
+    if (state.delay) await new Promise((done) => setTimeout(done, state.delay));
     const request = route.request();
     const url = new URL(request.url());
     const name = url.pathname.split('/').pop() ?? '';

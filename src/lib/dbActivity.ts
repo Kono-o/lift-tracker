@@ -1,4 +1,5 @@
 import { boundedFetch } from './reliability';
+import { lostToken } from '$lib/session';
 import { PUBLIC_SUPABASE_URL } from '$lib/publicConfig';
 
 type DbActivityListener = () => void;
@@ -132,6 +133,8 @@ function labelForRequest(input: RequestInfo | URL): string {
 export function createDbTrackingFetch(baseFetch: typeof fetch = fetch): typeof fetch {
 	const request = boundedFetch(baseFetch);
 	return async (input, init) => {
+		// Worded like the browser's own error, so it is handled as having no connection.
+		if (lostToken(input instanceof Request ? input.url : String(input), init?.headers)) throw new TypeError('Failed to fetch');
 		if (isTrackedRequest(input)) {
 			pulseDbActivity(labelForRequest(input));
 		}

@@ -39,6 +39,8 @@ const lanHost = lanIpv4();
 export default defineConfig({
 	envPrefix: ['VITE_', 'PUBLIC_'],
 	plugins: [tailwindcss(), sveltekit({
+		// Registered in +layout.svelte, where development and the Android app can be left out.
+		serviceWorker: { register: false },
 		adapter: process.env.CAPACITOR === '1'
 			? adapterStatic({ fallback: 'index.html', strict: false })
 			: adapterVercel({ runtime: 'nodejs24.x' })

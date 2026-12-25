@@ -40,6 +40,7 @@ import { parseDateStr } from "./dates";
 import { DEFAULT_PREFERENCES, type AppPreferences } from "./preferences";
 export * from "./preferences";
 import { applyExerciseOverride, resolveRoutineTemplateForDate } from "./training/plan";
+import { AUTH_KEY } from "./session";
 import { APP_VERSION } from "./version";
 
 export const supabase = createClient(
@@ -50,6 +51,7 @@ export const supabase = createClient(
 			flowType: "pkce",
 			detectSessionInUrl: false,
 			persistSession: true,
+			storageKey: AUTH_KEY,
 			autoRefreshToken: true,
 		},
 		global: {

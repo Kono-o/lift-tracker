@@ -163,3 +163,35 @@ test('another app\'s history is previewed before it is imported', async ({ page 
   await expect(page.getByText('1 workout added from Strong.')).toBeVisible();
   expect(state.tables.workout_history).toMatchObject([{ workout_date: '2026-01-05' }]);
 });
+
+test('a slow or missing connection opens on saved data, even with an expired token', async ({ page }) => {
+  test.setTimeout(150_000);
+  const state = await installBackend(page);
+  await signIn(page);
+  await expect(page.getByText('START WORKOUT', { exact: true })).toBeVisible();
+
+  // The server answers, but late. The saved copy opens first and the late answer replaces it.
+  state.delay = 6000;
+  state.tables.templates[0].name = 'Push B';
+  await page.reload();
+  await expect(page.getByText('START WORKOUT', { exact: true })).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('.offline-chip')).toBeVisible();
+  await expect(page.getByText('Push B').first()).toBeVisible();
+  await expect(page.locator('.offline-chip')).toHaveCount(0);
+
+  // No connection and nothing to renew the token with: still signed in, still able to train.
+  state.delay = 0;
+  state.offline = true;
+  let renewals = 0;
+  await page.route('**/auth/v1/token**', (route) => { renewals++; return route.abort('internetdisconnected'); });
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage).filter((name) => name.endsWith('-auth-token'))) localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), expires_at: 1 }));
+  });
+  await page.reload();
+  await start(page);
+  await page.getByRole('button', { name: 'Log 8 reps' }).click();
+  // Long enough for the auth client to give up and report that nobody is signed in.
+  await page.waitForTimeout(35_000);
+  expect(renewals).toBeGreaterThan(1);
+  await expect(page.locator('.set-bubble--logged')).toHaveCount(1);
+});

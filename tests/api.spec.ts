@@ -34,6 +34,13 @@ test('a key made in the app runs scripts, links, the docs and an assistant', asy
   expect((await request.post('/api/v2/sets', { headers: { authorization: 'Bearer ' + read }, data: { exercise: 'Bench press', sets: '8@60' } })).status()).toBe(403);
   expect((await request.get('/api/v2/workouts?key=' + write)).status()).toBe(403);
 
+  // A refusal must also mean that nothing happened.
+  expect((await request.delete('/api/v2/workouts/yesterday?key=' + write)).status()).toBe(403);
+  expect((await request.get('/api/v2/workouts/yesterday', { headers })).status()).toBe(200);
+  const ask = (name: string, args: object) => request.post('/api/v2/mcp?key=' + read, { headers: { accept: 'application/json, text/event-stream' }, data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } } }).then((res) => res.text());
+  expect(await ask('get_workout', { date: 'latest' })).toContain('Bench press');
+  expect(await ask('log_sets', { exercise: 'Bench press', sets: '1@1' })).toContain('can only read');
+
   const sheet = await request.get(link);
   expect(sheet.headers()['content-type']).toContain('text/csv');
   const [head, ...rows] = (await sheet.text()).trim().split(/\r?\n/);

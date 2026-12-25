@@ -4647,6 +4647,9 @@ const getStatIcon = getItemIcon;
     return request;
   }
 
+  /** Room for every digit of a load in the segment font, so 102.5 is never cut off. */
+  const loadWidth = (value: string | number) => `${Math.max(2, String(value).replace(/\D/g, '').length) * 0.83 + 0.3}em`;
+
   /** True from opening on saved data until the server's first answer. */
   let openedEarly = false;
 
@@ -9937,10 +9940,11 @@ const getStatIcon = getItemIcon;
                 {:else}
                   <!-- Narrow baseline input (fits ~3 digits) in the KG position, right-aligned -->
                   <div class="working-load flex items-baseline justify-end">
-                    <input type="text" inputmode="decimal" autocomplete="off" id={"baseline-" + exercise.id} aria-label={`Working weight in ${units === 'lb' ? 'pounds' : 'kilograms'} for ${exercise.name}`} placeholder={displayCurrentWeight ?? "—"} class="prop-num-input font-7segment text-2xl leading-none text-app-fg-primary bg-transparent border-none outline-none w-12 text-right"
+                    <input type="text" inputmode="decimal" autocomplete="off" id={"baseline-" + exercise.id} aria-label={`Working weight in ${units === 'lb' ? 'pounds' : 'kilograms'} for ${exercise.name}`} placeholder={displayCurrentWeight ?? "—"} class="prop-num-input font-7segment text-2xl leading-none text-app-fg-primary bg-transparent border-none outline-none text-right"
+                      style:width={loadWidth(displayCurrentWeight ?? '')}
                       disabled={!workoutExercisesEditable || hasActiveRestElsewhere}
                       value={exercise.current_weight ? displayCurrentWeight : ''}
-                      oninput={(e) => { e.currentTarget.value = e.currentTarget.value.replace(/[^\d.,]/g, '').slice(0, 6); }}
+                      oninput={(e) => { e.currentTarget.value = e.currentTarget.value.replace(/[^\d.,]/g, '').slice(0, 6); e.currentTarget.style.width = loadWidth(e.currentTarget.value); }}
                       onfocus={(e) => e.currentTarget.select()}
                       onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                       onblur={(e) => {

@@ -1,12 +1,25 @@
 # Workout product comparison
 
-Research snapshot, December 2026. These priorities reflect the cost of losing a workout, time spent tapping between sets and the effort of building a plan. They describe remaining opportunities, separate from the temporary Program lab.
+Reviewed December 2026. Priorities follow the cost of losing a workout, taps between sets and the effort of building a plan.
 
-| Priority | Commercial capability | Lift Tracker gap and proposed acceptance test |
+## Covered now
+
+| Capability | Where others stand | In Lift Tracker |
 | --- | --- | --- |
-| 1 | [Hevy set targets](https://www.hevyapp.com/features/how-to-write-sets-and-reps/) and [set types](https://www.hevyapp.com/features/workout-set-types/), [Strong set tags](https://help.strongapp.io/article/166-set-tags) | Targets are mostly per exercise. Support warm-ups, top and back-off sets, rep ranges, effort and drop sets. A warm-up should never trigger a load increase. A failed rep must remain distinguishable from an empty set. |
-| 2 | [Hevy starting options](https://help.hevyapp.com/hc/en-us/articles/35361530647959-How-to-Log-a-Workout-in-the-Hevy-App-Step-by-Step-Guide) and [workout changes](https://www.hevyapp.com/features/workout-log/) | Start an empty live session, replay a prior one or substitute equipment mid-session. Persist substitutions to the plan only with explicit consent. A blank program draft still requires scheduling. |
-| 3 | [Strong history editing](https://help.strongapp.io/article/167-adjust-workout-date) and [Hevy migration](https://help.hevyapp.com/hc/en-us/articles/38001424401943-How-to-Import-Strong-App-CSV-Files-and-Export-Your-Data-in-Hevy) | The database currently stores one session per day. Give sessions and sets durable IDs before allowing two-a-days, calendar corrections and historical imports. Reimporting a file must preserve record counts and avoid progressing loads twice. |
-| 4 | [Boostcamp program builder](https://www.boostcamp.app/features/program-builder) and [Liftosaur progression rules](https://www.liftosaur.com/doc/liftoscript) | Weekly schedules and repeating cycles cover simple splits. Add named phases, deloads, percentage targets and double progression. Preview the next four weeks and explain each load change before saving. |
-| 5 | [Fitbod training preferences](https://help.fitbod.me/hc/en-us/articles/34336407191191-My-Plan) | Save home and gym equipment, time limits and available weight increments. A substitution should respect both equipment and remaining time. |
-| 6 | [Hevy record types](https://help.hevyapp.com/hc/en-us/articles/35649367857175-Personal-Records-PRs-and-Set-Records-Explained-How-They-Work-in-the-Hevy-App) and [Health Connect](https://help.hevyapp.com/hc/en-us/articles/36957110114455-Health-Connect-Not-Receiving-Hevy-Data-Here-s-How-to-Fix-It) | Separate estimated max, volume, rep and time records. Keep measurement provenance when adding platform sync. Importing a scale reading through two paths should produce one reading. |
+| Set types and effort | [Hevy](https://www.hevyapp.com/features/workout-set-types/), [Strong](https://help.strongapp.io/article/166-set-tags) | Load, type and reps in reserve per set. A warm-up never triggers a load increase. |
+| Rep ranges | [Hevy](https://www.hevyapp.com/features/how-to-write-sets-and-reps/) | The load goes up once every set reaches the top of the range. |
+| Changing a workout midway | [Hevy](https://www.hevyapp.com/features/workout-log/) | Swaps, additions and shortening apply to today. The plan stays as it was. |
+| Editing and moving history | [Strong](https://help.strongapp.io/article/167-adjust-workout-date), [Hevy](https://help.hevyapp.com/hc/en-us/articles/38001424401943-How-to-Import-Strong-App-CSV-Files-and-Export-Your-Data-in-Hevy) | Edits rebuild records and undo load increases they caused. Imports show a preview and skip days that already have a workout. |
+| Record types | [Hevy](https://help.hevyapp.com/hc/en-us/articles/35649367857175-Personal-Records-PRs-and-Set-Records-Explained-How-They-Work-in-the-Hevy-App) | Weight, estimated max, reps at a load and session volume, each with its own label. |
+| API | [Hevy](https://docs.serval.com/sections/integrations/hevy) offers its API to Pro subscribers only | Free, read and write, with links for spreadsheets and calendars, webhooks and an assistant endpoint. |
+| Limited time | [Fitbod](https://help.fitbod.me/hc/en-us/articles/34336407191191-My-Plan) | Fit a session into 20, 30, 45 or 60 minutes. Accessory sets go first. |
+
+## Still open
+
+| Priority | Gap | Acceptance test |
+| --- | --- | --- |
+| 1 | One workout per day | Sessions get their own ids. Two workouts on one date keep separate records, and the API accepts both without `on_conflict`. |
+| 2 | Named phases, deloads and percentage targets, as in [Boostcamp](https://www.boostcamp.app/features/program-builder) and [Liftosaur](https://www.liftosaur.com/doc/liftoscript) | The next four weeks can be previewed, and each load change says why it happens. |
+| 3 | Equipment profiles for home and gym | Swaps and the plate calculator only offer what the chosen place has. |
+| 4 | Writing workouts to Health Connect | A workout read back through two paths appears once. |
+| 5 | A watch app | A set can be logged without the phone and syncs once. |

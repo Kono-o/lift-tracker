@@ -21,13 +21,23 @@ Open **Program lab** from the sign-in screen for a local guest draft, from Accou
 
 These are provisional budgets. Each operation retains the most recent 100 attempts in memory. The percentile uses successful responses only. A dash means no successful sample yet. The client measures requests through the tracked fetch wrapper. External API consumers can inspect Server-Timing for verification and query costs. The Health view cannot see requests from another device or a standalone API script. Counters reset on reload or account change. They contain no credentials or workout payloads.
 
-The request deadline covers response headers, 15 seconds on the client and 8 seconds for server data calls. Body streaming, retries in upstream libraries and UI rendering can add time. Autosave retries back off from 3 to 60 seconds. A database conflict stops automated retries. Review the other device before continuing. A failed finish restores the active session. Retrying the same completed submission should never apply progression twice.
+The request deadline covers response headers, 15 seconds on the client and 8 seconds for server data calls. Body streaming, retries in upstream libraries and UI rendering can add time. Autosave retries back off from 3 to 60 seconds. A database conflict stops automated retries. Review the other device before continuing. A finish the server refuses restores the active session. Retrying the same completed submission should never apply progression twice.
 
 ## Interrupted sessions
 
 When cancelling offline, the app records the date and start time for that account. It retries on reconnect, on launch and before saving another session. The server ignores late saves for cancelled drafts. Local storage must be available for the cancellation queue to survive a restart. The browser regression test interrupts the cancellation request and reloads before starting another workout.
 
 A draft belongs to the date it started. A second device can finish it, but a different completed log for that day cannot be silently overwritten. There is still one log per calendar day. If two devices make incompatible edits, the app reports a conflict. It does not merge those edits automatically.
+
+## No connection
+
+A finished workout is written to the device before it is sent. A card above the workout shows what is waiting and offers Sync now. It is also retried on launch and on reconnect. The server recognises the start time and revision, so sending it twice is safe. If the server refuses it, the card says why and lets you keep trying or discard it.
+
+On launch the app waits 1.5 seconds for the server, or not at all when the device reports no connection, then opens the copy saved after the last successful load. The OFFLINE label stays until the server answers. Creating routines, changing plans and API keys wait for a connection.
+
+An access token lasts an hour. Without a connection it cannot be renewed, and the auth client reports that nobody is signed in. The app reads the stored session instead and blocks data requests until there is a valid token. Otherwise they would go out as an anonymous visitor and return empty lists.
+
+The website registers a service worker that stores the app's own files. A new version is used once the old tabs are closed, or on the next load while online. It never stores API answers or public profiles. Development and Android do not use it. To check it, run `npm run build`, then `npm run preview`, load the page twice and turn off the network in the browser's developer tools.
 
 ## Regression checks
 

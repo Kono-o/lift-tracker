@@ -4,7 +4,7 @@ Workout logging app with day templates, rep and timed exercises, live timers, st
 
 **[Live demo](https://lift-tracker-self.vercel.app)** · **[Android releases](https://github.com/Kono-o/lift-tracker/releases)**
 
-[Account setup](docs/screenshots/account.png) · [Live workout](docs/screenshots/workout.png) · [Desktop dashboard](docs/screenshots/dashboard.png)
+[Account setup](docs/screenshots/account.png) · [Live workout](docs/screenshots/workout.png) · [Desktop dashboard](docs/screenshots/dashboard.png) · [Progress](docs/screenshots/progress.png) · [API guide](docs/screenshots/api.png)
 
 ## Features
 
@@ -13,21 +13,26 @@ Workout logging app with day templates, rep and timed exercises, live timers, st
 - **Per-day overrides & supersets** — override sets, reps, load, or rest for the same exercise on a specific day; chain exercises into supersets
 - **Rep & timed exercises** — weight/rep tracking plus countdown timers with a visual progress bar
 - **Live workout mode** — session timers, set logging, PR badges, auto rest timer, and overtime tracking
+- **Every set its own way** — a load, reps left in reserve and a type (warm-up, drop, to failure) for each set, extra sets, and notes. Warm-ups never count toward records or load increases
+- **Change today, keep the plan** — swap a movement for one that trains the same muscles, fit the session into 20 to 60 minutes, add an exercise, or do another day’s workout
+- **Works without signal** — the app opens on saved data, logs, and finishes a workout offline. Finished workouts wait on the device and sync once
 - **Progressive overload** — meet every target set to advance the next load or timed target. Set the increment to zero to keep it fixed
 - **Built-in exercise catalog** — 900+ movements from [wger](https://wger.de) with search, category/equipment/muscle filters, instructions, and an interactive muscle diagram
-- **Workout history & stats** — full session archive with per-exercise set details, plus custom metrics with charts
+- **Progress** — weekly sets, volume and time, sets per muscle against a target range, estimated 1RM and records for each lift, and a plate calculator
+- **History you can correct** — edit or delete a saved workout and its records and load increases follow. Import from Strong or Hevy with a preview, export CSV or JSON
 - **Settings** — Dark and OLED themes, haptics, sound effects, reduced motion, rest notifications, and weekly workout reminders
 - **Accounts** — username and password through Supabase Auth
 - **PWA & Android** — installable web app and sideloadable APK via Capacitor with in-app updates
 - **Personal dashboard** — review your next seven days, 21-day activity, recent sessions and latest weigh-in on desktop
 - **Body metrics** — enter weight manually or sync a supported Bluetooth scale. See [scale notes](#scale-notes).
-- **Data access** — open [the API guide](docs/API.md) at `/api` on your web deployment. Publish or unpublish a training summary in account settings.
+- **API** — one key from settings connects scripts, Google Sheets, calendars, Home Assistant, Discord and AI assistants. Log a workout with `{"exercise": "Bench press", "sets": "3x8@60"}`. See [the guide](docs/API.md) or `/api` on your deployment
+- **Public profile** — publish or unpublish a training summary in account settings
 
 ## First workout
 
 Choose the three-day starter routine or build your own schedule. For an exercise with no weight, tap the kg field before your first set. Enter 0 for bodyweight. Use the bottom button to log the target, tap a tile to enter your actual reps, or hold it to accept the target. Tap a completed tile to correct it. A timed exercise starts its own clock. Save it to log the elapsed time.
 
-Your session belongs to the local day it started. The app stores a recovery snapshot on the device while you train. If finishing fails, reconnect and finish again. Signing out removes the local recovery copy. There is one workout record per day.
+Your session belongs to the local day it started. The app stores a recovery snapshot on the device while you train. Without a connection a finished workout is kept on the device and sent when you are back online. Tap an exercise name for its sets, history, warm-up plan and alternatives. Signing out removes the local recovery copy. There is one workout record per day.
 
 Swipe the workout card to review adjacent days before starting. During a session, the bar under the workout name tracks completed sets. On desktop, use Overview to review the next week or open Schedule to edit your routine.
 
@@ -95,6 +100,8 @@ Incremental schema changes live in [`supabase/migrations/`](supabase/migrations/
 set -Ux SUPABASE_DB_URL 'postgresql://postgres:PASSWORD@db.PROJECT_REF.supabase.co:5432/postgres'
 npm run db:migrate
 ```
+
+The client checks the schema version. On a database without `20261225000000_set_detail_and_records.sql` it hides per-set details and editing, and without `20261226000000_api_access.sql` it hides API keys. Nothing else changes, so the web app can be deployed before the migrations. The second one enables `pg_net` and `pg_cron` for webhooks where the project allows it.
 
 Or run individual files with `psql "$SUPABASE_DB_URL" -f supabase/migrations/<file>.sql`.
 

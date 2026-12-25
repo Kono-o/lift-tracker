@@ -2,6 +2,30 @@
 
 All notable changes to Lift Tracker are documented here.
 
+## Unreleased
+
+Apply `20261225000000_set_detail_and_records.sql` and `20261226000000_api_access.sql` to use everything below. Older databases keep working with the new parts hidden.
+
+### New
+- Log a load, reps in reserve and a type for each set. Add sets, notes and rep ranges.
+- Swap a movement, shorten a session or add an exercise for today only.
+- Progress by week, muscle and lift, with estimated 1RM, separate records for weight, reps and volume, and a plate calculator.
+- Edit or delete a saved workout. Records and load increases follow.
+- Import from Strong or Hevy, export CSV.
+- API v2 with personal keys: workouts by exercise name, CSV and calendar links, webhooks, a change feed, an endpoint for AI assistants, and a guide at `/api` that runs requests.
+
+### Reliability
+- Finishing a workout works without a connection. It is stored first and sent once.
+- The app opens on saved data after 1.5 seconds on a slow connection and at once with none. It used to wait for every retry.
+- An expired sign-in no longer shows the sign-in screen when there is no connection.
+- Requests that lost their token are stopped, so an account can no longer look empty.
+- The website opens offline after the first visit.
+- A drawing error shows a recovery screen instead of a blank page.
+- Deleting an account that owns routines works directly in the database too.
+
+### Removed
+- The paper and dot-matrix redesign.
+
 ## [0.0.1] - 2026-12-19
 
 - Restarted public release numbering. This signed APK uses Android build 10018 and installs over the previous signed release.

@@ -46,6 +46,12 @@ drop trigger if exists on_auth_user_created on auth.users;
 drop trigger if exists on_auth_user_username on auth.users;
 
 
+drop function if exists public.app_schema_version() cascade;
+drop function if exists public.estimated_1rm(real,integer) cascade;
+drop function if exists public.logged_working_sets(uuid) cascade;
+drop function if exists public.rebuild_personal_bests(uuid,uuid[]) cascade;
+drop function if exists public.refresh_own_records() cascade;
+drop function if exists public.amend_workout_log(date,jsonb,text) cascade;
 drop function if exists public.assign_schedule_days(jsonb) cascade;
 drop function if exists public.bookmark_routine(uuid) cascade;
 drop function if exists public.complete_workout_session(date,uuid,text,integer,jsonb,jsonb,jsonb) cascade;
@@ -154,6 +160,9 @@ create table public.exercise_personal_bests (
   exercise_id uuid not null,
   user_id uuid not null,
   best_weight real default 0 not null,
+  best_reps smallint default 0 not null,
+  best_e1rm real default 0 not null,
+  best_seconds integer default 0 not null,
   achieved_on date,
   updated_at timestamp with time zone default now() not null
 );
@@ -174,7 +183,8 @@ create table public.exercises (
   rest_seconds smallint default 0,
   catalog_exercise_id integer,
   catalog_muscle_ids integer[] default '{}'::integer[] not null,
-  notes text
+  notes text,
+  target_reps_max smallint
 );
 
 create table public.profiles (
@@ -357,6 +367,7 @@ alter table public.body_readings add constraint body_readings_source_check CHECK
 alter table public.body_readings add constraint body_readings_weight_range CHECK (weight_kg > 0::numeric AND weight_kg <= 500::numeric);
 alter table public.exercise_personal_bests add constraint exercise_personal_bests_weight_nonneg CHECK (best_weight >= 0::double precision);
 alter table public.exercises add constraint exercises_reps_fields CHECK (exercise_type <> 'reps'::text OR target_reps IS NOT NULL AND target_minutes IS NULL AND target_seconds IS NULL);
+alter table public.exercises add constraint exercises_target_reps_max_range CHECK (target_reps_max is null or target_reps_max between 1 and 999);
 alter table public.exercises add constraint exercises_target_sets_range CHECK (target_sets >= 0 AND target_sets <= 12);
 alter table public.exercises add constraint exercises_time_fields CHECK (exercise_type <> 'time'::text OR target_reps IS NULL AND target_minutes IS NOT NULL AND target_seconds IS NOT NULL);
 alter table public.exercises add constraint exercises_time_no_weight CHECK (exercise_type <> 'time'::text OR current_weight IS NULL);
@@ -416,6 +427,9 @@ alter table public.workout_history add constraint workout_history_user_id_fkey F
 
 CREATE INDEX body_readings_user_measured_idx ON public.body_readings USING btree (user_id, measured_at DESC);
 CREATE INDEX exercise_personal_bests_user_id_idx ON public.exercise_personal_bests USING btree (user_id);
+CREATE INDEX exercises_catalog_exercise_id_idx ON public.exercises USING btree (catalog_exercise_id) WHERE catalog_exercise_id is not null;
+CREATE INDEX usernames_active_routine_id_idx ON public.usernames USING btree (active_routine_id) WHERE active_routine_id is not null;
+CREATE INDEX workout_history_template_id_idx ON public.workout_history USING btree (template_id) WHERE template_id is not null;
 CREATE INDEX exercises_user_id_idx ON public.exercises USING btree (user_id);
 CREATE INDEX routine_bookmarks_display_order_idx ON public.routine_bookmarks USING btree (user_id, display_order);
 CREATE INDEX routine_bookmarks_routine_id_idx ON public.routine_bookmarks USING btree (routine_id);
@@ -597,6 +611,80 @@ $$;
 revoke all on function public.cancel_workout_draft(date, bigint) from public, anon;
 grant execute on function public.cancel_workout_draft(date, bigint) to authenticated, service_role;
 
+-- Lets a newer client know which optional features this database understands.
+create or replace function public.app_schema_version()
+returns integer language sql immutable set search_path = '' as $$ select 20261225 $$;
+revoke all on function public.app_schema_version() from public;
+grant execute on function public.app_schema_version() to anon, authenticated, service_role;
+
+-- Epley. Past 12 reps the estimate says more about endurance than strength.
+create or replace function public.estimated_1rm(p_weight real, p_reps integer)
+returns real language sql immutable set search_path = '' as $$
+  select case when p_weight is null or p_weight <= 0 or p_reps is null or p_reps not between 1 and 12 then 0::real
+    when p_reps = 1 then p_weight
+    else round((p_weight * (1 + p_reps / 30.0))::numeric, 2)::real end
+$$;
+revoke all on function public.estimated_1rm(real, integer) from public, anon, authenticated;
+
+-- Every completed working set of one user. History predates several snapshot
+-- formats, so each cast is guarded by its own pattern.
+create or replace function public.logged_working_sets(p_user uuid)
+returns table (exercise_id uuid, workout_date date, weight real, reps integer, seconds integer)
+language sql stable set search_path = '' as $$
+  select (e->>'exercise_id')::uuid, w.workout_date,
+    case when s->>'weight' ~ '^[0-9]{1,4}(\.[0-9]+)?$' then (s->>'weight')::real else 0 end,
+    case when s->>'reps_completed' ~ '^[0-9]{1,3}$' then (s->>'reps_completed')::int end,
+    case when s->>'seconds_completed' ~ '^[0-9]{1,6}$' then (s->>'seconds_completed')::int end
+  from public.workout_history w
+  cross join lateral jsonb_array_elements(case when jsonb_typeof(w.workout_snapshot->'exercises') = 'array'
+    then w.workout_snapshot->'exercises' else '[]'::jsonb end) e
+  cross join lateral jsonb_array_elements(case when jsonb_typeof(e->'sets') = 'array'
+    then e->'sets' else '[]'::jsonb end) s
+  where w.user_id = p_user and w.workout_status = 0
+    and coalesce(s->>'type', '') <> 'warmup'
+    and e->>'exercise_id' ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$'
+$$;
+revoke all on function public.logged_working_sets(uuid) from public, anon, authenticated;
+
+-- Recompute records from history. Null ids means every exercise.
+create or replace function public.rebuild_personal_bests(p_user uuid, p_ids uuid[] default null)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.exercise_personal_bests b
+    where b.user_id = p_user and (p_ids is null or b.exercise_id = any(p_ids));
+  insert into public.exercise_personal_bests as b
+    (exercise_id, user_id, best_weight, best_reps, best_e1rm, best_seconds, achieved_on, updated_at)
+  select t.exercise_id, p_user, t.weight, t.reps, t.e1rm, t.seconds, t.achieved_on, now()
+  from (
+    select distinct on (l.exercise_id) l.exercise_id, l.weight, coalesce(l.reps, 0)::smallint reps,
+      max(public.estimated_1rm(l.weight, l.reps)) over (partition by l.exercise_id) e1rm,
+      coalesce(max(l.seconds) over (partition by l.exercise_id), 0) seconds,
+      l.workout_date achieved_on
+    from public.logged_working_sets(p_user) l
+    where (coalesce(l.reps, 0) > 0 or coalesce(l.seconds, 0) > 0)
+      and (p_ids is null or l.exercise_id = any(p_ids))
+    order by l.exercise_id, l.weight desc, l.reps desc nulls last, l.workout_date
+  ) t
+  join public.exercises e on e.id = t.exercise_id
+  where e.user_id = p_user or exists (
+    select 1 from public.templates tp join public.routine_bookmarks rb on rb.routine_id = tp.routine_id
+    where rb.user_id = p_user and t.exercise_id = any(tp.exercise_ids));
+end;
+$$;
+revoke all on function public.rebuild_personal_bests(uuid, uuid[]) from public, anon, authenticated;
+
+-- Called after a history import.
+create or replace function public.refresh_own_records()
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Not authenticated'; end if;
+  perform pg_advisory_xact_lock(hashtext(auth.uid()::text), -2);
+  perform public.rebuild_personal_bests(auth.uid());
+end;
+$$;
+revoke all on function public.refresh_own_records() from public, anon;
+grant execute on function public.refresh_own_records() to authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.complete_workout_session(p_workout_date date, p_template_id uuid, p_template_name text, p_duration_seconds integer, p_reps jsonb, p_times jsonb, p_exercises jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -613,36 +701,50 @@ declare
   ex_type text;
   target_sets int;
   target_reps int;
+  top_reps int;
   target_secs int;
   current_weight real;
   increment_val real;
-  all_time_best real;
+  best public.exercise_personal_bests;
+  has_best boolean;
   s int;
+  set_count int;
   key text;
   raw_rep text;
   rep_val int;
   raw_time text;
   time_secs int;
-  hit_target boolean;
-  set_is_pr boolean;
+  detail jsonb;
+  set_type text;
+  set_weight real;
+  set_rir int;
+  set_e1rm real;
+  hits int;
+  tops int;
+  lowest real;
+  ex_top_weight real;
+  ex_top_reps int;
+  ex_e1rm real;
+  ex_seconds int;
+  prs text[];
+  set_prs text[];
   success boolean;
   ex_sets jsonb;
   set_el jsonb;
+  snap jsonb;
   snap_exercises jsonb := '[]'::jsonb;
   total_volume numeric := 0;
   total_sets int := 0;
+  logged_any boolean := false;
   pr_count int := 0;
   all_targets boolean := true;
   next_secs int;
-  exercise_is_pr boolean;
   next_weight real;
-  is_perfect boolean;
   workout_row public.workout_history;
   updated_exercises jsonb := '[]'::jsonb;
-  session_best real;
-  any_set_pr boolean;
   is_owned boolean;
   use_override boolean;
+  session_note text;
 begin
   if uid is null then
     raise exception 'Not authenticated';
@@ -668,6 +770,7 @@ begin
     raise exception 'This day already has a different log. Refresh before continuing.' using errcode = 'PT409';
   end if;
   session_start := (p_exercises->0->>'session_started_at')::bigint;
+  session_note := nullif(left(btrim(coalesce(p_exercises->0->>'session_note', '')), 2000), '');
   if exists (select 1 from public.workout_cancellations c where c.user_id = uid
     and c.workout_date = p_workout_date and c.started_at >= coalesce(session_start, 0)) then
     raise exception 'Session was cancelled' using errcode = 'PT409';
@@ -689,7 +792,7 @@ begin
     raise exception 'Invalid duration';
   end if;
 
-  for ex in select value from jsonb_array_elements(coalesce(p_exercises, '[]'::jsonb))
+  for ex in select value from jsonb_array_elements(p_exercises)
   loop
     ex_id := (ex->>'id')::uuid;
     ex_type := ex->>'exercise_type';
@@ -700,9 +803,12 @@ begin
     -- routine is owned or bookmarked by the caller.
     if ex_id is null or ex_id = any(seen_ids) or ex_type is null or ex_type not in ('reps','time')
       or coalesce((ex->>'target_sets')::int,0) not between 1 and 12
+      or coalesce((ex->>'set_count')::int,0) not between 0 and 24
+      or jsonb_typeof(coalesce(ex->'set_details','{}'::jsonb)) <> 'object'
       or coalesce((ex->>'increment')::numeric,0) not between 0 and (case when ex_type = 'time' then 1000 else 500 end)
       or (ex_type = 'reps' and (coalesce((ex->>'current_weight')::numeric,0) not between 0 and 500
-        or coalesce((ex->>'target_reps')::int,0) not between 1 and 999))
+        or coalesce((ex->>'target_reps')::int,0) not between 1 and 999
+        or coalesce((ex->>'target_reps_max')::int,1) not between 1 and 999))
       or (ex_type = 'time' and (coalesce((ex->>'target_minutes')::int,0) not between 0 and 99
         or coalesce((ex->>'target_seconds')::int,0) not between 0 and 59
         or coalesce((ex->>'target_minutes')::int,0) + coalesce((ex->>'target_seconds')::int,0) = 0)) then
@@ -730,84 +836,142 @@ begin
       raise exception 'Exercise not found';
     end if;
 
-    target_sets := least(12, greatest(0, coalesce((ex->>'target_sets')::int, 0)));
+    select * into best from public.exercise_personal_bests b where b.exercise_id = ex_id and b.user_id = uid;
+    -- A first session sets the baseline. Calling it a record would make every one a record.
+    has_best := found;
+    if not has_best then
+      best.best_weight := 0; best.best_reps := 0; best.best_e1rm := 0; best.best_seconds := 0;
+    end if;
+
+    target_sets := (ex->>'target_sets')::int;
+    set_count := greatest(target_sets, coalesce((ex->>'set_count')::int, 0));
+    target_reps := coalesce((ex->>'target_reps')::int, 0);
+    top_reps := greatest(target_reps, coalesce((ex->>'target_reps_max')::int, target_reps));
+    target_secs := coalesce((ex->>'target_minutes')::int, 0) * 60 + coalesce((ex->>'target_seconds')::int, 0);
+    current_weight := case when ex_type = 'reps' then coalesce((ex->>'current_weight')::real, 0) else 0 end;
+    increment_val := coalesce((ex->>'increment')::real, 0);
     ex_sets := '[]'::jsonb;
+    hits := 0; tops := 0; lowest := null; prs := '{}';
+    ex_top_weight := best.best_weight; ex_top_reps := best.best_reps;
+    ex_e1rm := best.best_e1rm; ex_seconds := best.best_seconds;
 
-    if ex_type = 'reps' then
+    for s in 0..(set_count - 1) loop
+      key := ex_id::text || '-' || s::text;
+      detail := coalesce(ex->'set_details'->(s::text), '{}'::jsonb);
+      set_type := coalesce(detail->>'type', 'working');
+      if set_type not in ('working','warmup','drop','failure') then raise exception 'Invalid set type'; end if;
+      set_rir := (detail->>'rir')::int;
+      if set_rir is not null and set_rir not between 0 and 10 then raise exception 'Invalid effort'; end if;
+      set_weight := coalesce((detail->>'weight')::real, current_weight);
+      if set_weight not between 0 and 500 then raise exception 'Invalid set weight'; end if;
+      set_el := jsonb_build_object('set_number', s + 1);
+      set_prs := '{}';
+      rep_val := null;
+      time_secs := null;
 
-      target_reps := least(999, greatest(0, coalesce((ex->>'target_reps')::int, 0)));
-      current_weight := coalesce((ex->>'current_weight')::real, 0);
-      increment_val := coalesce((ex->>'increment')::real, 0);
-
-      select coalesce(epb.best_weight, 0)
-      into all_time_best
-      from public.exercise_personal_bests epb
-      where epb.exercise_id = ex_id
-        and epb.user_id = uid;
-      if not found then
-        all_time_best := 0;
-      end if;
-
-      success := target_sets > 0;
-      exercise_is_pr := false;
-      any_set_pr := false;
-
-      for s in 0..(target_sets - 1) loop
-        key := ex_id::text || '-' || s::text;
+      if ex_type = 'reps' then
         raw_rep := p_reps->>key;
-        rep_val := null;
         if raw_rep is not null and raw_rep ~ '^-?\d+$' then
           rep_val := raw_rep::int;
           if rep_val > 999 then raise exception 'Invalid reps'; end if;
-          if rep_val <= 0 then
-            rep_val := null;
+          if rep_val <= 0 then rep_val := null; end if;
+        end if;
+        if rep_val is not null then
+          logged_any := true;
+          set_el := set_el || jsonb_build_object('reps_completed', rep_val, 'weight', set_weight);
+        end if;
+        if rep_val is not null and set_type <> 'warmup' then
+          total_volume := total_volume + (rep_val * set_weight::numeric);
+          total_sets := total_sets + 1;
+          if set_weight >= current_weight and rep_val >= target_reps then
+            hits := hits + 1;
+            if rep_val >= top_reps then
+              tops := tops + 1;
+              lowest := least(coalesce(lowest, set_weight), set_weight);
+            end if;
+          end if;
+          set_e1rm := public.estimated_1rm(set_weight, rep_val);
+          if set_weight > ex_top_weight then
+            set_prs := set_prs || 'weight'::text;
+          elsif set_weight = ex_top_weight and rep_val > ex_top_reps then
+            set_prs := set_prs || 'reps'::text;
+          end if;
+          if set_e1rm > ex_e1rm then set_prs := set_prs || 'e1rm'::text; end if;
+          if set_weight > ex_top_weight or (set_weight = ex_top_weight and rep_val > ex_top_reps) then
+            ex_top_weight := set_weight;
+            ex_top_reps := rep_val;
+          end if;
+          ex_e1rm := greatest(ex_e1rm, set_e1rm);
+        end if;
+      else
+        raw_time := p_times->>key;
+        if raw_time is not null and raw_time ~ '^-?\d+$' then
+          time_secs := raw_time::int;
+          if time_secs < 0 then raise exception 'Invalid time'; end if;
+        end if;
+        if time_secs is not null then
+          set_el := set_el || jsonb_build_object('seconds_completed', time_secs);
+        end if;
+        if time_secs > 0 then
+          logged_any := true;
+          if set_type <> 'warmup' then
+            total_sets := total_sets + 1;
+            if time_secs >= target_secs then hits := hits + 1; end if;
+            if time_secs > ex_seconds then
+              set_prs := set_prs || 'time'::text;
+              ex_seconds := time_secs;
+            end if;
           end if;
         end if;
-
-        hit_target := rep_val is not null and rep_val >= target_reps;
-        set_is_pr := hit_target and current_weight > all_time_best;
-        if set_is_pr then
-          any_set_pr := true;
-        end if;
-        if rep_val is null or rep_val < target_reps then
-          success := false;
-        end if;
-
-        if rep_val is not null then
-          total_volume := total_volume + (rep_val * current_weight);
-          total_sets := total_sets + 1;
-        end if;
-
-        set_el := jsonb_build_object('set_number', s + 1);
-        if rep_val is not null then
-          set_el := set_el || jsonb_build_object(
-            'reps_completed', rep_val,
-            'weight', current_weight
-          );
-        end if;
-        if set_is_pr then
-          set_el := set_el || jsonb_build_object('is_pr', true);
-        end if;
-        ex_sets := ex_sets || jsonb_build_array(set_el);
-      end loop;
-
-      if target_sets = 0 then
-        success := false;
       end if;
 
-      exercise_is_pr := success and any_set_pr;
-      if exercise_is_pr then
-        pr_count := pr_count + 1;
+      if set_type <> 'working' then set_el := set_el || jsonb_build_object('type', set_type); end if;
+      if set_rir is not null then set_el := set_el || jsonb_build_object('rir', set_rir); end if;
+      if has_best and cardinality(set_prs) > 0 then
+        set_el := set_el || jsonb_build_object('is_pr', true, 'prs', to_jsonb(set_prs));
+        prs := array(select distinct x from unnest(prs || set_prs) x order by x);
       end if;
+      ex_sets := ex_sets || jsonb_build_array(set_el);
+    end loop;
 
-      if success then
-        next_weight := least(500, round((current_weight + greatest(0, increment_val))::numeric, 1));
-      else
-        next_weight := current_weight;
+    success := hits >= target_sets;
+    all_targets := all_targets and success;
+    if cardinality(prs) > 0 then pr_count := pr_count + 1; end if;
+    if ex_top_weight > best.best_weight or ex_top_reps > best.best_reps
+      or ex_e1rm > best.best_e1rm or ex_seconds > best.best_seconds then
+      insert into public.exercise_personal_bests as b
+        (exercise_id, user_id, best_weight, best_reps, best_e1rm, best_seconds, achieved_on, updated_at)
+      values (ex_id, uid, ex_top_weight, ex_top_reps, ex_e1rm, ex_seconds, p_workout_date, now())
+      on conflict (exercise_id, user_id) do update set
+        best_weight = excluded.best_weight, best_reps = excluded.best_reps,
+        best_e1rm = excluded.best_e1rm, best_seconds = excluded.best_seconds,
+        achieved_on = case when excluded.best_weight > b.best_weight then excluded.achieved_on else b.achieved_on end,
+        updated_at = now();
+    end if;
+
+    snap := jsonb_build_object(
+      'exercise_id', ex_id,
+      'name', ex->>'name',
+      'exercise_type', ex_type,
+      'target_sets', target_sets,
+      'rest_minutes', coalesce((ex->>'rest_minutes')::int, 0),
+      'rest_seconds', coalesce((ex->>'rest_seconds')::int, 0),
+      'sets', ex_sets);
+    if cardinality(prs) > 0 then
+      snap := snap || jsonb_build_object('exercise_is_pr', true, 'prs', to_jsonb(prs));
+    end if;
+    if use_override then snap := snap || jsonb_build_object('override', true); end if;
+    if nullif(btrim(coalesce(ex->>'exercise_note', '')), '') is not null then
+      snap := snap || jsonb_build_object('note', left(btrim(ex->>'exercise_note'), 500));
+    end if;
+
+    if ex_type = 'reps' then
+      -- With a rep range, load goes up only once every working set reaches the top of it.
+      next_weight := current_weight;
+      if tops >= target_sets then
+        next_weight := least(500, round((greatest(current_weight, lowest) + increment_val)::numeric, 2));
       end if;
-
       -- Never advance a publisher's stored weight while following their routine.
-      all_targets := all_targets and success;
       if is_owned and not use_override then
         update public.exercises
         set current_weight = next_weight
@@ -818,91 +982,21 @@ begin
           jsonb_set(t.exercise_overrides, array[ex_id::text, 'current_weight'], to_jsonb(next_weight))
         where t.id = p_template_id and t.exercise_overrides ? ex_id::text
           and exists (select 1 from public.routines r where r.id = t.routine_id and r.user_id = uid);
-      elsif not is_owned then
+      else
         next_weight := current_weight;
       end if;
-
       updated_exercises := updated_exercises || jsonb_build_array(
-        jsonb_build_object('id', ex_id, 'current_weight', next_weight)
-      );
-
-      session_best := 0;
-      for set_el in select value from jsonb_array_elements(ex_sets)
-      loop
-        if (set_el->>'reps_completed') is not null
-           and (set_el->>'reps_completed')::int >= target_reps then
-          session_best := greatest(session_best, current_weight);
-        end if;
-      end loop;
-
-      if session_best > all_time_best then
-        insert into public.exercise_personal_bests (
-          exercise_id,
-          user_id,
-          best_weight,
-          achieved_on,
-          updated_at
-        ) values (
-          ex_id,
-          uid,
-          session_best,
-          p_workout_date,
-          now()
-        )
-        on conflict (exercise_id, user_id) do update set
-          best_weight = excluded.best_weight,
-          achieved_on = excluded.achieved_on,
-          updated_at = now() where exercise_personal_bests.best_weight < excluded.best_weight;
-      end if;
-
-      set_el := jsonb_build_object(
-        'exercise_id', ex_id,
-        'name', ex->>'name',
-        'exercise_type', 'reps',
-        'target_sets', target_sets,
+        jsonb_build_object('id', ex_id, 'current_weight', next_weight));
+      snap := snap || jsonb_build_object(
         'target_reps', target_reps,
-        'rest_minutes', coalesce((ex->>'rest_minutes')::int, 0),
-        'rest_seconds', coalesce((ex->>'rest_seconds')::int, 0),
-        'sets', ex_sets,
         'weight_before', ex->'current_weight',
-        'weight_after', next_weight
-      );
-      if increment_val <> 0 then
-        set_el := set_el || jsonb_build_object('increment', increment_val);
-      end if;
-      if exercise_is_pr then
-        set_el := set_el || jsonb_build_object('exercise_is_pr', true);
-      end if;
-      snap_exercises := snap_exercises || jsonb_build_array(set_el);
-
-    elsif ex_type = 'time' then
-      target_secs :=
-        coalesce((ex->>'target_minutes')::int, 0) * 60
-        + coalesce((ex->>'target_seconds')::int, 0);
-
-      success := target_sets > 0 and target_secs > 0;
-      for s in 0..(target_sets - 1) loop
-        key := ex_id::text || '-' || s::text;
-        raw_time := p_times->>key;
-        time_secs := null;
-        if raw_time is not null and raw_time ~ '^-?\d+$' then
-          time_secs := raw_time::int;
-          if time_secs < 0 then raise exception 'Invalid time'; end if;
-        end if;
-        if time_secs is null or time_secs < target_secs then success := false; end if;
-        if time_secs > 0 then total_sets := total_sets + 1; end if;
-
-        set_el := jsonb_build_object('set_number', s + 1);
-        if time_secs is not null then
-          set_el := set_el || jsonb_build_object('seconds_completed', time_secs);
-        end if;
-        ex_sets := ex_sets || jsonb_build_array(set_el);
-      end loop;
-
-      all_targets := all_targets and success;
+        'weight_after', next_weight);
+      if top_reps > target_reps then snap := snap || jsonb_build_object('target_reps_max', top_reps); end if;
+      if increment_val <> 0 then snap := snap || jsonb_build_object('increment', increment_val); end if;
+    else
       next_secs := target_secs;
       if success and is_owned then
-        next_secs := least(5999, target_secs + least(1000, greatest(0, round((ex->>'increment')::numeric)::int)));
+        next_secs := least(5999, target_secs + least(1000, greatest(0, round(increment_val::numeric)::int)));
         if use_override then
           update public.templates t set exercise_overrides = jsonb_set(t.exercise_overrides, array[ex_id::text],
             (t.exercise_overrides->ex_id::text) || jsonb_build_object('target_minutes', next_secs / 60, 'target_seconds', next_secs % 60))
@@ -913,24 +1007,15 @@ begin
           where id = ex_id and user_id = uid;
         end if;
       end if;
-      snap_exercises := snap_exercises || jsonb_build_array(
-        jsonb_build_object('next_seconds', next_secs,
-          'exercise_id', ex_id,
-          'name', ex->>'name',
-          'exercise_type', 'time',
-          'target_sets', target_sets,
-          'target_minutes', coalesce((ex->>'target_minutes')::int, 0),
-          'target_seconds', coalesce((ex->>'target_seconds')::int, 0),
-          'rest_minutes', coalesce((ex->>'rest_minutes')::int, 0),
-          'rest_seconds', coalesce((ex->>'rest_seconds')::int, 0),
-          'sets', ex_sets
-        )
-      );
+      snap := snap || jsonb_build_object(
+        'target_minutes', coalesce((ex->>'target_minutes')::int, 0),
+        'target_seconds', coalesce((ex->>'target_seconds')::int, 0),
+        'next_seconds', next_secs);
     end if;
+    snap_exercises := snap_exercises || jsonb_build_array(snap);
   end loop;
 
-  if total_sets = 0 then raise exception 'Log at least one set'; end if;
-  is_perfect := all_targets;
+  if not logged_any then raise exception 'Log at least one set'; end if;
 
   insert into public.workout_history (
     user_id,
@@ -951,13 +1036,14 @@ begin
     0,
     false,
     p_duration_seconds,
-    is_perfect,
+    all_targets,
     jsonb_build_object(
       'total_volume_kg', round(total_volume)::int,
       'total_sets', total_sets,
       'pr_count', pr_count
     ),
-    jsonb_build_object('exercises', snap_exercises, 'submission', fingerprint)
+    jsonb_strip_nulls(jsonb_build_object('notes', session_note))
+      || jsonb_build_object('exercises', snap_exercises, 'submission', fingerprint)
   )
   on conflict (user_id, workout_date) do update set
     template_id = excluded.template_id,
@@ -1052,11 +1138,11 @@ begin
   loop
     new_ex_id := gen_random_uuid();
     insert into public.exercises (
-      id, user_id, name, exercise_type, target_sets, target_reps,
+      id, user_id, name, exercise_type, target_sets, target_reps, target_reps_max,
       target_minutes, target_seconds, rest_minutes, rest_seconds,
       increment, current_weight, catalog_exercise_id, catalog_muscle_ids, notes
     ) values (
-      new_ex_id, uid, ex.name, ex.exercise_type, ex.target_sets, ex.target_reps,
+      new_ex_id, uid, ex.name, ex.exercise_type, ex.target_sets, ex.target_reps, ex.target_reps_max,
       ex.target_minutes, ex.target_seconds, ex.rest_minutes, ex.rest_seconds,
       ex.increment, null, ex.catalog_exercise_id, ex.catalog_muscle_ids, ex.notes
     );
@@ -1290,6 +1376,11 @@ CREATE OR REPLACE FUNCTION public.delete_workout_log(p_workout_date date)
 AS $function$
 declare
   uid uuid := auth.uid();
+  gone public.workout_history;
+  ex jsonb;
+  ex_id uuid;
+  ids uuid[] := '{}';
+  before_secs int;
 begin
   if uid is null then
     raise exception 'Not authenticated';
@@ -1297,12 +1388,180 @@ begin
   -- Serialize even the first write, when there is no history row to lock yet.
   perform pg_advisory_xact_lock(hashtext(uid::text), p_workout_date - date '2000-01-01');
 
-
   delete from public.workout_history
   where user_id = uid
-    and workout_date = p_workout_date;
+    and workout_date = p_workout_date
+  returning * into gone;
+  if not found or gone.workout_status <> 0
+    or jsonb_typeof(gone.workout_snapshot->'exercises') is distinct from 'array' then
+    return;
+  end if;
+
+  for ex in select value from jsonb_array_elements(gone.workout_snapshot->'exercises') loop
+    continue when ex->>'exercise_id' !~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$'
+      or ex->>'exercise_id' is null;
+    ex_id := (ex->>'exercise_id')::uuid;
+    ids := array_append(ids, ex_id);
+    -- A later session was trained on the new load. Leave it alone.
+    continue when exists (select 1 from public.workout_history w
+      where w.user_id = uid and w.workout_status = 0 and w.workout_date > p_workout_date
+        and w.workout_snapshot->'exercises' @> jsonb_build_array(jsonb_build_object('exercise_id', ex_id)));
+    if ex->>'exercise_type' = 'reps' and jsonb_typeof(ex->'weight_before') = 'number'
+      and jsonb_typeof(ex->'weight_after') = 'number' then
+      if coalesce((ex->>'override')::boolean, false) then
+        update public.templates t set exercise_overrides =
+          jsonb_set(t.exercise_overrides, array[ex_id::text, 'current_weight'], ex->'weight_before')
+        where t.id = gone.template_id
+          and (t.exercise_overrides->ex_id::text->>'current_weight')::real = (ex->>'weight_after')::real
+          and exists (select 1 from public.routines r where r.id = t.routine_id and r.user_id = uid);
+      else
+        update public.exercises e set current_weight = (ex->>'weight_before')::real
+        where e.id = ex_id and e.user_id = uid and e.exercise_type = 'reps'
+          and e.current_weight = (ex->>'weight_after')::real;
+      end if;
+    elsif ex->>'exercise_type' = 'time' and jsonb_typeof(ex->'next_seconds') = 'number'
+      and not coalesce((ex->>'override')::boolean, false) then
+      before_secs := coalesce((ex->>'target_minutes')::int, 0) * 60 + coalesce((ex->>'target_seconds')::int, 0);
+      update public.exercises e set target_minutes = before_secs / 60, target_seconds = before_secs % 60
+      where e.id = ex_id and e.user_id = uid and e.exercise_type = 'time' and before_secs > 0
+        and e.target_minutes * 60 + e.target_seconds = (ex->>'next_seconds')::int;
+    end if;
+  end loop;
+  perform public.rebuild_personal_bests(uid, ids);
 end;
 $function$;
+
+-- Correct a finished log: reps, load, time, set type, effort and notes. Targets,
+-- exercises and progression stay as they were; totals and records are recomputed.
+create or replace function public.amend_workout_log(p_workout_date date, p_exercises jsonb, p_notes text default null)
+returns public.workout_history language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  log public.workout_history;
+  ex jsonb;
+  change jsonb;
+  s jsonb;
+  ex_id uuid;
+  sets jsonb;
+  item jsonb;
+  out_exercises jsonb := '[]'::jsonb;
+  ids uuid[] := '{}';
+  is_reps boolean;
+  kind text;
+  kg real;
+  amount int;
+  effort int;
+  n int;
+  hits int;
+  volume numeric := 0;
+  counted int := 0;
+  records int := 0;
+  perfect boolean := true;
+  prior_weight real; prior_reps int; prior_e1rm real; prior_seconds int; has_prior boolean;
+  prs text[]; set_prs text[];
+  goal int;
+begin
+  if uid is null then raise exception 'Not authenticated'; end if;
+  if jsonb_typeof(p_exercises) is distinct from 'object' or pg_column_size(p_exercises) > 262144 then
+    raise exception 'Invalid workout payload';
+  end if;
+  perform pg_advisory_xact_lock(hashtext(uid::text), p_workout_date - date '2000-01-01');
+  select * into log from public.workout_history w
+    where w.user_id = uid and w.workout_date = p_workout_date and w.workout_status = 0 for update;
+  if not found or jsonb_typeof(log.workout_snapshot->'exercises') is distinct from 'array' then
+    raise exception 'No finished workout on this day' using errcode = 'PT404';
+  end if;
+
+  for ex in select value from jsonb_array_elements(log.workout_snapshot->'exercises') loop
+    ex_id := (ex->>'exercise_id')::uuid;
+    ids := array_append(ids, ex_id);
+    is_reps := ex->>'exercise_type' is distinct from 'time';
+    change := p_exercises->(ex_id::text);
+    sets := case when jsonb_typeof(change->'sets') = 'array' then change->'sets' else coalesce(ex->'sets', '[]'::jsonb) end;
+    if jsonb_array_length(sets) > 24 then raise exception 'Too many sets'; end if;
+    goal := case when is_reps then coalesce((ex->>'target_reps')::int, 0)
+      else coalesce((ex->>'target_minutes')::int, 0) * 60 + coalesce((ex->>'target_seconds')::int, 0) end;
+    select max(l.weight), max(public.estimated_1rm(l.weight, l.reps)), max(l.seconds), count(*) > 0
+      into prior_weight, prior_e1rm, prior_seconds, has_prior
+      from public.logged_working_sets(uid) l where l.exercise_id = ex_id and l.workout_date < p_workout_date
+        and (coalesce(l.reps, 0) > 0 or coalesce(l.seconds, 0) > 0);
+    select max(l.reps) into prior_reps from public.logged_working_sets(uid) l
+      where l.exercise_id = ex_id and l.workout_date < p_workout_date and l.weight = prior_weight;
+    prior_weight := coalesce(prior_weight, 0); prior_reps := coalesce(prior_reps, 0);
+    prior_e1rm := coalesce(prior_e1rm, 0); prior_seconds := coalesce(prior_seconds, 0);
+
+    item := '[]'::jsonb; n := 0; hits := 0; prs := '{}';
+    for s in select value from jsonb_array_elements(sets) loop
+      n := n + 1;
+      set_prs := '{}';
+      kind := coalesce(s->>'type', 'working');
+      effort := (s->>'rir')::int;
+      kg := coalesce((s->>'weight')::real, (ex->>'weight_before')::real, 0);
+      amount := case when is_reps then (s->>'reps_completed')::int else (s->>'seconds_completed')::int end;
+      if kind not in ('working','warmup','drop','failure') or kg not between 0 and 500
+        or coalesce(effort, 0) not between 0 and 10
+        or coalesce(amount, 0) not between 0 and (case when is_reps then 999 else 86400 end) then
+        raise exception 'Invalid set';
+      end if;
+      if coalesce(amount, 0) > 0 and kind <> 'warmup' then
+        counted := counted + 1;
+        if is_reps then
+          volume := volume + amount * kg::numeric;
+          if amount >= goal and kg >= coalesce((ex->>'weight_before')::real, 0) then hits := hits + 1; end if;
+          if kg > prior_weight then set_prs := set_prs || 'weight'::text;
+          elsif kg = prior_weight and amount > prior_reps then set_prs := set_prs || 'reps'::text; end if;
+          if public.estimated_1rm(kg, amount) > prior_e1rm then set_prs := set_prs || 'e1rm'::text; end if;
+          if kg > prior_weight or (kg = prior_weight and amount > prior_reps) then
+            prior_weight := kg; prior_reps := amount;
+          end if;
+          prior_e1rm := greatest(prior_e1rm, public.estimated_1rm(kg, amount));
+        else
+          if amount >= goal then hits := hits + 1; end if;
+          if amount > prior_seconds then set_prs := set_prs || 'time'::text; prior_seconds := amount; end if;
+        end if;
+      end if;
+      if not has_prior then set_prs := '{}'; end if;
+      prs := array(select distinct x from unnest(prs || set_prs) x order by x);
+      item := item || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
+        'set_number', n,
+        'reps_completed', case when is_reps and amount > 0 then amount end,
+        'weight', case when is_reps and amount > 0 then kg end,
+        'seconds_completed', case when not is_reps then amount end,
+        'type', nullif(kind, 'working'), 'rir', effort,
+        'is_pr', case when cardinality(set_prs) > 0 then true end,
+        'prs', case when cardinality(set_prs) > 0 then to_jsonb(set_prs) end)));
+    end loop;
+    perfect := perfect and hits >= greatest(1, coalesce((ex->>'target_sets')::int, 1));
+    if cardinality(prs) > 0 then records := records + 1; end if;
+    ex := (ex - 'exercise_is_pr' - 'prs') || jsonb_build_object('sets', item);
+    if cardinality(prs) > 0 then ex := ex || jsonb_build_object('exercise_is_pr', true, 'prs', to_jsonb(prs)); end if;
+    if change ? 'note' then
+      ex := ex - 'note';
+      if nullif(btrim(coalesce(change->>'note', '')), '') is not null then
+        ex := ex || jsonb_build_object('note', left(btrim(change->>'note'), 500));
+      end if;
+    end if;
+    out_exercises := out_exercises || jsonb_build_array(ex);
+  end loop;
+  if counted = 0 then raise exception 'Log at least one set'; end if;
+
+  update public.workout_history w set
+    is_perfect_day = perfect,
+    performance_snapshot = w.performance_snapshot || jsonb_build_object(
+      'total_volume_kg', round(volume)::int, 'total_sets', counted, 'pr_count', records),
+    workout_snapshot = case when p_notes is null then w.workout_snapshot
+        when btrim(p_notes) = '' then w.workout_snapshot - 'notes'
+        else w.workout_snapshot || jsonb_build_object('notes', left(btrim(p_notes), 2000)) end
+      || jsonb_build_object('exercises', out_exercises, 'amended', true)
+  where w.user_id = uid and w.workout_date = p_workout_date
+  returning * into log;
+  perform public.rebuild_personal_bests(uid, ids);
+  return log;
+end;
+$$;
+revoke all on function public.amend_workout_log(date, jsonb, text) from public, anon;
+grant execute on function public.amend_workout_log(date, jsonb, text) to authenticated, service_role;
+
 
 -- Guards workout_history: plausible dates, payload caps, finished rows are never
 -- downgraded to in-progress by a late autosave.
@@ -2113,6 +2372,7 @@ declare
   v_ex_name text;
   v_target_sets smallint;
   v_target_reps smallint;
+  v_target_reps_max smallint;
   v_target_minutes smallint;
   v_target_seconds smallint;
   v_rest_minutes smallint;
@@ -2156,14 +2416,16 @@ begin
     if char_length(v_ex_name) = 0 then
       raise exception 'Exercise name required';
     end if;
-    if char_length(v_ex_name) > 24 then
-      v_ex_name := left(v_ex_name, 24);
+    if char_length(v_ex_name) > 40 then
+      v_ex_name := left(v_ex_name, 40);
     end if;
 
     v_target_sets := least(12, greatest(0, coalesce((ex->>'target_sets')::int, 0)));
 
     if v_ex_type = 'reps' then
       v_target_reps := least(999, greatest(1, coalesce((ex->>'target_reps')::int, 1)));
+      v_target_reps_max := nullif(least(999, coalesce((ex->>'target_reps_max')::int, 0)), 0);
+      if v_target_reps_max <= v_target_reps then v_target_reps_max := null; end if;
       v_target_minutes := null;
       v_target_seconds := null;
       v_increment := least(500::real, greatest(0::real, coalesce((ex->>'increment')::real, 0)));
@@ -2173,6 +2435,7 @@ begin
       end;
     else
       v_target_reps := null;
+      v_target_reps_max := null;
       v_target_minutes := least(99, greatest(0, coalesce((ex->>'target_minutes')::int, 0)));
       v_target_seconds := least(59, greatest(0, coalesce((ex->>'target_seconds')::int, 0)));
       v_increment := least(1000::real, greatest(0::real, coalesce((ex->>'increment')::real, 0)));
@@ -2228,6 +2491,9 @@ begin
         exercise_type = v_ex_type,
         target_sets = v_target_sets,
         target_reps = v_target_reps,
+        -- Older clients do not send the key. Keep the range unless the new target passed it.
+        target_reps_max = case when ex ? 'target_reps_max' or v_ex_type = 'time' then v_target_reps_max
+          when target_reps_max > v_target_reps then target_reps_max end,
         target_minutes = v_target_minutes,
         target_seconds = v_target_seconds,
         rest_minutes = v_rest_minutes,
@@ -2241,11 +2507,11 @@ begin
       returning * into row;
     else
       insert into public.exercises (
-        user_id, name, exercise_type, target_sets, target_reps,
+        user_id, name, exercise_type, target_sets, target_reps, target_reps_max,
         target_minutes, target_seconds, rest_minutes, rest_seconds, increment,
         current_weight, catalog_exercise_id, catalog_muscle_ids, notes
       ) values (
-        uid, v_ex_name, v_ex_type, v_target_sets, v_target_reps,
+        uid, v_ex_name, v_ex_type, v_target_sets, v_target_reps, v_target_reps_max,
         v_target_minutes, v_target_seconds, v_rest_minutes, v_rest_seconds, v_increment,
         v_current_weight, v_catalog_id, v_muscle_ids, v_notes
       )
@@ -2930,46 +3196,58 @@ create policy "exercises_update_own" on public.exercises as permissive for updat
 create policy "profiles_delete_own" on public.profiles as permissive for delete to authenticated using (user_id = ( SELECT auth.uid() AS uid));
 create policy "profiles_select_own" on public.profiles as permissive for select to authenticated using (user_id = ( SELECT auth.uid() AS uid));
 create policy "routine_bookmarks_own_all" on public.routine_bookmarks as permissive for all to authenticated using (user_id = ( SELECT auth.uid() AS uid)) with check (user_id = ( SELECT auth.uid() AS uid));
-create policy "routine_schedules_own_all" on public.routine_schedules as permissive for all to authenticated using (EXISTS ( SELECT 1
-   FROM routines r
-  WHERE ((r.id = routine_schedules.routine_id) AND (r.user_id = ( SELECT auth.uid() AS uid))))) with check (EXISTS ( SELECT 1
-   FROM routines r
-  WHERE ((r.id = routine_schedules.routine_id) AND (r.user_id = ( SELECT auth.uid() AS uid)))));
 create policy "routine_schedules_select_all" on public.routine_schedules as permissive for select to authenticated using (true);
-create policy "routines_own_all" on public.routines as permissive for all to authenticated using (user_id = ( SELECT auth.uid() AS uid)) with check (user_id = ( SELECT auth.uid() AS uid));
 create policy "routines_select_all" on public.routines as permissive for select to authenticated using (true);
 create policy "schedule_delete_own" on public.schedule as permissive for delete to authenticated using (user_id = ( SELECT auth.uid() AS uid));
-create policy "schedule_insert_own" on public.schedule as permissive for insert to authenticated with check ((user_id = auth.uid()) AND ((template_id IS NULL) OR (EXISTS ( SELECT 1
-   FROM (templates t
-     JOIN routines r ON ((r.id = t.routine_id)))
-  WHERE ((t.id = schedule.template_id) AND (r.user_id = auth.uid()))))));
 create policy "schedule_select_own" on public.schedule as permissive for select to authenticated using (user_id = ( SELECT auth.uid() AS uid));
-create policy "schedule_update_own" on public.schedule as permissive for update to authenticated using (user_id = auth.uid()) with check ((user_id = auth.uid()) AND ((template_id IS NULL) OR (EXISTS ( SELECT 1
-   FROM (templates t
-     JOIN routines r ON ((r.id = t.routine_id)))
-  WHERE ((t.id = schedule.template_id) AND (r.user_id = auth.uid()))))));
 create policy "stat_logs_delete_own" on public.stat_logs as permissive for delete to authenticated using (user_id = ( SELECT auth.uid() AS uid));
 create policy "stat_logs_insert_own" on public.stat_logs as permissive for insert to authenticated with check (user_id = ( SELECT auth.uid() AS uid));
 create policy "stat_logs_select_own" on public.stat_logs as permissive for select to authenticated using (user_id = ( SELECT auth.uid() AS uid));
 create policy "stat_logs_update_own" on public.stat_logs as permissive for update to authenticated using (user_id = ( SELECT auth.uid() AS uid)) with check (user_id = ( SELECT auth.uid() AS uid));
-create policy "templates_delete_own" on public.templates as permissive for delete to authenticated using (EXISTS ( SELECT 1
-   FROM routines r
-  WHERE ((r.id = templates.routine_id) AND (r.user_id = auth.uid()))));
-create policy "templates_insert_own" on public.templates as permissive for insert to authenticated with check (EXISTS ( SELECT 1
-   FROM routines r
-  WHERE ((r.id = templates.routine_id) AND (r.user_id = auth.uid()))));
 create policy "templates_select_all" on public.templates as permissive for select to authenticated using (true);
-create policy "templates_update_own" on public.templates as permissive for update to authenticated using (EXISTS ( SELECT 1
-   FROM routines r
-  WHERE ((r.id = templates.routine_id) AND (r.user_id = auth.uid())))) with check (EXISTS ( SELECT 1
-   FROM routines r
-  WHERE ((r.id = templates.routine_id) AND (r.user_id = auth.uid()))));
 create policy "tracked_stats_delete_own" on public.tracked_stats as permissive for delete to authenticated using (user_id = ( SELECT auth.uid() AS uid));
 create policy "tracked_stats_insert_own" on public.tracked_stats as permissive for insert to authenticated with check (user_id = ( SELECT auth.uid() AS uid));
 create policy "tracked_stats_select_own" on public.tracked_stats as permissive for select to authenticated using (user_id = ( SELECT auth.uid() AS uid));
 create policy "tracked_stats_update_own" on public.tracked_stats as permissive for update to authenticated using (user_id = ( SELECT auth.uid() AS uid)) with check (user_id = ( SELECT auth.uid() AS uid));
 create policy "usernames_select_all" on public.usernames as permissive for select to authenticated using (true);
 create policy "usernames_update_own" on public.usernames as permissive for update to authenticated using (user_id = ( SELECT auth.uid() AS uid)) with check (user_id = ( SELECT auth.uid() AS uid));
+create policy "templates_insert_own" on public.templates for insert to authenticated
+  with check (exists (select 1 from public.routines r
+    where r.id = templates.routine_id and r.user_id = (select auth.uid())));
+create policy "templates_update_own" on public.templates for update to authenticated
+  using (exists (select 1 from public.routines r
+    where r.id = templates.routine_id and r.user_id = (select auth.uid())))
+  with check (exists (select 1 from public.routines r
+    where r.id = templates.routine_id and r.user_id = (select auth.uid())));
+create policy "templates_delete_own" on public.templates for delete to authenticated
+  using (exists (select 1 from public.routines r
+    where r.id = templates.routine_id and r.user_id = (select auth.uid())));
+create policy "schedule_insert_own" on public.schedule for insert to authenticated
+  with check (user_id = (select auth.uid()) and (template_id is null or exists (
+    select 1 from public.templates t join public.routines r on r.id = t.routine_id
+    where t.id = schedule.template_id and r.user_id = (select auth.uid()))));
+create policy "schedule_update_own" on public.schedule for update to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()) and (template_id is null or exists (
+    select 1 from public.templates t join public.routines r on r.id = t.routine_id
+    where t.id = schedule.template_id and r.user_id = (select auth.uid()))));
+create policy "routines_insert_own" on public.routines for insert to authenticated
+  with check (user_id = (select auth.uid()));
+create policy "routines_update_own" on public.routines for update to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "routines_delete_own" on public.routines for delete to authenticated
+  using (user_id = (select auth.uid()));
+create policy "routine_schedules_insert_own" on public.routine_schedules for insert to authenticated
+  with check (exists (select 1 from public.routines r
+    where r.id = routine_schedules.routine_id and r.user_id = (select auth.uid())));
+create policy "routine_schedules_update_own" on public.routine_schedules for update to authenticated
+  using (exists (select 1 from public.routines r
+    where r.id = routine_schedules.routine_id and r.user_id = (select auth.uid())))
+  with check (exists (select 1 from public.routines r
+    where r.id = routine_schedules.routine_id and r.user_id = (select auth.uid())));
+create policy "routine_schedules_delete_own" on public.routine_schedules for delete to authenticated
+  using (exists (select 1 from public.routines r
+    where r.id = routine_schedules.routine_id and r.user_id = (select auth.uid())));
 create policy "workout_history_delete_own" on public.workout_history as permissive for delete to authenticated using (user_id = ( SELECT auth.uid() AS uid));
 create policy "workout_history_insert_own" on public.workout_history as permissive for insert to authenticated with check (user_id = ( SELECT auth.uid() AS uid));
 create policy "workout_history_select_own" on public.workout_history as permissive for select to authenticated using (user_id = ( SELECT auth.uid() AS uid));
@@ -3155,10 +3433,11 @@ begin
     select p_id,owner_id,btrim(p_name),coalesce(max(display_order),-1)+1
       from public.routines where user_id = owner_id;
   with inserted as (
-    insert into public.exercises (id,user_id,name,exercise_type,target_sets,target_reps,
+    insert into public.exercises (id,user_id,name,exercise_type,target_sets,target_reps,target_reps_max,
       target_minutes,target_seconds,rest_minutes,rest_seconds,increment,current_weight,
       catalog_exercise_id,catalog_muscle_ids,notes)
     select e.id,owner_id,e.name,e.exercise_type,e.target_sets,e.target_reps,
+      case when e.exercise_type='reps' and e.target_reps_max > e.target_reps then e.target_reps_max end,
       e.target_minutes,e.target_seconds,e.rest_minutes,e.rest_seconds,e.increment,e.current_weight,
       e.catalog_exercise_id,coalesce(e.catalog_muscle_ids,'{}'),e.notes
     from jsonb_populate_recordset(null::public.exercises,p_exercises) e

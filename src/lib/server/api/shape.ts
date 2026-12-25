@@ -145,7 +145,7 @@ export function nextPlanned(plan: Plan, from: string): { date: string; name: str
 export const readingOut = (row: Json, units: LoadUnits) => ({
 	id: row.id, measured_at: iso(row.measured_at)!, weight: round(units === 'lb' ? kgToLb(Number(row.weight_kg)) : Number(row.weight_kg), 2), heart_rate: row.heart_rate ?? null, source: row.source, device: row.device_label ?? null
 });
-export const metricOut = (row: Json) => ({ id: row.id, name: row.name, unit: row.unit, target: row.has_target ? row.target_value : null, latest: row.latest ?? null });
+export const metricOut = (row: Json) => ({ id: row.id, name: row.name, unit: row.unit, target: row.has_target ? row.target_value : null, lower_is_better: !!row.target_prefers_lower, latest: row.latest ?? null });
 export const entryOut = (row: Json) => ({ date: row.log_date, value: row.value, metric: row.stat_name_snapshot, metric_id: row.stat_id, unit: row.stat_unit_snapshot });
 export const movementOut = (row: Movement) => ({
 	name: row.name, muscles: row.primary.map(muscleName), supporting_muscles: row.secondary.map(muscleName), equipment: row.equipment.map((id) => EQUIPMENT[id]).filter(Boolean),

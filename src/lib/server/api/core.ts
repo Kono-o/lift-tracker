@@ -18,18 +18,22 @@ const HINTS: Record<string, string> = {
 	invalid_key: 'Create a new key in the app under Settings, API access.', expired_key: 'Create a new key in the app under Settings, API access.',
 	read_only_key: 'Create a key with write access to change data.',
 	workout_exists: 'Add ?on_conflict=append to add to it, or ?on_conflict=replace to overwrite it.',
+	day_taken: 'Pick another day, or delete what is there first.', not_owned: 'Copy it in the app to get your own version.',
 	workout_in_progress: 'Finish or cancel it in the app first.', workout_changed: 'Send the request again.', rate_limited: 'Wait for the time in Retry-After. Lists return up to 500 rows per call.'
 };
 
+const NOT_READY = () => new ApiError(503, 'not_ready', 'This server’s database has not been updated for this yet', 'Apply the latest Supabase migration.');
 /** Translate what the database said into something the caller can act on. */
 export function fromDatabase(error: { code?: string; message?: string; hint?: string | null; details?: string | null }): ApiError {
 	const status = Number(/^PT(\d{3})$/.exec(error.code ?? '')?.[1]);
 	if (status) {
+		// The site was updated before its database. That is not the caller's mistake.
+		if (status === 404 && error.message === 'Unknown action') return NOT_READY();
 		const code = error.hint || SLUGS[status] || 'error';
 		return new ApiError(status, code, error.message ?? 'Request refused', HINTS[code], undefined, status === 429 ? Number(error.details) || 60 : undefined);
 	}
 	if (/^PGRST30/.test(error.code ?? '')) return new ApiError(401, 'invalid_key', 'The access token is invalid or expired', HINTS.missing_key);
-	if (error.code === 'PGRST202') return new ApiError(503, 'not_ready', 'This server’s database has not been updated for the API yet', 'Apply the latest Supabase migration.');
+	if (error.code === 'PGRST202') return NOT_READY();
 	if (error.code === 'P0001') return invalid(error.message ?? 'The request was refused');
 	if (/^(22|23|54)/.test(error.code ?? '')) return invalid('A value has the wrong format or is out of range');
 	return new ApiError(503, 'unavailable', 'Your data is temporarily unavailable', 'Try again in a few seconds.', undefined, 5);
@@ -91,6 +95,8 @@ export class Context {
 		if (key) this.key = key;
 		return data;
 	}
+	clock(): number { return this.now().getTime(); }
+	forgetAccount() { this.accountData = null; }
 	async account(): Promise<any> { return this.accountData ??= await this.call('account'); }
 	async timeZone(): Promise<string> {
 		if (this.zone) return this.zone;

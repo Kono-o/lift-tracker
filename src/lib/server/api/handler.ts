@@ -1,5 +1,6 @@
 /** Finds the route, checks the request, formats the answer. */
 import { ApiError, Context, databaseCaller, invalid, missing, toCsv, type Caller, type Format } from './core';
+import { closest } from './input';
 import { limitOf, ROUTES, type Param, type Route } from './routes';
 import { openapi } from './openapi';
 import { answerMcp } from './mcp';
@@ -30,7 +31,8 @@ export function match(method: string, segments: string[]): { route: Route; param
 	}
 	if (allowed.size) throw new ApiError(405, 'method_not_allowed', `${method} is not available here`, `Use ${[...allowed].join(', ')}.`);
 	const known = [...new Set(ROUTES.map((route) => route.path.split('/')[1]))];
-	throw missing(`There is nothing at /${segments.join('/')}`, `Try ${known.map((name) => '/' + name).join(', ')}.`);
+	const meant = closest(segments[0], known);
+	throw missing(`There is nothing at /${segments.join('/')}`, `${meant && meant !== segments[0] ? `Did you mean /${meant}? ` : ''}Try ${known.map((name) => '/' + name).join(', ')}.`);
 }
 
 /** Unknown parameters are refused, because a misspelled filter would silently return everything. */
@@ -40,7 +42,10 @@ export function readQuery(route: Route, url: URL): Record<string, string> {
 	for (const key of new Set(url.searchParams.keys())) {
 		if (key === 'key') continue;
 		const param = params.find((item) => item.name === key);
-		if (!param) throw new ApiError(400, 'unknown_parameter', `Unknown parameter "${key}"`, `Available: ${params.map((item) => item.name).join(', ')}.`, key);
+		if (!param) {
+			const meant = closest(key, params.map((item) => item.name));
+			throw new ApiError(400, 'unknown_parameter', `Unknown parameter "${key}"`, `${meant ? `Did you mean ${meant}? ` : ''}Available: ${params.map((item) => item.name).join(', ')}.`, key);
+		}
 		const values = url.searchParams.getAll(key);
 		if (values.length > 1) throw new ApiError(400, 'duplicate_parameter', `"${key}" was sent more than once`, undefined, key);
 		// A plus sign arrives as a space unless it was encoded, and +4w is a natural thing to type.

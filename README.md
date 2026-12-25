@@ -101,7 +101,7 @@ set -Ux SUPABASE_DB_URL 'postgresql://postgres:PASSWORD@db.PROJECT_REF.supabase.
 npm run db:migrate
 ```
 
-The client checks the schema version. On a database without `20261225000000_set_detail_and_records.sql` it hides per-set details and editing, and without `20261226000000_api_access.sql` it hides API keys. Nothing else changes, so the web app can be deployed before the migrations. The second one enables `pg_net` and `pg_cron` for webhooks where the project allows it.
+The client checks the schema version. On a database without `20261225000000_set_detail_and_records.sql` it hides per-set details and editing, and without `20261226000000_api_access.sql` it hides API keys. Without `20261227000000_api_editing.sql` the API answers `not_ready` to weigh-ins, metric values and edits of routines, metrics, webhooks and the profile. Nothing else changes, so the web app can be deployed before the migrations. `20261226000000_api_access.sql` enables `pg_net` and `pg_cron` for webhooks where the project allows it.
 
 Or run individual files with `psql "$SUPABASE_DB_URL" -f supabase/migrations/<file>.sql`.
 

@@ -214,6 +214,142 @@ describe('plans, body and metrics', () => {
 	});
 });
 
+describe('changing what is stored', () => {
+	const make = (over = {}) => api('POST', '/routines', { name: 'Editable', workouts: [
+		{ name: 'Upper', days: ['monday', 'thursday'], exercises: [{ name: 'Bench press', sets: 3, reps: '6-8', weight: 60, superset_with_next: true }, { name: 'Barbell row', sets: 3, reps: 8, weight: 50 }] },
+		{ name: 'Lower', days: ['tuesday'], exercises: [{ name: 'Back squat', sets: 3, reps: 5, weight: 80 }] }], ...over });
+	const planned = (res: any) => Object.fromEntries(res.data.days.filter((row: any) => row.workout).map((row: any) => [row.day, row.workout]));
+	it('edits a routine in place and leaves the rest alone', async () => {
+		const before = (await make()).data;
+		const res = await api('PATCH', '/routines/editable?units=lb', { name: 'Edited', workouts: [
+			{ name: 'upper', new_name: 'Push', days: ['tue', 'friday'], exercises: ['Barbell row', { name: 'bench press', sets: 4 }, { name: 'Dips', reps: 10 }] }] });
+		expect(res.error).toBeUndefined();
+		expect(res.data).toMatchObject({ id: before.id, name: 'Edited' });
+		expect(planned(res)).toEqual({ Tuesday: 'Push', Friday: 'Push' });
+		const { data } = await api('GET', `/routines/${before.id}`);
+		expect(data.workouts[0]).toMatchObject({ id: before.workouts[0].id, name: 'Push' });
+		expect(data.workouts[0].exercises).toMatchObject([
+			{ id: before.workouts[0].exercises[1].id, name: 'Barbell row', sets: 3, reps: 8, weight: 50, superset_with_next: false },
+			{ id: before.workouts[0].exercises[0].id, name: 'Bench press', sets: 4, reps: 6, reps_max: 8, weight: 60, superset_with_next: true }, { name: 'Dips', reps: 10 }]);
+		expect(data.workouts[1]).toEqual(before.workouts[1]);
+	});
+	it('adds, removes and reshapes', async () => {
+		const added = await api('PATCH', '/routines/Edited', { workouts: [{ name: 'Lower', remove: true }, { name: 'Arms', days: ['sunday'], exercises: [{ name: 'Curl', reps: 12, weight: 10 }] }] });
+		expect(added.data.workouts.map((row: any) => row.name)).toEqual(['Push', 'Arms']);
+		expect(planned(added)).toEqual({ Tuesday: 'Push', Friday: 'Push', Sunday: 'Arms' });
+		const cycle = await api('PATCH', '/routines/Edited', { cycle_length: 3, start_date: 'today', activate: true, workouts: [{ name: 'Push', days: [1] }, { name: 'Arms', days: [2] }] });
+		expect(cycle.data).toMatchObject({ mode: 'cycle', cycle_length: 3, cycle_start: day(0), active: true });
+		expect((await api('GET', '/today?date=tomorrow')).data.planned.name).toBe('Arms');
+		expect((await api('PATCH', '/routines/active', { cycle_length: 4 })).data).toMatchObject({ cycle_start: day(0), days: [{ workout: 'Push' }, { workout: 'Arms' }, { workout: null }, { workout: null }] });
+		const week = await api('PATCH', '/routines/active', { cycle_length: null, workouts: [{ name: 'Push', days: ['monday'] }] });
+		expect([week.data.mode, planned(week)]).toEqual(['weekly', { Monday: 'Push' }]);
+		await api('POST', '/routines/Rotation/activate');
+	});
+	it('keeps a day’s own targets apart from the other days', async () => {
+		const { data } = await make({ name: 'Special' });
+		const [upper] = data.workouts, bench = upper.exercises[0].id;
+		await db.query(`update templates set exercise_overrides=$1 where id=$2`, [JSON.stringify({ [bench]: { target_sets: 5, current_weight: 70 } }), upper.id]);
+		const res = await api('PATCH', '/routines/Special', { workouts: [{ name: 'Upper', exercises: [{ name: 'Bench press', weight: 72.5 }, 'Barbell row'] }] });
+		expect(res.data.workouts[0].exercises[0]).toMatchObject({ sets: 5, weight: 72.5, reps: 6 });
+		expect((await db.query<any>('select current_weight, target_sets from exercises where id=$1', [bench])).rows[0]).toEqual({ current_weight: 60, target_sets: 3 });
+	});
+	it.each([
+		[{ workouts: [{ name: 'Legs' }] }, 'workouts[0].name'], [{ workouts: [{ name: 'Upper', days: ['monday'] }, { name: 'Lower', days: ['monday'] }] }, 'workouts[1].days'], [{ workouts: [{ name: 'Upper' }, { name: 'UPPER' }] }, 'workouts[1].name'],
+		[{ workouts: [{ name: 'Upper', exercises: [{ name: 'Bench press', seconds: 30 }] }] }, 'workouts[0].exercises[0]'], [{ start_date: 'today' }, 'start_date'], [{ workouts: [{ name: 'Upper', exercises: [] }] }, 'workouts[0].exercises']
+	])('explains a routine edit it cannot make: %j', async (body, param) => {
+		expect(await api('PATCH', '/routines/Special', body)).toMatchObject({ status: 422, error: { param } });
+	});
+	it('saves all of an edit or none of it', async () => {
+		const before = (await api('GET', '/routines/Special')).data;
+		expect((await api('PATCH', '/routines/Special', { name: 'Half', workouts: [{ name: 'Upper', remove: true }, { name: 'Lower', remove: true }] })).status).toBe(422);
+		expect((await api('GET', '/routines/Special')).data).toEqual(before);
+	});
+	it('moves a workout to another day and skips one', async () => {
+		const cursor = (await api('GET', '/events')).json.cursor;
+		await api('PUT', `/workouts/${day(-6)}`, { name: 'Late', exercises: [{ exercise: 'Hammer curl', sets: '2x10@12' }] });
+		expect(await api('PATCH', `/workouts/${day(-6)}`, { new_date: day(-3) })).toMatchObject({ status: 409, error: { code: 'day_taken' } });
+		const res = await api('PATCH', `/workouts/${day(-6)}`, { new_date: day(-5), notes: 'Logged after midnight' });
+		expect(res.data).toMatchObject({ date: day(-5), name: 'Late', sets: 2, notes: 'Logged after midnight' });
+		expect((await api('GET', `/workouts/${day(-6)}`)).status).toBe(404);
+		expect((await api('GET', '/records')).data.find((row: any) => row.exercise === 'Hammer curl').last_date).toBe(day(-5));
+		const events = (await api('GET', `/events?after=${cursor}`)).data.map((row: any) => [row.type, row.data.date]);
+		expect(events).toEqual([['workout.completed', day(-6)], ['workout.deleted', day(-6)], ['workout.completed', day(-5)], ['workout.updated', day(-5)]]);
+		expect((await api('POST', `/workouts/${day(-5)}/skip`)).status).toBe(409);
+		const planned = (await api('GET', '/schedule?from=-15d&to=-7d')).data.find((row: any) => row.workout && !row.status);
+		expect((await api('POST', `/workouts/${planned.date}/skip`)).data).toMatchObject({ status: 'skipped', name: planned.workout });
+		await api('DELETE', `/workouts/${planned.date}`);
+	});
+	it('imports a weight history once, however often it is sent', async () => {
+		const list = [{ weight_kg: 82, measured_at: `${day(-50)}T07:00:00Z` }, { weight_lb: 180, measured_at: `${day(-49)}T07:00:00Z`, device: 'Withings' }];
+		expect((await api('POST', '/body', list)).data).toMatchObject([{ weight: 82 }, { weight: 81.65, device: 'Withings' }]);
+		await api('POST', '/body', list);
+		const { data } = await api('GET', `/body?to=${day(-40)}`);
+		expect(data).toHaveLength(2);
+		const cursor = (await api('GET', '/events')).json.cursor;
+		expect((await api('PATCH', `/body/${data[0].id}`, { weight: 81.5 })).data).toMatchObject({ weight: 81.5, device: 'Withings', measured_at: data[0].measured_at });
+		await api('DELETE', `/body/${data[0].id}`);
+		expect((await api('GET', `/events?after=${cursor}`)).data.map((row: any) => row.type)).toEqual(['body.updated', 'body.deleted']);
+		expect((await api('POST', '/body', [{ weight: 80 }])).error.param).toBe('[0].measured_at');
+		expect((await api('POST', '/body', { weight: 80, weight_kg: 80 })).error.param).toBe('weight_kg');
+	});
+	it('manages metrics', async () => {
+		expect((await api('POST', '/metrics', { name: 'Steps', target: 10000, lower_is_better: false })).data).toMatchObject({ name: 'STEPS', target: 10000, lower_is_better: false, latest: null });
+		expect((await api('POST', '/metrics', { name: 'steps' })).error.code).toBe('metric_exists');
+		expect((await api('POST', '/metrics/Steps/entries', [{ date: day(-2), value: 8000 }, { date: day(-1), value: 12000 }])).data).toHaveLength(2);
+		expect((await api('PATCH', '/metrics/steps', { name: 'Walking', target: null, unit: 'st' })).data).toMatchObject({ name: 'WALKING', unit: 'ST', target: null, latest: { value: 12000 } });
+		expect((await api('GET', '/metrics/walking/entries')).data).toHaveLength(2);
+		expect((await api('DELETE', '/metrics/walking')).data.deleted).toBe(true);
+		expect((await api('GET', '/metrics/walking/entries')).status).toBe(404);
+	});
+	it('changes settings without touching the others', async () => {
+		await db.exec(`update usernames set preferences='{"theme":"oled"}' where username='alex'`);
+		expect((await api('PATCH', '/me', { weekly_goal: 4, week_starts_on: 'monday', profile: { height_cm: 178, sex: 'other' } })).data).toMatchObject({ weekly_goal: 4, week_starts_on: 'Monday', profile: { height_cm: 178, sex: 'other', activity: null } });
+		expect((await api('PATCH', '/me', { units: 'lb', profile: { sex: null } })).data).toMatchObject({ units: 'lb', weekly_goal: 4, profile: { height_cm: 178, sex: null } });
+		expect((await db.query<any>(`select preferences->>'theme' t from usernames where username='alex'`)).rows[0].t).toBe('oled');
+		expect((await api('PATCH', '/me', { weekly_goal: 9 })).error.param).toBe('weekly_goal');
+		expect((await api('PATCH', '/me', { profile: { date_of_birth: '2999-01-01' } })).error.param).toBe('profile.date_of_birth');
+		await api('PATCH', '/me', { units: 'kg', week_starts_on: 'sunday' });
+	});
+	it('pauses and resumes a webhook', async () => {
+		const { data } = await api('POST', '/webhooks', { url: 'https://example.com/pause' });
+		expect((await api('PATCH', `/webhooks/${data.id}`, { active: false, events: ['body.logged'] })).data).toMatchObject({ active: false, events: ['body.logged'] });
+		expect((await api('PATCH', `/webhooks/${data.id}`, { active: true })).data).toMatchObject({ active: true, events: ['body.logged'] });
+		await api('DELETE', `/webhooks/${data.id}`);
+	});
+	it('guesses what a misspelled name meant', async () => {
+		expect((await api('POST', '/body', { wieght: 80 })).error.hint).toContain('Did you mean weight?');
+		expect((await api('GET', '/workouts?form=-5d')).error.hint).toContain('Did you mean from?');
+		expect((await api('GET', '/worksout')).error.hint).toContain('Did you mean /workouts?');
+		expect((await api('POST', '/exercises', { name: 'Leg press', weight_lb: 200 })).data.weight).toBeCloseTo(90.7, 1);
+		await api('DELETE', '/exercises/Leg%20press');
+	});
+	it('keeps every change away from read-only keys and other accounts', async () => {
+		for (const [path, body] of [['/routines/active', { name: 'x' }], ['/me', { weekly_goal: 2 }], ['/metrics/sleep', { unit: 'x' }]] as const) expect((await api('PATCH', path, body, { as: reader })).status).toBe(403);
+		const { rows: [{ id }] } = await db.query<{ id: string }>(`insert into auth.users(email,encrypted_password,raw_user_meta_data) values ('lt_sam@example.com','x','{"username":"sam"}') returning id`);
+		await db.exec(`set request.jwt.claim.sub='${id}'`);
+		const sam = (await db.query<{ k: { key: string } }>(`select create_api_key('Sam',true,'UTC') k`)).rows[0].k.key;
+		await db.exec(`set request.jwt.claim.sub=''`);
+		const mine = { routine: (await api('GET', '/routines/Special')).data, reading: (await api('GET', '/body')).data[0], metric: (await api('GET', '/metrics')).data[0] };
+		const call = (action: string, args: object) => callerFor(sam)(action, args as any);
+		// Straight at the database, past every check the server makes.
+		await expect(call('edit_routine', { id: mine.routine.id, name: 'Stolen' })).rejects.toMatchObject({ status: 404 });
+		await expect(call('edit_reading', { id: mine.reading.id, weight_kg: 50 })).rejects.toMatchObject({ status: 404 });
+		await expect(call('save_metric', { id: mine.metric.id, name: 'Mine' })).rejects.toMatchObject({ status: 404 });
+		await expect(call('delete_metric', { id: mine.metric.id })).rejects.toMatchObject({ status: 404 });
+		await expect(call('move_workout', { date: day(-3), to: day(-8) })).rejects.toMatchObject({ status: 404 });
+		// A followed routine can be read, not edited, and its parts cannot be pulled into another one.
+		await db.query('insert into routine_bookmarks(user_id,routine_id) values ($1,$2)', [id, mine.routine.id]);
+		expect(await api('PATCH', '/routines/Special', { name: 'Stolen' }, { as: sam })).toMatchObject({ status: 403, error: { code: 'not_owned' } });
+		await expect(call('edit_routine', { id: mine.routine.id, name: 'Stolen' })).rejects.toMatchObject({ status: 403 });
+		const own = (await api('POST', '/routines', { name: 'Sams', workouts: [{ name: 'A', exercises: [{ name: 'Dips' }] }] }, { as: sam })).data;
+		const row = { id: crypto.randomUUID(), name: 'B', display_order: 1, exercise_ids: [mine.routine.workouts[0].exercises[0].id], exercise_overrides: {}, superset_with_next: [] };
+		await expect(call('edit_routine', { id: own.id, workouts: [row] })).rejects.toMatchObject({ status: 422 });
+		await expect(call('edit_routine', { id: own.id, workouts: [{ ...row, id: mine.routine.workouts[0].id, exercise_ids: [own.workouts[0].exercises[0].id] }] })).rejects.toMatchObject({ status: 422 });
+		await expect(call('edit_routine', { id: own.id, exercises: [{ id: mine.routine.workouts[0].exercises[0].id, current_weight: 1 }] })).rejects.toMatchObject({ status: 404 });
+		expect((await api('GET', '/routines/Special')).data).toEqual(mine.routine);
+	});
+});
+
 describe('staying in step', () => {
 	it('lists changes after a cursor', async () => {
 		const first = await api('GET', '/events');
@@ -234,7 +370,8 @@ describe('staying in step', () => {
 	it('exports everything and a calendar', async () => {
 		const { json } = await api('GET', '/export');
 		expect(mismatches(json.workouts, ['#Workout'])).toEqual([]);
-		expect(json.routines.length).toBe(2);
+		const stored = (await api('GET', '/routines')).data.map((routine: { id: string }) => routine.id);
+		expect(json.routines.map((routine: { id: string }) => routine.id).sort()).toEqual(stored.sort());
 		const { text, headers } = await api('GET', '/calendar.ics');
 		expect(headers.get('content-type')).toContain('text/calendar');
 		expect(text).toContain('SUMMARY:✓ Push\r\n');

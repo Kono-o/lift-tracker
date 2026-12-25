@@ -28,7 +28,7 @@ try {
   await db.exec('drop table public.profile_shares cascade;');
   await db.exec(migration);
   for (const file of ['20261218000000_session_integrity','20261218010000_program_import',
-    '20261225000000_set_detail_and_records','20261226000000_api_access']) {
+    '20261225000000_set_detail_and_records','20261226000000_api_access','20261227000000_api_editing']) {
     await db.exec(await readFile('supabase/migrations/'+file+'.sql','utf8'));
   }
   // A new install and an upgraded one must end up identical.

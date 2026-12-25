@@ -68,7 +68,7 @@ export const SCHEMAS = {
 	},
 	Day: { date: 'date', weekday: 'string', workout_id: 'string?', workout: 'string? - Null on a rest day', status: 'string? - Set once something is logged' },
 	BodyReading: { id: 'string', measured_at: 'datetime', weight: 'number', heart_rate: 'integer?', source: 'string - scale or manual', device: 'string?' },
-	Metric: { id: 'string', name: 'string', unit: 'string', target: 'number?', latest: { date: 'date', value: 'number' } },
+	Metric: { id: 'string', name: 'string', unit: 'string', target: 'number?', lower_is_better: 'boolean - Whether the target is a ceiling', latest: { date: 'date', value: 'number' } },
 	MetricEntry: { date: 'date', value: 'number', metric: 'string', metric_id: 'string', unit: 'string' },
 	Movement: { name: 'string', muscles: ['string'], supporting_muscles: ['string'], equipment: ['string'], kind: 'string', tip: 'string?' },
 	Event: { id: 'integer - Cursor for the after parameter', type: 'string', created_at: 'datetime', message: 'string - Ready to show to a person', data: 'object' },

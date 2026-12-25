@@ -23,7 +23,7 @@ function tool(route: Route) {
 			properties: { ...Object.fromEntries(keys.map((key) => [key, { type: 'string', description: pathAbout(key) }])), ...Object.fromEntries(extras(route).map((param) => [param.name, { ...paramSchema(param), description: param.about }])), ...(object?.properties ?? {}) },
 			required: [...keys, ...(object?.required ?? [])]
 		},
-		annotations: { readOnlyHint: route.method === 'GET', destructiveHint: false, idempotentHint: route.method === 'GET', openWorldHint: false }
+		annotations: { readOnlyHint: route.method === 'GET', destructiveHint: route.method === 'PATCH', idempotentHint: route.method === 'GET', openWorldHint: false }
 	};
 }
 
@@ -77,7 +77,7 @@ export async function answerMcp(request: Request, url: URL, caller: Caller, head
 			const wanted = message.params?.protocolVersion;
 			return reply({ result: {
 				protocolVersion: VERSIONS.includes(wanted) ? wanted : VERSIONS[1], capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'lift-tracker', title: 'Lift Tracker', version: '2.0.0' },
-				instructions: 'The training log of one person. Weights are in kg unless units is lb; every answer names its units. Ask before logging, editing or replacing a routine. Exercise names are matched loosely, so use the person’s own words.'
+				instructions: 'The training log of one person. Weights are in kg unless units is lb; every answer names its units. Ask before logging, editing or replacing anything. To change a routine, edit it instead of creating a second one. Exercise names are matched loosely, so use the person’s own words.'
 			} });
 		}
 		case 'ping': return reply({ result: {} });

@@ -77,6 +77,8 @@
     { title: 'Python and pandas', text: 'One row per set, ready to group and plot.', code: `import pandas as pd\n\nsets = pd.read_csv(\n    "${base}/workouts.csv",\n    storage_options={"Authorization": "Bearer ${shown}"},\n    parse_dates=["date"],\n)\nsets.groupby(["exercise", "date"]).estimated_1rm.max().unstack(0).plot()` },
     { title: 'Nightly backup', text: 'A cron line that keeps one file per day.', code: `0 3 * * * curl -sf -H "Authorization: Bearer ${shown}" "${base}/export" -o ~/lifts-$(date +\\%F).json` },
     { title: 'Check a webhook is genuine', text: 'Use the secret you got when creating the webhook. Needs no package in Node.', code: `import { createHmac, timingSafeEqual } from 'node:crypto';\n\n// body is the raw request text, before JSON.parse.\nexport function genuine(headers, body, secret) {\n  const id = headers['webhook-id'], time = headers['webhook-timestamp'];\n  if (Math.abs(Date.now() / 1000 - time) > 300) return false;\n  const want = createHmac('sha256', Buffer.from(secret.replace('whsec_', ''), 'base64'))\n    .update(\`\${id}.\${time}.\${body}\`).digest();\n  const got = Buffer.from(headers['webhook-signature'].split(',')[1], 'base64');\n  return got.length === want.length && timingSafeEqual(got, want);\n}` },
+    { title: 'Change your plan from anywhere', text: 'Only the workouts you list change. A plain exercise name keeps it as it is, an object changes the fields it has.', code: `PATCH ${base}/routines/active\n\n{"workouts": [\n  {"name": "Upper", "days": ["monday", "friday"],\n   "exercises": ["Bench press", {"name": "Barbell row", "sets": 4}]}\n]}` },
+    { title: 'Import from a scale or a watch', text: 'Up to 500 weigh-ins or metric values per request. Sending the same list again changes nothing.', code: `POST ${base}/body\n\n[{"weight_kg": 80.4, "measured_at": "2026-01-05T07:00:00Z"}]\n\nPOST ${base}/metrics/Steps/entries\n\n[{"date": "2026-01-05", "value": 9200}]` },
     { title: 'Move your history in', text: 'Up to 50 workouts per request. Sending the same list again is safe.', code: `POST ${base}/workouts\n\n[\n  {"date": "2026-01-05", "name": "Push", "duration_minutes": 50,\n   "exercises": [{"exercise": "Bench press", "sets": "3x8@60"}]}\n]` }
   ]);
 </script>
@@ -108,11 +110,12 @@
   <h2>How it behaves</h2>
   <dl>
     <div><dt>Answers</dt><dd>Always <code>{'{"data": …, "units": "kg"}'}</code>. Lists add <code>next</code>, the full address of the next page, or null. <code>limit=all</code> returns everything.</dd></div>
-    <div><dt>Weights</dt><dd>Kilograms unless you add <code>?units=lb</code>, which covers what you send and what you get. <code>"135 lb"</code> also works as a value.</dd></div>
+    <div><dt>Weights</dt><dd>Kilograms unless you add <code>?units=lb</code>, which covers what you send and what you get. <code>"135 lb"</code> also works as a value, and <code>weight_lb</code> as a field.</dd></div>
     <div><dt>Sets</dt><dd><code>"3x8@60"</code>, <code>"10@40 warmup, 8@60 rir 2"</code>, <code>"3x45s"</code>, or a list such as <code>{'[{"reps": 8, "weight": 60}]'}</code>.</dd></div>
     <div><dt>Dates</dt><dd><code>2026-12-01</code>, <code>today</code>, <code>yesterday</code>, <code>-30d</code>, <code>-12w</code>, <code>-6m</code>, <code>-1y</code>. Today follows the time zone your key was made in, or <code>?tz=</code>.</dd></div>
     <div><dt>Formats</dt><dd>Add <code>.csv</code> or <code>.ndjson</code> to a list’s address. Both return every row without paging.</dd></div>
     <div><dt>Repeats</dt><dd>Logging the same workout twice stores it once. For single sets, send an <code>Idempotency-Key</code> header if your tool retries.</dd></div>
+    <div><dt>Changes</dt><dd><code>PATCH</code> changes the fields you send and leaves the rest. It needs a key with write access.</dd></div>
     <div><dt>One a day</dt><dd>A day holds one workout. <code>?on_conflict=append</code> adds to it and <code>replace</code> overwrites it.</dd></div>
     <div><dt>Errors</dt><dd><code>{'{"error": {"code", "message", "hint", "param"}}'}</code>. The code is stable, the hint says what to do.</dd></div>
     <div><dt>Limits</dt><dd>About 300 reads a minute per key. A write counts as two to four. After 429, wait for <code>Retry-After</code>.</dd></div>

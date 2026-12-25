@@ -7,8 +7,9 @@ import { readPreferences } from '$lib/preferences';
 import { advise, estimated1rm, exerciseHistory, exerciseSession, isFinished, lastSession, muscleSets, weekStartOf, weekStreak } from '$lib/training/analytics';
 import { findMovement, muscleName, searchLibrary } from '$lib/training/library';
 import { toDisplayLoad } from '$lib/units';
+import { applyExerciseOverride } from '$lib/training/plan';
 import { addMonths, ApiError, dayStart, invalid, missing, type Context } from './core';
-import { duration, exerciseFromSets, findExercise, mass, note, number, only, rawExercise, rawSet, readExercise, repRange, text, type InputExercise } from './input';
+import { duration, exerciseFromSets, findExercise, mass, note, number, oneOrMany, only, rawExercise, rawSet, readExercise, repRange, text, type InputExercise } from './input';
 import type { Node, SchemaName } from './schema';
 import {
 	allHistories, calendar, daysAgo, entryOut, exerciseOut, metricOut, movementOut, nextPlanned, plannedWorkout, readingOut, recordsOut, routineOut, sessionOut,
@@ -71,6 +72,16 @@ const workoutProps = {
 	notes: { type: 'string' }, exercises: { type: 'array', items: loggedSchema }
 };
 const WORKOUT_FIELDS = Object.keys(workoutProps);
+
+const weighProps = { weight: weightSchema, measured_at: { type: 'string', format: 'date-time', description: 'Defaults to now. Required in a list' }, heart_rate: { type: ['integer', 'null'] }, device: { type: ['string', 'null'], description: 'Where it came from' } };
+const entryProps = { value: { type: 'number' }, date: { type: 'string', description: 'Defaults to today. Required in a list' }, unit: { type: 'string', description: 'Used when the metric is new. Up to 6 characters' } };
+const metricProps = { name: { type: 'string', description: 'Up to 24 characters' }, unit: { type: 'string', description: 'Up to 6 characters' }, target: { type: ['number', 'null'] }, lower_is_better: { type: 'boolean', description: 'Whether the target is a ceiling' } };
+const SEXES = ['male', 'female', 'other'];
+const ACTIVITY = ['sedentary', 'light', 'moderate', 'high', 'athlete'];
+const accountProps = {
+	weekly_goal: { type: 'integer', description: 'Sessions a week the streak expects, 1 to 7' }, units: { type: 'string', enum: ['kg', 'lb'], description: 'What the app shows. The API stays in kg unless asked' }, week_starts_on: { type: 'string', enum: ['Sunday', 'Monday'] },
+	profile: { type: 'object', properties: { height_cm: { type: ['number', 'null'] }, sex: { type: ['string', 'null'], enum: [...SEXES, null] }, date_of_birth: { type: ['string', 'null'], format: 'date' }, activity: { type: ['string', 'null'], enum: [...ACTIVITY, null] } } }
+};
 
 /* ---- shared reads ---- */
 const plan = (ctx: Context, active = true): Promise<Plan> => ctx.call('routines', active ? { active: true } : {});
@@ -354,11 +365,11 @@ export const ROUTES: Route[] = [
 		run: async (ctx) => saveWorkout(ctx, only(ctx.body, WORKOUT_FIELDS.filter((key) => key !== 'date'), ''), { date: await ctx.date(ctx.params.date, 'date'), conflict: 'replace' })
 	},
 	{
-		method: 'PATCH', path: '/workouts/{date}', name: 'edit_workout', group: 'Workouts', summary: 'Correct a workout', about: 'Send only what changes. A listed exercise gets the new sets, or is taken out with "remove": true. The rest stays. Totals and records follow.',
-		body: { about: 'The changes', schema: { type: 'object', properties: { name: workoutProps.name, notes: workoutProps.notes, duration_minutes: workoutProps.duration_minutes, exercises: { type: 'array', items: { ...loggedSchema, properties: { ...loggedSchema.properties, remove: { type: 'boolean' } } } } } }, example: { notes: 'Felt strong', exercises: [{ exercise: 'Bench press', sets: '3x8@62.5' }] } }, returns: 'Workout',
+		method: 'PATCH', path: '/workouts/{date}', name: 'edit_workout', group: 'Workouts', summary: 'Correct a workout', about: 'Send only what changes. A listed exercise gets the new sets, or is taken out with "remove": true. The rest stays. A new date moves the workout to that day. Totals and records follow.',
+		body: { about: 'The changes', schema: { type: 'object', properties: { new_date: { type: 'string', description: 'Move the workout to this day' }, name: workoutProps.name, notes: workoutProps.notes, duration_minutes: workoutProps.duration_minutes, exercises: { type: 'array', items: { ...loggedSchema, properties: { ...loggedSchema.properties, remove: { type: 'boolean' } } } } } }, example: { notes: 'Felt strong', exercises: [{ exercise: 'Bench press', sets: '3x8@62.5' }] } }, returns: 'Workout',
 		run: async (ctx) => {
-			const body = only(ctx.body, ['name', 'notes', 'duration_minutes', 'duration_seconds', 'started_at', 'ended_at', 'exercises'], '');
-			const log = await logOn(ctx, ctx.params.date);
+			const body = only(ctx.body, ['new_date', 'name', 'notes', 'duration_minutes', 'duration_seconds', 'started_at', 'ended_at', 'exercises'], '');
+			let log = await logOn(ctx, ctx.params.date);
 			if (log.workout_status !== 0) throw new ApiError(409, 'not_completed', 'Only a finished workout can be edited');
 			let exercises: Json[] = structuredClone(log.workout_snapshot?.exercises ?? []).map((row: Json) => ({ ...row, sets: (row.sets ?? []).map(clean) }));
 			let created: Json[] = [];
@@ -383,12 +394,30 @@ export const ROUTES: Route[] = [
 			}
 			if (!exercises.length) throw invalid('A workout needs at least one exercise', 'exercises', 'Use DELETE to remove the workout.');
 			const when = timing(body);
+			const name = text(body.name, 'name', 80) ?? log.template_name_snapshot ?? 'Workout';
+			const notes = body.notes === undefined ? log.workout_snapshot?.notes ?? null : note(body.notes, 'notes', 2000);
+			const target = body.new_date == null ? log.workout_date : await ctx.date(String(body.new_date), 'new_date');
+			if (target > addDays(await ctx.today(), 1)) throw invalid('A workout cannot be in the future', 'new_date');
+			// Everything above is checked first, so a refused edit has not moved anything.
+			if (target !== log.workout_date) {
+				log = await ctx.call('move_workout', { date: log.workout_date, to: target, expected: log.updated_at });
+				if (Object.keys(body).length === 1) return workoutOut(log as any, ctx.units);
+			}
 			const saved = await ctx.call('put_workout', {
-				date: log.workout_date, mode: 'replace', request: crypto.randomUUID(), expected: log.updated_at, new_exercises: created, exercises, template_id: log.template_id,
-				name: text(body.name, 'name', 80) ?? log.template_name_snapshot ?? 'Workout', notes: body.notes === undefined ? log.workout_snapshot?.notes ?? null : note(body.notes, 'notes', 2000),
+				date: log.workout_date, mode: 'replace', request: crypto.randomUUID(), expected: log.updated_at, new_exercises: created, exercises, template_id: log.template_id, name, notes,
 				duration_seconds: when.duration_seconds ?? log.duration_seconds, started_at: when.started_at ?? log.performance_snapshot?.started_at ?? null
 			});
 			return workoutOut(saved.workout, ctx.units);
+		}
+	},
+	{
+		method: 'POST', path: '/workouts/{date}/skip', name: 'skip_workout', group: 'Workouts', summary: 'Mark a day’s planned workout as skipped', about: 'DELETE the workout to take it back.', returns: 'Workout', quiet: true,
+		run: async (ctx) => {
+			const date = await ctx.date(ctx.params.date, 'date');
+			if (date > addDays(await ctx.today(), 1)) throw invalid('Only today, tomorrow and past days can be skipped', 'date');
+			const template = templateOn(await plan(ctx), date);
+			if (!template) throw invalid(`Nothing is planned on ${date}`, 'date');
+			return workoutOut(await ctx.call('skip_workout', { date, template_id: template.id, name: template.name }), ctx.units);
 		}
 	},
 	{
@@ -443,10 +472,11 @@ export const ROUTES: Route[] = [
 		method: 'POST', path: '/exercises', name: 'create_exercise', group: 'Exercises', summary: 'Add an exercise', status: 201, quiet: true, about: 'A known movement brings its muscles, rest and increment.',
 		body: { about: 'The exercise', schema: { type: 'object', required: ['name'], properties: exerciseProps() }, example: { name: 'Incline dumbbell press', sets: 3, reps: '8-12', weight: 22.5 } }, returns: 'Exercise',
 		run: async (ctx) => {
-			const name = text(only(ctx.body, Object.keys(exerciseProps()), '').name, 'name', 40, true)!;
+			const body = only(ctx.body, Object.keys(exerciseProps()), '');
+			const name = text(body.name, 'name', 40, true)!;
 			const library: Json[] = await ctx.call('exercises');
 			if (library.some((row) => row.name.trim().toLowerCase() === name.toLowerCase())) throw new ApiError(409, 'exercise_exists', `You already have ${name}`, 'Use PATCH to change it.');
-			const { id: _, ...row } = plannedRow(ctx, ctx.body, '');
+			const { id: _, ...row } = plannedRow(ctx, body, '');
 			return exerciseOut(await ctx.call('save_exercise', row), ctx.units);
 		}
 	},
@@ -456,14 +486,7 @@ export const ROUTES: Route[] = [
 		run: async (ctx) => {
 			const body = only(ctx.body, Object.keys(exerciseProps()), '');
 			const { row } = await exerciseBy(ctx, ctx.params.exercise);
-			const timed = row.exercise_type === 'time';
-			if (timed ? body.reps != null || body.weight != null : body.seconds != null) throw invalid(`${row.name} is ${timed ? 'timed. Send seconds' : 'counted in reps. Send reps and weight'}`);
-			const next = plannedRow(ctx, { ...exerciseFields(row, ctx), ...body, name: body.name ?? row.name }, '');
-			const { id: _, catalog_muscle_ids: __, ...change } = next;
-			// Converting units back and forth must not nudge a load the caller did not mention.
-			if (body.weight === undefined) delete change.current_weight;
-			if (body.increment === undefined) delete change.increment;
-			return exerciseOut(await ctx.call('save_exercise', { ...change, id: row.id }), ctx.units);
+			return exerciseOut(await ctx.call('save_exercise', { ...exerciseChange(ctx, row, body, ''), id: row.id }), ctx.units);
 		}
 	},
 	{
@@ -520,6 +543,21 @@ export const ROUTES: Route[] = [
 		}, returns: 'Routine', run: createRoutine
 	},
 	{
+		method: 'PATCH', path: '/routines/{routine}', name: 'edit_routine', group: 'Plans', summary: 'Change a routine in place',
+		about: 'Send only what changes. A listed workout is matched by name: it gets the new exercises, days or new_name, is added if it is new, or goes with "remove": true. Its exercise list replaces the old one in the order sent; a plain name keeps that exercise as it is, an object changes the fields it has. Loads and history stay.',
+		body: {
+			about: 'The changes', schema: {
+				type: 'object', properties: {
+					name: { type: 'string' }, activate: { type: 'boolean' }, cycle_length: { type: ['integer', 'null'], description: 'Switch to a rotating plan of this many days, or null for weekdays' }, start_date: { type: 'string', description: 'Day 1 of a rotating plan' },
+					workouts: { type: 'array', items: { type: 'object', required: ['name'], properties: {
+						name: { type: 'string', description: 'Name or id of the workout' }, new_name: { type: 'string' }, remove: { type: 'boolean' }, days: { type: 'array', items: { type: ['string', 'integer'] }, description: 'All its days. Takes them from any other workout. [] takes it off the schedule' },
+						exercises: { type: 'array', items: { anyOf: [{ type: 'string' }, { type: 'object', required: ['name'], properties: { ...exerciseProps(), superset_with_next: { type: 'boolean' } } }] } }
+					} } }
+				}
+			}, example: { workouts: [{ name: 'Upper', days: ['monday', 'friday'], exercises: ['Bench press', { name: 'Barbell row', sets: 4, reps: '8-10' }] }] }
+		}, returns: 'Routine', run: editRoutine
+	},
+	{
 		method: 'POST', path: '/routines/{routine}/activate', name: 'activate_routine', group: 'Plans', summary: 'Follow this routine', returns: 'Routine',
 		run: async (ctx) => {
 			await ctx.call('activate_routine', { id: (await routineBy(ctx, ctx.params.routine, await plan(ctx, false))).id });
@@ -544,36 +582,61 @@ export const ROUTES: Route[] = [
 		}
 	},
 	{
-		method: 'POST', path: '/body', name: 'log_body_weight', group: 'Body and metrics', summary: 'Log your weight', status: 201,
-		body: { about: 'A weigh-in', schema: { type: 'object', required: ['weight'], properties: { weight: weightSchema, measured_at: { type: 'string', format: 'date-time', description: 'Defaults to now' }, heart_rate: { type: 'integer' }, device: { type: 'string', description: 'Where it came from' } } }, example: { weight: 80.4 } }, returns: 'BodyReading',
+		method: 'POST', path: '/body', name: 'log_body_weight', group: 'Body and metrics', summary: 'Log your weight, or up to 500 weigh-ins at once', status: 201,
+		about: 'weight_kg and weight_lb work too. A weigh-in with the same measured_at is updated, so a list can be sent again.',
+		body: { about: 'A weigh-in, or a list of them', schema: { oneOf: [{ type: 'object', required: ['weight'], properties: weighProps }, { type: 'array', maxItems: 500, items: { type: 'object', required: ['weight'], properties: weighProps } }] }, example: { weight: 80.4 } }, returns: 'BodyReading',
 		run: async (ctx) => {
-			const body = only(ctx.body, ['weight', 'measured_at', 'heart_rate', 'device'], '');
-			if (body.weight == null) throw invalid('weight is required', 'weight');
-			if (body.measured_at != null && Number.isNaN(Date.parse(body.measured_at))) throw invalid('measured_at is not a time', 'measured_at');
-			const kg = mass(body.weight, ctx.units, 'weight', 3);
-			if (kg < 20) throw invalid('weight is too low for a person', 'weight', 'Check the unit. Add ?units=lb or send "176 lb".');
-			return readingOut(await ctx.call('save_reading', { weight_kg: kg, measured_at: body.measured_at ? new Date(body.measured_at).toISOString() : null, heart_rate: body.heart_rate == null ? null : number(body.heart_rate, 'heart_rate', 20, 260, true), source: text(body.device, 'device', 40) ?? null }), ctx.units);
+			const { rows, many, at } = oneOrMany(ctx.body, Object.keys(weighProps), 500);
+			const saved: Json[] = await ctx.call('save_readings', { rows: rows.map((row, i) => {
+				if (row.weight == null) throw invalid(`${at(i)('weight')} is required`, at(i)('weight'));
+				if (many && row.measured_at == null) throw invalid(`${at(i)('measured_at')} is required in a list`, at(i)('measured_at'));
+				return weighIn(ctx, row, at(i));
+			}) });
+			const out = saved.map((row) => readingOut(row, ctx.units));
+			return many ? out : out[0];
 		}
+	},
+	{
+		method: 'PATCH', path: '/body/{id}', name: 'edit_body_weight', group: 'Body and metrics', summary: 'Correct a weigh-in', quiet: true,
+		body: { about: 'Only what changes', schema: { type: 'object', properties: weighProps }, example: { weight: 79.8 } }, returns: 'BodyReading',
+		run: async (ctx) => readingOut(await ctx.call('edit_reading', { id: uuid(ctx.params.id), ...weighIn(ctx, only(ctx.body, Object.keys(weighProps), ''), (name) => name) }), ctx.units)
 	},
 	{ method: 'DELETE', path: '/body/{id}', name: 'delete_body_weight', group: 'Body and metrics', summary: 'Delete a weigh-in', returns: 'Deleted', quiet: true, run: (ctx) => ctx.call('delete_reading', { id: uuid(ctx.params.id) }) },
 	{ method: 'GET', path: '/metrics', name: 'list_metrics', group: 'Body and metrics', summary: 'Your own metrics with their latest value', csv: true, returns: ['Metric'], run: async (ctx) => (await ctx.call('metrics')).map(metricOut) },
+	{
+		method: 'POST', path: '/metrics', name: 'create_metric', group: 'Body and metrics', summary: 'Add a metric with a unit and a target', status: 201, quiet: true, about: 'Not needed before logging. The first value creates it.',
+		body: { about: 'The metric', schema: { type: 'object', required: ['name'], properties: metricProps }, example: { name: 'Steps', target: 10000, lower_is_better: false } }, returns: 'Metric', run: async (ctx) => saveMetric(ctx, null)
+	},
+	{
+		method: 'PATCH', path: '/metrics/{metric}', name: 'edit_metric', group: 'Body and metrics', summary: 'Rename a metric, or change its unit or target', quiet: true, about: 'A target of null removes it.',
+		body: { about: 'Only what changes', schema: { type: 'object', properties: metricProps }, example: { target: 8 } }, returns: 'Metric', run: async (ctx) => saveMetric(ctx, await metricBy(ctx, ctx.params.metric))
+	},
+	{
+		method: 'DELETE', path: '/metrics/{metric}', name: 'delete_metric', group: 'Body and metrics', summary: 'Stop tracking a metric', returns: 'Deleted', quiet: true, about: 'It leaves the app together with its chart, as when you remove it there.',
+		run: async (ctx) => ctx.call('delete_metric', { id: (await metricBy(ctx, ctx.params.metric)).id })
+	},
 	{
 		method: 'GET', path: '/metrics/{metric}/entries', name: 'list_metric_entries', group: 'Body and metrics', summary: 'Values of one metric, newest first', paged: true, csv: true, query: [p.from, p.to], returns: ['MetricEntry'],
 		run: async (ctx) => (await ctx.list('metric_logs', { metric_id: (await metricBy(ctx, ctx.params.metric)).id, ...(await ctx.range()) }, (row) => row.log_date)).map(entryOut)
 	},
 	{
-		method: 'POST', path: '/metrics/{metric}/entries', name: 'log_metric', group: 'Body and metrics', summary: 'Log a value for a metric', status: 201, about: 'One value per day; a second one replaces the first. A new name creates the metric.',
-		body: { about: 'The value', schema: { type: 'object', required: ['value'], properties: { value: { type: 'number' }, date: { type: 'string', description: 'Defaults to today' }, unit: { type: 'string', description: 'Used when the metric is new. Up to 6 characters' } } }, example: { value: 8.5, unit: 'h' } }, returns: 'MetricEntry',
+		method: 'POST', path: '/metrics/{metric}/entries', name: 'log_metric', group: 'Body and metrics', summary: 'Log a value for a metric, or up to 500 at once', status: 201, about: 'One value per day; a second one replaces the first. A new name creates the metric.',
+		body: { about: 'The value, or a list of them', schema: { oneOf: [{ type: 'object', required: ['value'], properties: entryProps }, { type: 'array', maxItems: 500, items: { type: 'object', required: ['value', 'date'], properties: entryProps } }] }, example: { value: 8.5, unit: 'h' } }, returns: 'MetricEntry',
 		run: async (ctx) => {
-			const body = only(ctx.body, ['value', 'date', 'unit'], '');
-			const value = number(body.value, 'value', 0, 999999);
-			if (value <= 0) throw invalid('value must be above 0', 'value');
-			// The app stores names in capitals, 24 characters at most.
+			const { rows, many, at } = oneOrMany(ctx.body, Object.keys(entryProps), 500);
 			const id = /^[0-9a-f]{8}-/.test(ctx.params.metric);
-			const name = id ? ctx.params.metric : ctx.params.metric.toUpperCase().replace(/[^\w\s\-+%./]/g, '').trim().slice(0, 24);
-			if (!name) throw invalid('The metric needs a name', 'metric');
+			const name = id ? ctx.params.metric : metricName(ctx.params.metric, 'metric');
 			if (id) await metricBy(ctx, name);
-			return entryOut(await ctx.call('log_metric', { metric: name, unit: (text(body.unit, 'unit', 6) ?? '').toUpperCase(), date: await ctx.date(String(body.date ?? 'today'), 'date'), value }));
+			const list: Json[] = [];
+			for (const [i, row] of rows.entries()) {
+				const value = number(row.value, at(i)('value'), 0, 999999);
+				if (value <= 0) throw invalid(`${at(i)('value')} must be above 0`, at(i)('value'));
+				if (many && row.date == null) throw invalid(`${at(i)('date')} is required in a list`, at(i)('date'));
+				list.push({ value, date: await ctx.date(String(row.date ?? 'today'), at(i)('date')) });
+			}
+			const saved: Json[] = await ctx.call('log_metrics', { metric: name, unit: unitName(rows.find((row) => row.unit != null)?.unit) ?? '', rows: list });
+			const out = saved.map(entryOut);
+			return many ? out : out[0];
 		}
 	},
 	{
@@ -618,21 +681,51 @@ export const ROUTES: Route[] = [
 			return hookOut(hook);
 		}
 	},
+	{
+		method: 'PATCH', path: '/webhooks/{id}', name: 'edit_webhook', group: 'Stay in sync', summary: 'Pause a webhook, turn it back on or change its events', quiet: true, about: 'A webhook that failed too often is paused. "active": true starts it again.',
+		body: { about: 'Only what changes', schema: { type: 'object', properties: { active: { type: 'boolean' }, events: { type: 'array', items: { type: 'string', enum: eventTypes() }, description: 'Empty for all' } } }, example: { active: true } }, returns: 'Webhook',
+		run: async (ctx) => {
+			const body = only(ctx.body, ['active', 'events'], '');
+			if (body.events !== undefined) { if (!Array.isArray(body.events)) throw invalid('events must be a list', 'events'); checkTypes(body.events, 'events'); }
+			return hookOut(await ctx.call('edit_webhook', { id: uuid(ctx.params.id), ...(body.events !== undefined ? { events: body.events } : {}), ...(body.active !== undefined ? { active: flag(body.active, 'active') } : {}) }));
+		}
+	},
 	{ method: 'POST', path: '/webhooks/{id}/test', name: 'test_webhook', group: 'Stay in sync', summary: 'Send a test event', quiet: true, returns: null, run: (ctx) => ctx.call('test_webhook', { id: uuid(ctx.params.id) }) },
 	{ method: 'DELETE', path: '/webhooks/{id}', name: 'delete_webhook', group: 'Stay in sync', summary: 'Stop a webhook', quiet: true, returns: 'Deleted', run: (ctx) => ctx.call('delete_webhook', { id: uuid(ctx.params.id) }) },
 	/* ---------------- everything ---------------- */
 	{
 		method: 'GET', path: '/me', name: 'get_account', group: 'Account', summary: 'Who this key belongs to and what it may do', returns: 'Account', quiet: true,
+		run: accountOut
+	},
+	{
+		method: 'PATCH', path: '/me', name: 'edit_account', group: 'Account', summary: 'Change your weekly goal, units, week start or body profile', quiet: true, about: 'Null clears a profile field.',
+		body: { about: 'Only what changes', schema: { type: 'object', properties: accountProps }, example: { weekly_goal: 4, profile: { height_cm: 178 } } }, returns: 'Account',
 		run: async (ctx) => {
-			const account = await ctx.account();
-			const prefs = readPreferences(account?.preferences);
-			const profile = account?.profile;
-			return {
-				username: account?.username ?? null, created_at: account?.created_at ? new Date(account.created_at).toISOString() : null, units: prefs.load_units, weekly_goal: prefs.weekly_goal, week_starts_on: WEEKDAYS[prefs.week_starts_on],
-				time_zone: await ctx.timeZone(), today: await ctx.today(),
-				profile: profile ? { height_cm: profile.height_cm == null ? null : Number(profile.height_cm), sex: profile.sex ?? null, date_of_birth: profile.date_of_birth ?? null, activity: profile.activity ?? null } : null,
-				key: ctx.key ? { name: ctx.key.name, can_write: ctx.key.can_write, expires_at: ctx.key.expires_at ? new Date(ctx.key.expires_at).toISOString() : null, remaining: ctx.key.remaining } : null
+			const body = only(ctx.body, Object.keys(accountProps), '');
+			const pick = <T>(value: unknown, choices: readonly T[], at: string): T => {
+				const found = choices.find((item) => String(item).toLowerCase() === String(value).toLowerCase());
+				if (found === undefined) throw invalid(`${at} must be ${choices.join(', ')}`, at);
+				return found;
 			};
+			const preferences: Json = {};
+			if (body.units !== undefined) preferences.load_units = pick(body.units, ['kg', 'lb'], 'units');
+			if (body.weekly_goal !== undefined) preferences.weekly_goal = number(body.weekly_goal, 'weekly_goal', 1, 7, true);
+			if (body.week_starts_on !== undefined) preferences.week_starts_on = WEEKDAYS.indexOf(pick(body.week_starts_on, ['Sunday', 'Monday'], 'week_starts_on'));
+			let profile: Json | null = null;
+			if (body.profile !== undefined) {
+				const row = only(body.profile, Object.keys(accountProps.profile.properties), 'profile');
+				profile = {};
+				if (row.height_cm !== undefined) profile.height_cm = row.height_cm === null ? null : number(row.height_cm, 'profile.height_cm', 30, 280);
+				if (row.sex !== undefined) profile.sex = row.sex === null ? null : pick(row.sex, SEXES, 'profile.sex');
+				if (row.activity !== undefined) profile.activity = row.activity === null ? null : pick(row.activity, ACTIVITY, 'profile.activity');
+				if (row.date_of_birth !== undefined) {
+					if (row.date_of_birth !== null && (!parseDateStr(String(row.date_of_birth)) || row.date_of_birth < '1900-01-01' || row.date_of_birth > await ctx.today())) throw invalid('profile.date_of_birth is not a past date', 'profile.date_of_birth', 'Use YYYY-MM-DD.');
+					profile.date_of_birth = row.date_of_birth;
+				}
+			}
+			await ctx.call('edit_account', { ...(Object.keys(preferences).length ? { preferences } : {}), ...(profile ? { profile } : {}) });
+			ctx.forgetAccount();
+			return accountOut(ctx);
 		}
 	},
 	{
@@ -673,12 +766,16 @@ export const ROUTES: Route[] = [
 ];
 
 /* ---- small pieces the table uses ---- */
-export function eventTypes() { return ['workout.completed', 'workout.started', 'workout.updated', 'workout.skipped', 'workout.deleted', 'body.logged', 'metric.logged']; }
+export function eventTypes() { return ['workout.completed', 'workout.started', 'workout.updated', 'workout.skipped', 'workout.deleted', 'body.logged', 'body.updated', 'body.deleted', 'metric.logged', 'metric.deleted']; }
 function checkTypes(types: unknown[], param: string) {
 	const wrong = types.find((type) => !eventTypes().includes(String(type)));
 	if (wrong !== undefined) throw invalid(`Unknown event "${wrong}"`, param, `Expected: ${eventTypes().join(', ')}.`);
 }
 export function limitOf(value: string | undefined): number { return value === undefined ? 50 : number(value, 'limit', 1, 500, true); }
+function flag(value: unknown, at: string): boolean {
+	if (typeof value !== 'boolean') throw invalid(`${at} must be true or false`, at);
+	return value;
+}
 function uuid(value: string): string {
 	if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw missing('There is nothing with this id');
 	return value;
@@ -694,6 +791,16 @@ function exerciseProps(): Json {
 function exerciseFields(row: Json, ctx: Context): Json {
 	const out = exerciseOut(row as any, ctx.units);
 	return { sets: out.sets || 3, ...(out.kind === 'time' ? { seconds: out.seconds || 30 } : { reps: out.reps_max ? `${out.reps}-${out.reps_max}` : out.reps || 8, ...(out.weight != null ? { weight: out.weight } : {}) }), increment: out.increment, rest_seconds: out.rest_seconds, ...(out.note ? { note: out.note } : {}) };
+}
+const OVERRIDABLE = ['target_sets', 'target_reps', 'target_reps_max', 'target_minutes', 'target_seconds', 'rest_minutes', 'rest_seconds', 'increment', 'current_weight'];
+/** The stored columns behind the fields that were sent, and no others. */
+function exerciseChange(ctx: Context, row: Json, body: Json, at: string): Json {
+	const timed = row.exercise_type === 'time';
+	if (timed ? body.reps != null || body.weight != null : body.seconds != null) throw invalid(`${row.name} is ${timed ? 'timed. Send seconds' : 'counted in reps. Send reps and weight'}`, at || undefined);
+	const next = plannedRow(ctx, { ...exerciseFields(row, ctx), ...body, name: body.name ?? row.name }, at);
+	const columns: Record<string, string[]> = { name: ['name'], sets: ['target_sets'], reps: ['target_reps', 'target_reps_max'], seconds: ['target_minutes', 'target_seconds'], weight: ['current_weight'], increment: ['increment'], rest_seconds: ['rest_minutes', 'rest_seconds'], note: ['notes'] };
+	// Converting units back and forth must not nudge a load the caller did not mention.
+	return Object.fromEntries(Object.keys(body).flatMap((field) => columns[field] ?? []).map((column) => [column, next[column]]));
 }
 /** A library row from {name, sets, reps, weight, rest_seconds…}. */
 function plannedRow(ctx: Context, row: Json, at: string, library: Json[] = []): Json {
@@ -745,5 +852,139 @@ async function createRoutine(ctx: Context) {
 	await ctx.call('create_routine', { id, name, mode: length ? 'cycle' : 'weekly', anchor: body.start_date ? await ctx.date(String(body.start_date), 'start_date') : await ctx.today(), days, templates, exercises, activate: body.activate === true });
 	const all: Plan = await ctx.call('routines', { id });
 	return routineOut(all.routines[0], all, ctx.units);
+}
+/** Fields of a weigh-in that were sent, in the units they are stored in. */
+function weighIn(ctx: Context, row: Json, at: (name: string) => string): Json {
+	const out: Json = {};
+	if (row.weight != null) {
+		out.weight_kg = mass(row.weight, ctx.units, at('weight'), 3);
+		if (out.weight_kg < 20) throw invalid(`${at('weight')} is too low for a person`, at('weight'), 'Check the unit. Add ?units=lb or send "176 lb".');
+	}
+	if (row.measured_at != null) {
+		const time = Date.parse(row.measured_at);
+		if (Number.isNaN(time)) throw invalid(`${at('measured_at')} is not a time`, at('measured_at'), 'Use a timestamp such as 2026-12-01T07:00:00Z.');
+		if (time > ctx.clock() + 86_400_000) throw invalid(`${at('measured_at')} is in the future`, at('measured_at'));
+		out.measured_at = new Date(time).toISOString();
+	}
+	if (row.heart_rate !== undefined) out.heart_rate = row.heart_rate === null ? null : number(row.heart_rate, at('heart_rate'), 20, 260, true);
+	if (row.device !== undefined) out.source = text(row.device, at('device'), 40) ?? null;
+	return out;
+}
+/** The app keeps metric names in capitals, 24 characters at most. */
+function metricName(value: unknown, at: string): string {
+	const name = String(value ?? '').toUpperCase().replace(/[^\p{L}\p{N}_\s\-+%./]/gu, '').trim().slice(0, 24).trim();
+	if (!name) throw invalid('The metric needs a name', at);
+	return name;
+}
+const unitName = (value: unknown) => text(value, 'unit', 6)?.toUpperCase();
+async function saveMetric(ctx: Context, held: Json | null) {
+	const body = only(ctx.body, Object.keys(metricProps), '');
+	const target = body.target == null ? null : number(body.target, 'target', 0, 999999);
+	if (target === 0) throw invalid('target must be above 0', 'target', 'Send null to remove it.');
+	return metricOut({ ...await ctx.call('save_metric', {
+		...(held ? { id: held.id } : {}), ...(!held || body.name !== undefined ? { name: metricName(body.name, 'name') } : {}), ...(body.unit !== undefined ? { unit: unitName(body.unit) ?? '' } : {}),
+		...(body.target !== undefined ? { target } : {}), ...(body.lower_is_better !== undefined ? { lower_is_better: flag(body.lower_is_better, 'lower_is_better') } : {})
+	}), latest: held?.latest ?? null });
+}
+async function accountOut(ctx: Context) {
+	const account = await ctx.account();
+	const prefs = readPreferences(account?.preferences);
+	const profile = account?.profile;
+	return {
+		username: account?.username ?? null, created_at: account?.created_at ? new Date(account.created_at).toISOString() : null, units: prefs.load_units, weekly_goal: prefs.weekly_goal, week_starts_on: WEEKDAYS[prefs.week_starts_on],
+		time_zone: await ctx.timeZone(), today: await ctx.today(),
+		profile: profile ? { height_cm: profile.height_cm == null ? null : Number(profile.height_cm), sex: profile.sex ?? null, date_of_birth: profile.date_of_birth ?? null, activity: profile.activity ?? null } : null,
+		key: ctx.key ? { name: ctx.key.name, can_write: ctx.key.can_write, expires_at: ctx.key.expires_at ? new Date(ctx.key.expires_at).toISOString() : null, remaining: ctx.key.remaining } : null
+	};
+}
+/** Lay the changes over the stored routine and send back only the workouts and exercises that differ. */
+async function editRoutine(ctx: Context) {
+	const body = only(ctx.body, ['name', 'activate', 'cycle_length', 'start_date', 'workouts'], '');
+	const all = await plan(ctx, false);
+	const routine = await routineBy(ctx, ctx.params.routine, all);
+	if (!routine.owned) throw new ApiError(403, 'not_owned', 'You follow this routine but do not own it', 'Copy it in the app to get your own version.');
+	const stored = all.templates.filter((row) => row.routine_id === routine.id);
+	const byId = new Map(all.exercises.map((row) => [row.id, row as Json]));
+	const library: Json[] = await ctx.call('exercises');
+
+	// The days as they are now, resized when the plan changes shape.
+	const wasCycle = routine.schedule_mode === 'cycle';
+	const length = body.cycle_length === undefined ? (wasCycle ? routine.cycle_length : null) : body.cycle_length === null ? null : number(body.cycle_length, 'cycle_length', 1, 28, true);
+	const now: (string | null)[] = wasCycle ? Array.from({ length: routine.cycle_length }, (_, i) => routine.cycle_slots?.[i] ?? null) : Array.from({ length: 7 }, (_, i) => all.week.find((row) => row.routine_id === routine.id && row.day_of_week === i)?.template_id ?? null);
+	const days = (length !== null) === wasCycle ? Array.from({ length: length ?? 7 }, (_, i) => now[i] ?? null) : Array.from({ length: length ?? 7 }, () => null as string | null);
+	if (body.start_date != null && length === null) throw invalid('start_date only applies to a rotating plan', 'start_date', 'Send cycle_length as well.');
+
+	if (body.workouts !== undefined && (!Array.isArray(body.workouts) || body.workouts.length > 28)) throw invalid('workouts must be a list of at most 28', 'workouts');
+	const changed: Json[] = [], created: Json[] = [], edited: Json[] = [], removed: string[] = [];
+	const claimed = new Map<number, string>();
+	const seen = new Set<string>();
+	let order = Math.max(-1, ...stored.map((row) => row.display_order ?? 0));
+	(body.workouts ?? []).forEach((raw: unknown, i: number) => {
+		const at = `workouts[${i}]`;
+		const row = only(raw, ['name', 'new_name', 'remove', 'days', 'exercises'], at);
+		const name = text(row.name, `${at}.name`, 40, true)!;
+		const held = stored.find((item) => item.id === name.toLowerCase()) ?? stored.find((item) => item.name.trim().toLowerCase() === name.toLowerCase());
+		const key = held?.id ?? name.toLowerCase();
+		if (seen.has(key)) throw invalid(`${name} is listed twice`, `${at}.name`);
+		seen.add(key);
+		if (row.remove === true) {
+			if (!held) throw missing(`This routine has no workout called "${name}"`, `It has ${stored.map((item) => item.name).join(', ')}.`);
+			removed.push(held.id);
+			days.forEach((id, day) => { if (id === held.id) days[day] = null; });
+			return;
+		}
+		if (!held && row.exercises === undefined) throw invalid(`This routine has no workout called "${name}"`, `${at}.name`, `Send exercises to add it. The routine has ${stored.map((item) => item.name).join(', ')}.`);
+		const id = held?.id ?? crypto.randomUUID();
+		const template: Json = held ? { id, name: held.name, display_order: held.display_order, exercise_ids: held.exercise_ids ?? [], exercise_overrides: held.exercise_overrides ?? {}, superset_with_next: held.superset_with_next ?? [] }
+			: { id, name, color: (242 + ++order * 47) % 256, icon: 1, display_order: order, exercise_ids: [], exercise_overrides: {}, superset_with_next: [] };
+		if (row.new_name !== undefined) template.name = text(row.new_name, `${at}.new_name`, 40, true)!;
+		if (row.exercises !== undefined) {
+			if (!Array.isArray(row.exercises) || !row.exercises.length || row.exercises.length > 50) throw invalid(`${at}.exercises needs between 1 and 50 exercises`, `${at}.exercises`);
+			const here = (held?.exercise_ids ?? []).flatMap((ref: string) => byId.get(ref) ?? []) as Json[];
+			const overrides: Json = {}, ids: string[] = [], links: string[] = [];
+			row.exercises.forEach((entry: unknown, j: number) => {
+				const place = `${at}.exercises[${j}]`;
+				const wanted = typeof entry === 'string' ? { name: entry } as Json : only(entry, [...Object.keys(exerciseProps()), 'superset_with_next'], place);
+				const ref = text(wanted.name, `${place}.name`, 40, true)!;
+				const own = findExercise(ref, here.filter((item) => !ids.includes(item.id)) as { id: string; name: string }[]) as Json | null;
+				if (!own) {
+					const fresh = plannedRow(ctx, wanted, place, library);
+					created.push(fresh);
+					ids.push(fresh.id);
+				} else {
+					ids.push(own.id);
+					const special = held!.exercise_overrides?.[own.id];
+					const { name: _, superset_with_next: __, ...fields } = wanted;
+					const change = Object.keys(fields).length ? exerciseChange(ctx, applyExerciseOverride(own as any, special), fields, place) : null;
+					// A day with its own targets keeps them apart from the other days.
+					if (special) overrides[own.id] = change ? { ...special, ...Object.fromEntries(Object.entries(change).filter(([field]) => OVERRIDABLE.includes(field)).map(([field, value]) => [field, value ?? 0])) } : special;
+					const base = change && (special ? ('notes' in change ? { notes: change.notes } : null) : change);
+					if (base) edited.push({ id: own.id, ...base });
+				}
+				if (wanted.superset_with_next === undefined ? !!own && (held!.superset_with_next ?? []).includes(own.id) : flag(wanted.superset_with_next, `${place}.superset_with_next`)) links.push(ids[ids.length - 1]);
+			});
+			Object.assign(template, { exercise_ids: ids, exercise_overrides: overrides, superset_with_next: links.filter((link) => link !== ids[ids.length - 1]) });
+		}
+		if (row.new_name !== undefined || row.exercises !== undefined) changed.push(template);
+		if (row.days !== undefined) {
+			if (!Array.isArray(row.days)) throw invalid(`${at}.days must be a list`, `${at}.days`);
+			days.forEach((held, day) => { if (held === id) days[day] = null; });
+			for (const day of row.days) {
+				const index = length ? Number(day) - 1 : DAY_KEYS[String(day).trim().toLowerCase()];
+				if (!Number.isInteger(index) || index < 0 || index >= days.length) throw invalid(`${at}.days: "${day}" is not a day`, `${at}.days`, length ? `Use numbers from 1 to ${length}.` : 'Use weekday names such as monday.');
+				if (claimed.has(index)) throw invalid(`Two workouts share ${length ? `day ${day}` : WEEKDAYS[index]}`, `${at}.days`);
+				claimed.set(index, id);
+			}
+		}
+	});
+	claimed.forEach((id, index) => { days[index] = id; });
+	const moved = (length !== null) !== wasCycle || days.length !== now.length || days.some((id, i) => id !== now[i]) || body.start_date != null;
+	await ctx.call('edit_routine', {
+		id: routine.id, ...(body.name !== undefined ? { name: text(body.name, 'name', 40, true) } : {}), new_exercises: created, exercises: edited, workouts: changed, remove: removed,
+		...(moved ? { days, mode: length ? 'cycle' : 'weekly', anchor: body.start_date != null ? await ctx.date(String(body.start_date), 'start_date') : wasCycle ? routine.cycle_anchor_date : await ctx.today() } : {}),
+		...(body.activate !== undefined && flag(body.activate, 'activate') ? { activate: true } : {})
+	});
+	const after: Plan = await ctx.call('routines', { id: routine.id });
+	return routineOut(after.routines[0], after, ctx.units);
 }
 export type { Node };

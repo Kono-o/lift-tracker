@@ -14,7 +14,7 @@ export function openapi(server: string) {
 		const data = name ? { $ref: '#/components/schemas/' + name } : { type: 'object' };
 		const envelope = route.name === 'export_all' ? { type: 'object' } : {
 			type: 'object', required: ['data', 'units'], properties: {
-				data: list ? { type: 'array', items: data } : route.name === 'log_workout' ? { description: 'A list when a list was sent', oneOf: [data, { type: 'array', items: data }] } : data,
+				data: list ? { type: 'array', items: data } : route.body?.schema.oneOf ? { description: 'A list when a list was sent', oneOf: [data, { type: 'array', items: data }] } : data,
 				...(route.paged || route.name === 'list_events' ? { next: { type: ['string', 'null'], description: 'Address of the next page, or null' } } : {}), units: { type: 'string', enum: ['kg', 'lb'] },
 				...(route.name === 'list_events' ? { cursor: { type: 'integer', description: 'Pass as after next time' } } : {}), ...(route.name === 'create_webhook' ? { secret: { type: 'string', description: 'Shown once. Verifies signatures' } } : {}),
 				...(['log_workout', 'log_sets', 'edit_workout', 'replace_workout'].includes(route.name) ? { created_exercises: { type: 'array', items: { type: 'string' }, description: 'Exercises that were new' } } : {})

@@ -11,11 +11,50 @@ type Json = Record<string, any>;
 const KINDS: Record<string, SetKind> = { working: 'working', work: 'working', normal: 'working', warmup: 'warmup', 'warm-up': 'warmup', w: 'warmup', drop: 'drop', dropset: 'drop', d: 'drop', failure: 'failure', fail: 'failure', f: 'failure' };
 const SET_LIMIT = 24;
 
+/** Edits needed to turn one word into the other. Two swapped letters are one edit. */
+function distance(a: string, b: string): number {
+	const rows = [Array.from({ length: b.length + 1 }, (_, i) => i)];
+	for (let i = 1; i <= a.length; i++) {
+		rows[i] = [i];
+		for (let j = 1; j <= b.length; j++) {
+			const swapped = i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1];
+			rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1), swapped ? rows[i - 2][j - 2] + 1 : Infinity);
+		}
+	}
+	return rows[a.length][b.length];
+}
+/** The name someone probably meant, or null. */
+export function closest(word: string, names: readonly string[]): string | null {
+	if (word.length > 60) return null;
+	const wanted = word.toLowerCase();
+	const [best] = names.map((name) => ({ name, off: distance(wanted, name.toLowerCase()) })).sort((a, b) => a.off - b.off);
+	return best && best.off <= Math.max(1, Math.floor(wanted.length / 3)) ? best.name : null;
+}
 /** Typos should be told, not ignored. */
 export function only(value: unknown, allowed: string[], at: string): Json {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid(`${at || 'The body'} must be an object`, at || undefined);
-	for (const key of Object.keys(value)) if (!allowed.includes(key)) throw invalid(`Unknown field ${at ? at + '.' : ''}${key}`, at ? `${at}.${key}` : key, `Expected: ${allowed.join(', ')}.`);
-	return value as Json;
+	const row: Json = { ...value };
+	const place = (key: string) => at ? `${at}.${key}` : key;
+	// weight_kg and weight_lb say the unit in the name, which many tools do.
+	if (allowed.includes('weight')) for (const unit of ['kg', 'lb']) {
+		const key = `weight_${unit}`;
+		if (!(key in row)) continue;
+		if (row.weight != null) throw invalid(`Send either ${place('weight')} or ${place(key)}`, place(key));
+		row.weight = row[key] == null ? null : `${number(row[key], place(key), 0, 1200)} ${unit}`;
+		delete row[key];
+	}
+	for (const key of Object.keys(row)) if (!allowed.includes(key)) {
+		const meant = closest(key, allowed);
+		throw invalid(`Unknown field ${place(key)}`, place(key), `${meant ? `Did you mean ${meant}? ` : ''}Expected: ${allowed.join(', ')}.`);
+	}
+	return row;
+}
+/** One object or a list of up to `max`, told apart for the answer. */
+export function oneOrMany(value: unknown, fields: string[], max: number): { rows: Json[]; many: boolean; at: (i: number) => (name: string) => string } {
+	const many = Array.isArray(value);
+	const list: unknown[] = many ? value as unknown[] : [value];
+	if (!list.length || list.length > max) throw invalid(`Send between 1 and ${max} at once`);
+	return { rows: list.map((row, i) => only(row, fields, many ? `[${i}]` : '')), many, at: (i) => (name) => many ? `[${i}].${name}` : name };
 }
 export function text(value: unknown, at: string, max: number, required = false): string | undefined {
 	if (value == null || value === '') { if (required) throw invalid(`${at} is required`, at); return undefined; }

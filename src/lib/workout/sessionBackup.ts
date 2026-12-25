@@ -10,6 +10,7 @@
  * crosses midnight keeps writing to that day (see `resolveBackup`).
  */
 import { addDays, parseDateStr } from '$lib/dates';
+import type { SessionDetail } from './detail';
 
 export const ACTIVE_SESSION_STORAGE_KEY = 'lift-tracker:active-session';
 export const ACTIVE_SESSION_BACKUP_VERSION = 3;
@@ -56,6 +57,8 @@ export type ActiveSessionBackup = {
 	templateName?: string;
 	trackedReps: Record<string, number>;
 	weights?: Record<string, number>;
+	/** Per-set loads, swaps, trims and notes. Read it with `readDetail`. */
+	detail?: SessionDetail;
 	unsynced?: boolean;
 	revision?: number;
 	noticeAck?: string;

@@ -7,7 +7,7 @@ try {
   await db.exec(`create role anon; create role authenticated; create role service_role;
     create schema auth;
     create table auth.users(id uuid primary key default gen_random_uuid(), email text, encrypted_password text, raw_user_meta_data jsonb);
-    create function auth.uid() returns uuid language sql as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;
+    create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     grant usage on schema auth to authenticated;`);
   // SETUP lets a release be rehearsed against an older schema dump.
   const setup = await readFile(process.env.SETUP ?? 'supabase/setup.sql','utf8');
@@ -28,7 +28,7 @@ try {
   await db.exec('drop table public.profile_shares cascade;');
   await db.exec(migration);
   for (const file of ['20261218000000_session_integrity','20261218010000_program_import',
-    '20261225000000_set_detail_and_records']) {
+    '20261225000000_set_detail_and_records','20261226000000_api_access']) {
     await db.exec(await readFile('supabase/migrations/'+file+'.sql','utf8'));
   }
   // A new install and an upgraded one must end up identical.
@@ -176,6 +176,155 @@ try {
   await assert.rejects(sql(`insert into profile_shares(user_id) values ('${id}')`), /row-level security/);
   await db.exec(`set request.jwt.claim.sub = '${id}'; delete from profile_shares;`);
   assert.equal(await profile(),null);
+  await db.exec('reset role');
+  await apiChecks(id, tpl, bench);
   console.log('Database checks passed');
 } catch(e) {console.error(e.message, e.where, e.position, e.detail);process.exitCode=1}
 finally {await db.close()}
+
+
+/** Keys, the change feed, webhooks and every action behind /api/v2. */
+async function apiChecks(id, tpl, bench) {
+  const as = role => db.exec('reset role; set role '+role);
+  // Stand-in for pg_net: remembers requests, answers when told to.
+  await db.exec(`create schema net; create table net._http_response(id bigint primary key, status_code int, error_msg text, timed_out bool);
+    create table net.sent(id bigserial primary key, url text, body jsonb, headers jsonb);
+    create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 1000)
+      returns bigint language sql as 'insert into net.sent(url,body,headers) values ($1,$2,$4) returning id'`);
+  await as('authenticated');
+  const make = async (write, extra='') => (await sql(`select create_api_key('Script',${write},'Europe/Berlin'${extra}) k`)).k;
+  const read = await make(false), write = await make(true);
+  assert.match(read.key,/^lt_[0-9a-f]{64}$/);
+  assert.equal(read.key_hash,undefined);
+  assert.equal(read.hint,read.key.slice(-4));
+  await assert.rejects(sql('select key_hash from api_keys'),/permission denied/);
+  await assert.rejects(sql('select * from api_events'),/permission denied/);
+  await assert.rejects(sql(`insert into api_keys(user_id,name,hint,key_hash) values ('${id}','x','x','x')`),/permission denied/);
+  assert.equal((await sql('select count(id)::int n from api_keys')).n,2);
+  // From here on nobody is signed in. Only the key says who is asking.
+  await db.exec(`set request.jwt.claim.sub = ''`);
+  await as('anon');
+  const call = async (action,args={},key=write.key) => (await db.query('select api($1,$2,$3) r',[action,JSON.stringify(args),key])).rows[0].r;
+  const refused = async (code,...args) => assert.rejects(call(...args),e=>{assert.equal(e.code,code,e.message);return true;});
+  await assert.rejects(sql(`select api_put_workout('${id}','{}')`),/permission denied/);
+  await assert.rejects(sql(`select emit_api_event('${id}','x','{}',false)`),/permission denied/);
+  await refused('PT401','account',{},null);
+  await refused('PT401','account',{},'lt_nope');
+  await refused('PT403','put_workout',{},read.key);
+  await refused('PT403','delete_routine',{id:tpl},read.key);
+  await refused('PT404','mystery');
+  const me = await call('account',{},read.key);
+  assert.equal(me.data.username,'lifter');
+  assert.equal(me.key.time_zone,'Europe/Berlin');
+  assert.equal((await call('exercises',{},read.key)).data.some(e=>e.id===bench),true);
+
+  const hook = (await call('create_webhook',{url:'https://example.com/hook',events:['workout.completed']})).data;
+  assert.match(hook.secret,/^whsec_/);
+  for (const url of ['http://example.com','https://127.0.0.1/x','https://localhost/x','https://db.internal/x','https://user@example.com/x','https://example.com:8443/','https://[::1]/'])
+    await refused('PT422','create_webhook',{url});
+  const chat = (await call('create_webhook',{url:'https://discord.com/api/webhooks/1/abc'})).data;
+  const press = crypto.randomUUID();
+  const day = (await sql("select (current_date-4)::text d")).d;
+  const put = (over={}) => call('put_workout',{date:day,mode:'create',name:'Push',duration_seconds:1800,notes:'Quick',request:'r1',
+    new_exercises:[{id:press,name:'Dip',exercise_type:'reps',target_sets:2,target_reps:8,current_weight:10}],
+    exercises:[{exercise_id:press,name:'Dip',exercise_type:'reps',target_sets:2,target_reps:8,weight_before:10,sets:[{reps_completed:8,weight:10},{reps_completed:9,weight:10,rir:1}]}],...over});
+  const saved = (await put()).data;
+  assert.equal(saved.replayed,false);
+  assert.equal(saved.workout.performance_snapshot.total_volume_kg,170);
+  assert.equal(saved.workout.workout_snapshot.amended,undefined);
+  assert.equal((await put()).data.replayed,true,'the same request twice is one workout');
+  await refused('PT409','put_workout',{date:day,mode:'create',request:'r2',exercises:[]});
+  await assert.rejects(put({mode:'replace',request:'r3',new_exercises:[],exercises:[{exercise_id:crypto.randomUUID(),sets:[]}]}),/Exercise not found/);
+  await assert.rejects(put({mode:'replace',request:'r3',new_exercises:[],expected:'2020-01-01'}),/changed while/);
+  const best = async () => (await call('bests')).data.find(row=>row.exercise_id===press);
+  assert.equal((await best()).best_reps,9);
+  const again = (await put({mode:'replace',request:'r3',new_exercises:[],exercises:[{exercise_id:press,name:'Dip',exercise_type:'reps',target_sets:1,weight_before:10,sets:[{reps_completed:5,weight:12.5}]}]})).data;
+  assert.equal(again.workout.performance_snapshot.total_sets,1);
+  assert.deepEqual([(await best()).best_weight,(await best()).best_reps],[12.5,5],'records follow the correction');
+  const feed = (await call('events',{after:0})).data.filter(e=>e.data.date===day);
+  assert.deepEqual(feed.map(e=>e.type),['workout.completed','workout.updated']);
+  assert.match(feed[0].message,/^Push done: 2 sets, 170 kg in 30 min/);
+
+  await as('postgres');
+  const sent = async url => (await db.query('select * from net.sent where url=$1 order by id',[url])).rows;
+  let posts = await sent(hook.url);
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].body.data.date,day);
+  const h = posts[0].headers;
+  const { createHmac } = await import('node:crypto');
+  const text = (await sql(`select body::text t from net.sent where id=${posts[0].id}`)).t;
+  assert.equal(h['webhook-signature'],'v1,'+createHmac('sha256',Buffer.from(hook.secret.slice(6),'base64'))
+    .update(`${h['webhook-id']}.${h['webhook-timestamp']}.${text}`).digest('base64'),'signature follows the Standard Webhooks scheme');
+  assert.deepEqual(Object.keys((await sent(chat.url))[0].body),['content']);
+  // A failure is retried later, a success settles it.
+  await db.exec(`insert into net._http_response values (${posts[0].id},500,null,false); select deliver_webhooks();`);
+  assert.equal((await sent(hook.url)).length,1,'waits before trying again');
+  assert.equal((await sql(`select last_status from api_webhooks where id='${hook.id}'`)).last_status,500);
+  await db.exec(`update api_deliveries set next_at=now(); select deliver_webhooks();`);
+  posts = await sent(hook.url);
+  assert.equal(posts.length,2);
+  await db.exec(`insert into net._http_response values (${posts[1].id},204,null,false); select deliver_webhooks();`);
+  assert.equal((await sql(`select count(*)::int n from api_deliveries where webhook_id='${hook.id}'`)).n,0);
+  assert.equal((await sql(`select last_status from api_webhooks where id='${hook.id}'`)).last_status,204);
+  await as('anon');
+  assert.equal((await call('test_webhook',{id:hook.id})).data.sent,true);
+  await call('delete_webhook',{id:hook.id});
+  assert.equal((await call('webhooks')).data.length,1);
+  assert.equal((await call('webhooks')).data[0].secret,undefined,'the secret is shown once');
+
+  assert.equal((await call('workouts',{statuses:[0],exercise:'dip'})).data.length,1);
+  assert.equal((await call('workouts',{statuses:[0],updated_since:'2999-01-01'})).data.length,0);
+  const pages = (await call('workouts',{limit:1,ascending:true})).data;
+  assert.equal((await call('workouts',{limit:1,ascending:true,after:pages[0].workout_date})).data[0].workout_date>pages[0].workout_date,true);
+  assert.equal((await call('save_exercise',{id:press,current_weight:20,increment:1})).data.current_weight,20);
+  await refused('PT422','save_exercise',{id:press,current_weight:900});
+  await refused('PT404','save_exercise',{id:crypto.randomUUID(),current_weight:9});
+  const lb = (await call('save_reading',{weight_kg:80.5})).data;
+  assert.equal((await call('readings')).data[0].id,lb.id);
+  await call('delete_reading',{id:lb.id});
+  await call('log_metric',{metric:'WATER',unit:'L',date:day,value:2});
+  await call('log_metric',{metric:'water',date:day,value:3});
+  const [water] = (await call('metrics')).data;
+  assert.deepEqual([water.name,water.unit,water.latest.value],['WATER','L',3]);
+  assert.equal((await call('metric_logs',{metric_id:water.id})).data.length,1);
+  const plan = crypto.randomUUID(), wid = crypto.randomUUID(), sid = crypto.randomUUID();
+  await call('create_routine',{id:plan,name:'Bot plan',mode:'weekly',activate:true,anchor:day,exercises:[{id:sid,name:'Squat',exercise_type:'reps',target_sets:3,target_reps:5,rest_minutes:2,rest_seconds:0,increment:2.5}],
+    templates:[{id:wid,name:'Legs',color:1,icon:1,display_order:0,exercise_ids:[sid],exercise_overrides:{},superset_with_next:[]}],days:[null,wid,null,null,wid,null,null]});
+  const active = (await call('routines',{active:true})).data;
+  assert.deepEqual([active.routines.length,active.routines[0].name,active.templates.length,active.exercises.length,active.schedule.filter(d=>d.template_id===wid).length],[1,'Bot plan',1,1,2]);
+  await call('delete_routine',{id:plan});
+  await call('delete_workout',{date:day});
+  assert.equal(await best(),undefined);
+  await refused('PT404','delete_workout',{date:day});
+  await call('delete_exercise',{id:press});
+
+  // Another account sees none of it, with or without the ids.
+  await as('postgres');
+  const other = (await sql(`insert into auth.users(email,encrypted_password,raw_user_meta_data) values ('lt_other@example.com','hash','{"username":"other"}') returning id`)).id;
+  await db.exec(`set request.jwt.claim.sub='${other}'`);
+  await as('authenticated');
+  assert.equal((await sql('select count(id)::int n from api_keys')).n,0);
+  const theirs = (await make(true)).key;
+  await db.exec(`set request.jwt.claim.sub=''`);
+  await as('anon');
+  for (const [action,args] of [['save_exercise',{id:bench,current_weight:1}],['delete_exercise',{id:bench}],['delete_webhook',{id:chat.id}],['test_webhook',{id:chat.id}]]) await refused('PT404',action,args,theirs);
+  assert.deepEqual((await call('workouts',{},theirs)).data,[]);
+  assert.deepEqual((await call('events',{after:0},theirs)).data,[]);
+  assert.deepEqual((await call('routines',{},theirs)).data.routines,[]);
+  await assert.rejects(call('put_workout',{date:day,mode:'create',request:'x',name:'Theft',duration_seconds:60,exercises:[{exercise_id:bench,sets:[]}]},theirs));
+
+  // Limits, expiry, deletion.
+  await as('postgres');
+  await db.exec(`update api_keys set window_calls=300, window_started_at=now() where hint='${read.hint}'`);
+  await as('anon');
+  await refused('PT429','account',{},read.key);
+  await as('postgres');
+  await db.exec(`update api_keys set window_calls=0, expires_at=now()-interval '1 day' where hint='${read.hint}'`);
+  await as('anon');
+  await refused('PT401','account',{},read.key);
+  await as('postgres');
+  await db.exec(`set request.jwt.claim.sub='${id}'; insert into body_readings(user_id,measured_at,weight_kg) values ('${id}',now(),80)`);
+  await db.exec(`delete from auth.users where id='${id}'`);
+  assert.equal((await sql(`select count(*)::int n from api_events where user_id='${id}'`)).n,0);
+  assert.equal((await sql(`select count(*)::int n from api_keys where user_id='${id}'`)).n,0);
+}

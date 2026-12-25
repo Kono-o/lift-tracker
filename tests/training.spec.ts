@@ -42,8 +42,10 @@ test('phone session, large set count, interrupted save and local recovery',async
   await expect(page.getByRole("progressbar",{name:"Sets completed"})).toHaveAttribute("aria-valuenow","2");
   await page.route('**/rpc/complete_workout_session',route=>route.abort());
   await page.getByText('FINISH WORKOUT',{exact:true}).click();
-  await expect(first).toBeEnabled();
-  await expect(first).toContainText('8');
+  const waiting=page.locator('.waiting-finish');
+  await expect(waiting).toContainText('Saved on this device');
+  await page.reload();
+  await expect(waiting).toContainText('Strength');
   expect(errors).toEqual([]);
   await page.close();
 });
@@ -180,7 +182,7 @@ test('sign-in controls, appearance switch, mobile progress and exercise editor',
   }
   await page.getByRole('button',{name:'Close',exact:true}).first().tap();
   await page.getByText('STATS',{exact:true}).first().tap();
-  for (const name of ['Body','History','Metrics']) {
+  for (const name of ['Body','History','Metrics','Training']) {
     const tab = page.getByRole('tab',{name,exact:true});
     await tab.tap();
     await expect(tab).toHaveAttribute('aria-selected','true');
@@ -293,8 +295,8 @@ test('phone steps require consent, handle missing days and reread on reopening',
     }});
   });
   await signIn(page);
-  const open=page.getByText('STATS',{exact:true}).first();
-  await open.click();
+  await page.getByText('STATS',{exact:true}).first().click();
+  await page.getByRole('tab',{name:'Metrics',exact:true}).click();
   const panel=page.getByRole('region',{name:'Daily steps'});
   await panel.getByText('Connect steps').click();
   await expect(panel).toContainText('Step access is off');
@@ -334,10 +336,9 @@ test('live workout controls reject duplicate taps, skip rest and recover a faile
   });
   const notice=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('noticeTest')??'null'));
   await page.route('**/rest/v1/usernames?*',async route=>{
-    const response=await route.fetch();
-    const rows=await response.json();
-    for(const row of Array.isArray(rows)?rows:[rows]) row.preferences={auto_rest_timer:true,rest_notifications:false};
-    await route.fulfill({response,json:rows});
+    if(route.request().method()!=='GET') return route.continue();
+    const row={user_id:'11111111-1111-4111-8111-111111111111',username:'alex',active_routine_id:'22222222-2222-4222-8222-222222222222',preferences:{auto_rest_timer:true,rest_notifications:false}};
+    await route.fulfill({json:route.request().headers().accept?.includes('object')?row:[row]});
   });
   const act=(command:string,token:string)=>page.evaluate(detail=>{
     window.dispatchEvent(new CustomEvent('testControl',{detail:{...detail,sentAt:Date.now()}}));
@@ -386,13 +387,18 @@ test('live workout controls reject duplicate taps, skip rest and recover a faile
       workout_snapshot:{exercises:[]}
     },updated_exercises:[]}});
   });
-  for (let attempt=1;attempt<=2;attempt++) {
-    await act('stop',(await notice()).token);
-    await expect.poll(notice).toMatchObject({buttons:[{command:'keep'},{command:'finish'}]});
-    await act('finish',(await notice()).token);
-    await expect.poll(()=>submissions.length).toBe(attempt);
-    if(attempt===1) await expect.poll(notice).toMatchObject({done:2,start:first.start});
-  }
+  await act('stop',(await notice()).token);
+  await expect.poll(notice).toMatchObject({buttons:[{command:'keep'},{command:'finish'}]});
+  await act('finish',(await notice()).token);
+  await expect.poll(()=>submissions.length).toBe(1);
+  // The finish is on the device, so the session is over even though the request died.
+  await expect.poll(notice).toEqual({start:0});
+  const waiting=page.locator('.waiting-finish');
+  await expect(waiting).toBeVisible();
+  await page.getByRole('dialog').getByRole('button',{name:'Close'}).click();
+  await waiting.getByRole('button',{name:'Sync now'}).click();
+  await expect.poll(()=>submissions.length).toBe(2);
+  await expect(waiting).toHaveCount(0);
   expect(Object.values(submissions[0])).toEqual([8,8]);
   expect(submissions[1]).toEqual(submissions[0]);
   await expect.poll(notice).toEqual({start:0});

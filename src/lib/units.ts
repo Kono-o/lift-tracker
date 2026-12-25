@@ -3,8 +3,8 @@
  *
  * Everything is stored in kg / cm. The `body_units` preference changes nothing but
  * how those numbers are rendered and parsed at the edge of a text input, so
- * switching units cannot corrupt history and stays consistent with lifting
- * weights, which are always kg.
+ * switching units cannot corrupt history. `load_units` does the same for lifting
+ * weights.
  */
 
 export type BodyUnits = "metric" | "imperial";
@@ -73,3 +73,22 @@ export const fromDisplayHeight = (value: number, units: BodyUnits): number =>
 export function massRange(units: BodyUnits): { min: number; max: number } {
 	return units === "imperial" ? { min: 20, max: 1100 } : { min: 20, max: 500 };
 }
+
+/* ---- Lifting loads: stored in kg, shown in kg or lb ---- */
+
+export type LoadUnits = "kg" | "lb";
+
+/** kg to the number shown. Pounds snap to 0.5, which undoes the 0.1 kg storage step. */
+export const toDisplayLoad = (kg: number, units: LoadUnits): number =>
+	units === "lb" ? Math.round(kgToLb(kg) * 2) / 2 : Math.round(kg * 100) / 100;
+
+/** Typed load to stored kg, one decimal as the database fields keep it. */
+export const fromDisplayLoad = (value: number, units: LoadUnits): number =>
+	Math.round((units === "lb" ? lbToKg(value) : value) * 10) / 10;
+
+export const formatLoad = (kg: number | null | undefined, units: LoadUnits, withUnit = true): string =>
+	kg == null || !Number.isFinite(kg) ? "—" : `${trim(toDisplayLoad(kg, units), 2)}${withUnit ? ` ${units}` : ""}`;
+
+/** Totals such as weekly volume: no decimals, grouped digits. */
+export const formatVolume = (kg: number, units: LoadUnits): string =>
+	`${Math.round(units === "lb" ? kgToLb(kg) : kg).toLocaleString("en-US")} ${units}`;

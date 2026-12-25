@@ -22,7 +22,12 @@
 <main>
   <header class="plan">
     <div><small>{cycle} {offline ? ' · OFFLINE' : ''}</small><h1>{plan}</h1>
-      <button class="primary" onclick={() => navigate('Schedule')}>Edit schedule <ArrowUpRight size={17}/></button>
+      <div class="actions">
+        {#if days[0]}
+          <button class="primary" onclick={() => select(days[0].date)}>{days[0].template ? `Open ${days[0].template.name}` : 'Open today'} <ArrowUpRight size={17}/></button>
+        {/if}
+        <button class="link" onclick={() => navigate('Schedule')}>Edit schedule</button>
+      </div>
     </div>
   </header>
   <section>
@@ -77,7 +82,7 @@
   main > *{flex-shrink:0}header,.axis,.entry{display:flex;justify-content:space-between;align-items:center;gap:12px}
   .plan{padding:22px 24px;border:1px solid var(--app-outline);border-radius:var(--app-radius-dialog);background:radial-gradient(ellipse at 90% 100%,rgb(36 132 91 / .2),transparent 55%),var(--app-surface-1)}
   .plan small{color:var(--app-accent)}
-  .plan .primary{margin-top:18px}
+  .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:18px}
   h1{font-size:clamp(28px,3vw,42px);line-height:1.1;letter-spacing:-.03em;font-weight:650;overflow-wrap:anywhere}
   h2{font-size:21px;font-weight:550;letter-spacing:-.02em}
   small{font:11px var(--font-mono);text-transform:uppercase;letter-spacing:.09em;color:var(--app-fg-secondary)}
@@ -97,7 +102,7 @@
   .plot i{display:block;width:100%;background:var(--app-accent);border-radius:3px 3px 0 0}
   .plot i.empty{background:var(--app-outline-strong)}
   .link,.primary{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--app-accent);margin-top:auto;min-height:42px;white-space:nowrap}
-  .primary{padding:0 18px;border-radius:var(--app-radius-card);background:var(--app-fg-primary);color:var(--app-canvas);font-weight:650}
+  .primary{max-width:100%;overflow:hidden;padding:0 18px;border-radius:var(--app-radius-card);background:var(--app-fg-primary);color:var(--app-canvas);font-weight:650}
   .entry{width:100%;border-top:1px solid var(--app-outline);padding:14px 0 4px;text-align:left}
   .entry strong{flex:1;color:var(--app-fg-primary);font-weight:500}
   button:hover{filter:brightness(1.3)}.week button:not(.today):hover,.plot button:hover,.entry:hover{background:var(--app-surface-3)}

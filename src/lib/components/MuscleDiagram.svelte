@@ -7,12 +7,15 @@
     class: className = '',
     showLabels = true,
     showLegend = false,
+    levels = null,
   }: {
     primary?: number[];
     secondary?: number[];
     class?: string;
     showLabels?: boolean;
     showLegend?: boolean;
+    /** Muscle id to 0..1. Shades one color by amount instead of marking primary and secondary. */
+    levels?: Map<number, number> | null;
   } = $props();
 
   let frontRaw = $state('');
@@ -57,6 +60,10 @@
       /<g id="muscle-(\d+)" class="muscle-overlay"/g,
       (_match, rawId: string) => {
         const id = Number(rawId);
+        if (levels) {
+          const level = Math.max(0, Math.min(1, levels.get(id) ?? 0));
+          return `<g id="muscle-${id}" class="muscle-overlay ${level ? 'muscle-level' : 'muscle-idle'}" style="--level:${(0.25 + level * 0.75).toFixed(2)}"`;
+        }
         const role = primarySet.has(id)
           ? 'muscle-primary'
           : secondarySet.has(id)
@@ -71,6 +78,7 @@
   const backSvg = $derived(backRaw ? decorate(backRaw) : '');
 
   const ariaLabel = $derived.by(() => {
+    if (levels) return 'Muscle map shaded by sets. The list has the numbers.';
     if (primary.length === 0 && secondary.length === 0) return 'Muscle diagram';
     return `Muscle diagram highlighting ${primary.length} primary and ${secondary.length} secondary muscles`;
   });
@@ -170,6 +178,11 @@
     fill: var(--muscle-primary-color);
     opacity: 0.92;
     filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--muscle-primary-color) 60%, transparent));
+  }
+
+  .muscle-diagram__canvas :global(.muscle-level) {
+    fill: var(--app-accent);
+    opacity: var(--level);
   }
 
   .muscle-diagram__canvas :global(.muscle-secondary) {

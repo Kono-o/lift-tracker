@@ -1,11 +1,25 @@
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
   import Overview from '$lib/components/Overview.svelte';
-  import { formatBodyMass } from '$lib/units';
+  import { formatBodyMass, formatLoad, formatVolume, fromDisplayLoad, toDisplayLoad } from '$lib/units';
   import TrainingDesk from '$lib/components/TrainingDesk.svelte';
   import ProfileSharing from '$lib/components/ProfileSharing.svelte';
   import { DraftCancellations } from '$lib/workout/draftCancellations';
   import { nextSet } from '$lib/workout/nextSet';
+  import { applySession, clearLift, emptyDetail, estimateSeconds, forget, MAX_SETS_LOGGED, meetsTarget, patchSet, plannedIdFor, readDetail, removeExtra, setKey, setLoad, setTotal, type SessionDetail } from '$lib/workout/detail';
+  import { dropFinish, isRetryable, pendingFinishes, pendingLog, queueFinish, type PendingFinish } from '$lib/workout/outbox';
+  import { liveCounts, loggedSet, snapshotCounts, snapshotOutcome } from '$lib/workout/status';
+  import { describeSets, exerciseHistory, isFinished, records, setRecords } from '$lib/training/analytics';
+  import { exerciseFrom, findMovement, isLoaded, LIBRARY, type Movement } from '$lib/training/library';
+  import { training } from '$lib/training/store.svelte';
+  import { saveFile } from '$lib/saveFile';
+  import Sheet from '$lib/components/Sheet.svelte';
+  import ExerciseSheet, { type SetPatch } from '$lib/components/ExerciseSheet.svelte';
+  import SessionSheet from '$lib/components/SessionSheet.svelte';
+  import LogSheet from '$lib/components/LogSheet.svelte';
+  import Insights from '$lib/components/Insights.svelte';
+  import DataTools from '$lib/components/DataTools.svelte';
+  import ApiAccess from '$lib/components/ApiAccess.svelte';
   import PhoneSteps from '$lib/components/PhoneSteps.svelte';
   import ProgramLab from '$lib/components/ProgramLab.svelte';
   import { diagnostics } from '$lib/reliability';
@@ -43,7 +57,7 @@
     type PendingRestBackup,
   } from '$lib/workout/sessionBackup';
   import { PUBLIC_SUPABASE_URL } from '$lib/publicConfig';
-  import { db, readPreferences, supabase, canChangePassword, formatAccountError, formatAuthError, formatDbError, getAuthDisplayName, isTemplateAssignable, isUsernameAccount, isWorkoutInProgress, MAX_PASSWORD_LEN, MAX_USERNAME_LEN, sanitizePasswordInput, sanitizeUsernameInput, validatePassword, validateUsername, DEFAULT_PREFERENCES, applyExerciseOverride, resolveRoutineTemplateForDate, type Template, type Exercise, type TrackedStat, type StatLogSnapshotRow, type WorkoutHistory, type RoutineWithOwner, type UserRoutineListItem, type ActiveRoutinePlan, type AppPreferences, type ExerciseOverride, type CatalogExerciseDetail } from '$lib/db';
+  import { db, type WorkoutSetInput, type WorkoutSnapshotExercise, DETAIL_SCHEMA, storedSchemaVersion, readPreferences, supabase, canChangePassword, formatAccountError, formatAuthError, formatDbError, getAuthDisplayName, isTemplateAssignable, isUsernameAccount, isWorkoutInProgress, MAX_PASSWORD_LEN, MAX_USERNAME_LEN, sanitizePasswordInput, sanitizeUsernameInput, validatePassword, validateUsername, DEFAULT_PREFERENCES, applyExerciseOverride, resolveRoutineTemplateForDate, type Template, type Exercise, type TrackedStat, type StatLogSnapshotRow, type WorkoutHistory, type RoutineWithOwner, type UserRoutineListItem, type ActiveRoutinePlan, type AppPreferences, type ExerciseOverride, type CatalogExerciseDetail } from '$lib/db';
   import GeneratedAvatar from '$lib/components/GeneratedAvatar.svelte';
   import RoutinesMenu from '$lib/components/RoutinesMenu.svelte';
   import TemplateColorPicker from '$lib/components/TemplateColorPicker.svelte';
@@ -462,6 +476,11 @@ const getStatIcon = getItemIcon;
 
   /** Template assigned to a calendar date, honoring weekly vs. cycle plans. */
   function templateIdForDate(dateStr: string, weekday: number): string | null {
+    if (dateStr === REAL_TODAY_STR && daySwap?.date === dateStr && templates.some((t) => t.id === daySwap?.templateId)) return daySwap.templateId;
+    return plannedTemplateId(dateStr, weekday);
+  }
+
+  function plannedTemplateId(dateStr: string, weekday: number): string | null {
     if (activeRoutineMeta?.schedule_mode === 'cycle') {
       return resolveRoutineTemplateForDate(activeRoutineMeta, dateStr);
     }
@@ -673,8 +692,8 @@ const getStatIcon = getItemIcon;
   type RangeMode = '3weeks' | '3m' | '6m' | 'ytd' | 'all';
   let statRangeMode = $state<RangeMode>('3weeks');
   const rangeModes: RangeMode[] = ['3weeks', '3m', '6m', 'ytd', 'all'];
-  type StatsTab = 'tracked' | 'body' | 'history';
-  let statsTab = $state<StatsTab>('tracked');
+  type StatsTab = 'insights' | 'tracked' | 'body' | 'history';
+  let statsTab = $state<StatsTab>('insights');
   let historyEntries = $state<WorkoutHistory[]>([]);
   let historyLoading = $state(false);
   let historyLoadingMore = $state(false);
@@ -1046,45 +1065,14 @@ const getStatIcon = getItemIcon;
 
 
   // --- Routine export (JSON v2 .lift.json) ---
-  async function downloadTextFile(
-    filename: string,
-    content: string,
-    mime = 'application/json;charset=utf-8',
-  ) {
-    if (isNativeApp()) {
-      try {
-        const { Directory, Filesystem, Encoding } = await import('@capacitor/filesystem');
-        await Filesystem.writeFile({
-          path: filename,
-          data: content,
-          directory: Directory.Documents,
-          encoding: Encoding.UTF8,
-        });
-        const successMsg = 'Saved to Documents folder';
-        templateError = successMsg;
-        templateErrorFading = false;
-        window.setTimeout(() => {
-          if (templateError === successMsg) {
-            templateError = null;
-            templateErrorFading = false;
-          }
-        }, 2400);
-        return;
-      } catch (err) {
-        console.error('Native routine export failed, falling back to web download:', err);
-      }
-    }
 
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  /** A success line in the slot editor errors use. Clears itself. */
+  function flashTemplateNotice(message: string) {
+    templateError = message;
+    templateErrorFading = false;
+    window.setTimeout(() => {
+      if (templateError === message) templateError = null;
+    }, 2400);
   }
 
   async function exportRoutineFile(routineId?: string) {
@@ -1096,7 +1084,7 @@ const getStatIcon = getItemIcon;
     }
     try {
       const { json, filename } = await db.exportRoutineToJson(id);
-      await downloadTextFile(filename, json, 'application/json;charset=utf-8');
+      flashTemplateNotice(await saveFile(filename, json));
       const successMsg = 'Routine exported';
       templateError = successMsg;
       templateErrorFading = false;
@@ -1178,7 +1166,7 @@ const getStatIcon = getItemIcon;
     weekLogs = {};
     workoutState = 'idle';
     justFinishedStatus = null;
-    activeWorkoutTemplate = null;
+    clearSession();
     currentView = 'track';
     hasInitialLoad = true;
     isLoading = false;
@@ -1482,6 +1470,31 @@ const getStatIcon = getItemIcon;
   });
   /** Template locked in when START is pressed (finish uses this even if schedule changes). */
   let activeWorkoutTemplate = $state<Template | null>(null);
+  /** The routine's template, before today's changes. */
+  let sessionBase = $state.raw<Template | null>(null);
+  /** Per-set loads and notes, swaps, trims and added exercises for this session only. */
+  let sessionDetail = $state.raw<SessionDetail>(emptyDetail());
+  /** Stays on screen while a finish is being sent. */
+  let finishingTemplate = $state.raw<Template | null>(null);
+  let liveTemplate = $derived(activeWorkoutTemplate ?? finishingTemplate);
+  /** Finished workouts kept on this device until the server has them. */
+  let waitingFinishes = $state.raw<PendingFinish[]>([]);
+  let schemaVersion = $state(storedSchemaVersion());
+  /** The server can store per-set loads, notes, extra sets and corrections. */
+  let detailed = $derived(schemaVersion >= DETAIL_SCHEMA);
+  let units = $derived(preferences.load_units);
+  /** Another template for today only. */
+  let daySwap = $state.raw<{ date: string; templateId: string } | null>(null);
+
+  function clearSession() {
+    activeWorkoutTemplate = null;
+    finishingTemplate = null;
+    sessionBase = null;
+    sessionDetail = emptyDetail();
+    openLift = null;
+    sessionSheetOpen = false;
+  }
+
   let workoutActionError = $state<string | null>(null);
   let justFinishedStatus = $state<'green' | 'yellow' | 'untouched' | null>(null);
 
@@ -1493,101 +1506,15 @@ const getStatIcon = getItemIcon;
   let exerciseLibrary = $state<Exercise[]>([]);
   let todayLog = $state.raw<any>(null);
 
+  /** Sets of the running session, whatever day is on screen. */
+  let sessionCounts = $derived.by(() => liveTemplate
+    ? liveCounts(liveTemplate, sessionDetail, trackedReps, completedTimers) : { total: 0, done: 0, green: 0 });
+
   let setCounts = $derived.by(() => {
-    const template =
-      workoutState === 'active' && activeWorkoutTemplate
-        ? activeWorkoutTemplate
-        : activeTemplate;
-    if (!template) return { total: 0, done: 0, green: 0 };
-    let total = 0;
-    let done = 0;
-    let green = 0;
-    for (const ex of template.exercises) {
-      total += ex.target_sets || 0;
-      if (isViewingToday && useLiveSessionTracking()) {
-        const reps = displayTrackedReps();
-        const times = displayCompletedTimers();
-        for (let i = 0; i < (ex.target_sets || 0); i++) {
-          const k = `${ex.id}-${i}`;
-          if (ex.exercise_type === 'reps') {
-            const repVal = reps[k];
-            if (repsSetIsRecorded(repVal)) {
-              done++;
-              if (repsSetMeetsTarget(repVal, ex.target_reps)) green++;
-            }
-          } else if (times[k]) {
-            done++;
-            if (times[k].met) green++;
-          }
-        }
-      } else if (isViewingToday && todayLogForDisplay()) {
-        const log = todayLogForDisplay();
-        const loggedEx = getLoggedEx(log, ex.id);
-        const targetSecs =
-          loggedEx && loggedEx.exercise_type === 'time'
-            ? ((loggedEx.target_minutes || 0) * 60 + (loggedEx.target_seconds || 0))
-            : (ex.exercise_type === 'time' ? (ex.target_minutes || 0) * 60 + (ex.target_seconds || 0) : 0);
-        const targetRepsForLog = (loggedEx?.target_reps ?? ex.target_reps) || 0;
-        for (let s = 0; s < (ex.target_sets || 0); s++) {
-          if (ex.exercise_type === 'reps') {
-            const reps = getHistoricalReps(log, ex.id, s);
-            if (repsSetIsRecorded(reps)) {
-              done++;
-              if (repsSetMeetsTarget(reps, targetRepsForLog)) green++;
-            }
-          } else {
-            const t = getHistoricalTime(log, ex.id, s, targetSecs);
-            if (t) {
-              done++;
-              if (t.met) green++;
-            }
-          }
-        }
-      } else if (viewedLog?.workout_snapshot?.exercises) {
-        const loggedEx = getLoggedEx(viewedLog, ex.id);
-        if (loggedEx) {
-          const sets = ex.target_sets || 0;
-          if (ex.exercise_type === 'reps') {
-            const target = (loggedEx.target_reps ?? ex.target_reps) || 0;
-            let performed: (number | null)[] = [];
-            if (loggedEx.sets && Array.isArray(loggedEx.sets)) {
-              performed = loggedEx.sets.map((ss: any) => ss.reps_completed ?? null);
-            } else {
-              performed = loggedEx.performed_sets || [];
-            }
-            for (let s = 0; s < sets; s++) {
-              const val = performed[s];
-              if (repsSetIsRecorded(val)) {
-                done++;
-                if (repsSetMeetsTarget(val, target)) green++;
-              }
-            }
-          } else if (loggedEx.performed_times || loggedEx.sets) {
-            const tMin = (loggedEx.target_minutes ?? ex.target_minutes) || 0;
-            const tSec = (loggedEx.target_seconds ?? ex.target_seconds) || 0;
-            const target = tMin * 60 + tSec;
-            let performedSecs: (number | null)[] = [];
-            if (loggedEx.sets && Array.isArray(loggedEx.sets)) {
-              performedSecs = loggedEx.sets.map((ss: any) => ss.seconds_completed ?? null);
-            } else if (loggedEx.performed_times) {
-              performedSecs = (loggedEx.performed_times || []).map((r: any) => {
-                if (!r) return null;
-                const m = String(r).match(/(\d+)m(\d+)s/);
-                return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
-              });
-            }
-            for (let s = 0; s < sets; s++) {
-              const secs = performedSecs[s];
-              if (secs != null && secs > 0) {
-                done++;
-                if (secs >= target) green++;
-              }
-            }
-          }
-        }
-      }
-    }
-    return { total, done, green };
+    if (isViewingToday && useLiveSessionTracking()) return sessionCounts;
+    const log = isViewingToday ? todayLogForDisplay() : viewedLog;
+    if (log?.workout_snapshot?.exercises?.length && !isWorkoutInProgress(log)) return snapshotCounts(log.workout_snapshot);
+    return { total: (activeTemplate?.exercises ?? []).reduce((sum, ex) => sum + (ex.target_sets || 0), 0), done: 0, green: 0 };
   });
 
   let workoutProgress = $derived(setCounts.total > 0 ? Math.round((setCounts.done / setCounts.total) * 100) : 0);
@@ -1600,14 +1527,6 @@ const getStatIcon = getItemIcon;
       return workoutState === 'skipped' || (!!todayLog && logIsSkipped(todayLog));
     }
     return logIsSkipped(viewedLog);
-  }
-
-  function displayTrackedReps(): Record<string, number> {
-    return trackedReps;
-  }
-
-  function displayCompletedTimers(): Record<string, { result: string; met: boolean }> {
-    return completedTimers;
   }
 
   let headerCompletionDisplay = $derived.by((): HeaderCompletionStatus => {
@@ -1654,7 +1573,7 @@ const getStatIcon = getItemIcon;
     if (logIsSkipped(todayLog)) return 'skipped';
     if (todayLog.workout_snapshot?.is_rest) return 'neutral';
     if (isWorkoutInProgress(todayLog)) return 'neutral';
-    const status = completionStatusFromSnapshot(todayLog.workout_snapshot);
+    const status = snapshotOutcome(todayLog.workout_snapshot);
     if (status === 'untouched') return 'untouched';
     // Any saved today workout (non-rest) with some work logged counts as at least yellow
     return status === 'neutral' ? 'yellow' : status;
@@ -1861,6 +1780,9 @@ const getStatIcon = getItemIcon;
     const ids = new Set<number>();
     for (const ex of draftExercises) {
       if (typeof ex.catalog_exercise_id === 'number') ids.add(ex.catalog_exercise_id);
+      // Built-in movements have no server id, so the name identifies them.
+      const movement = findMovement(ex.name ?? '');
+      if (movement?.name.toLowerCase() === ex.name?.trim().toLowerCase()) ids.add(movement!.id);
     }
     return ids;
   });
@@ -1876,6 +1798,8 @@ const getStatIcon = getItemIcon;
     return {
       target_sets: Number(row.target_sets) || 0,
       target_reps: Number(row.target_reps) || 0,
+      // 0 means a single rep target, so a day can also drop the range.
+      target_reps_max: Number(row.target_reps_max) || 0,
       target_minutes: Number(row.target_minutes) || 0,
       target_seconds: Number(row.target_seconds) || 0,
       rest_minutes: Number(row.rest_minutes) || 0,
@@ -2341,7 +2265,7 @@ const getStatIcon = getItemIcon;
     if (logIsSkipped(log)) return 'skipped';
     if (log.workout_snapshot?.is_rest) return 'neutral';
     if (isWorkoutInProgress(log)) return 'neutral';
-    const status = completionStatusFromSnapshot(log.workout_snapshot);
+    const status = snapshotOutcome(log.workout_snapshot);
     if (status === 'untouched') return 'untouched';
     return status === 'neutral' ? 'yellow' : status;
   }
@@ -2358,44 +2282,6 @@ const getStatIcon = getItemIcon;
     if (completion === 'untouched' || completion === 'skipped') return 'skipped';
     if (completion === 'green') return 'green';
     if (completion === 'yellow') return 'yellow';
-    return 'neutral';
-  }
-
-  function exerciseStatusFromTracking(
-    exercise: Exercise,
-    repsMap: Record<string, number>,
-    timersMap: Record<string, { result: string; met: boolean }>,
-  ): 'green' | 'yellow' | 'neutral' {
-    if (exercise.exercise_type === 'time') {
-      let loggedSetsCount = 0;
-      let allMet = true;
-      for (let s = 0; s < exercise.target_sets; s++) {
-        const t = timersMap[`${exercise.id}-${s}`];
-        if (t !== undefined && t !== null) {
-          loggedSetsCount++;
-          if (!t.met) allMet = false;
-        } else {
-          allMet = false;
-        }
-      }
-      if (loggedSetsCount === exercise.target_sets && allMet) return 'green';
-      if (loggedSetsCount > 0) return 'yellow';
-      return 'neutral';
-    }
-
-    let loggedSetsCount = 0;
-    let allRepsMetTarget = true;
-    for (let s = 0; s < exercise.target_sets; s++) {
-      const reps = repsMap[`${exercise.id}-${s}`];
-      if (repsSetIsRecorded(reps)) {
-        loggedSetsCount++;
-        if (!repsSetMeetsTarget(reps, exercise.target_reps)) allRepsMetTarget = false;
-      } else {
-        allRepsMetTarget = false;
-      }
-    }
-    if (loggedSetsCount === exercise.target_sets && allRepsMetTarget) return 'green';
-    if (loggedSetsCount > 0) return 'yellow';
     return 'neutral';
   }
 
@@ -2721,106 +2607,24 @@ const getStatIcon = getItemIcon;
 
   type SetBubbleStatus = 'empty' | 'green' | 'yellow';
 
-  /** Zero reps = cleared (same as unlogged): grey bubble with —. */
-  function repsSetIsRecorded(reps: number | null | undefined): boolean {
-    return reps != null && reps > 0;
-  }
-
-  function repsSetMeetsTarget(reps: number | null | undefined, targetReps: number): boolean {
-    return repsSetIsRecorded(reps) && (reps as number) >= targetReps;
-  }
-
-  function repsSetBubbleStatus(
-    reps: number | null | undefined,
-    targetReps: number,
-  ): SetBubbleStatus {
-    if (!repsSetIsRecorded(reps)) return 'empty';
-    const n = reps as number;
-    if (n >= targetReps) return 'green';
-    return 'yellow';
-  }
-
-  function countExerciseTouchedSetsFromLog(log: any, exercise: Exercise): number {
-    let count = 0;
-    const logEx = getLoggedEx(log, exercise.id);
-    const targetSecs =
-      logEx && logEx.exercise_type === 'time'
-        ? ((logEx.target_minutes || 0) * 60 + (logEx.target_seconds || 0))
-        : (exercise.exercise_type === 'time' ? (exercise.target_minutes || 0) * 60 + (exercise.target_seconds || 0) : 0);
-    for (let s = 0; s < exercise.target_sets; s++) {
-      if (exercise.exercise_type === 'reps') {
-        if (repsSetIsRecorded(getHistoricalReps(log, exercise.id, s))) count++;
-      } else if (getHistoricalTime(log, exercise.id, s, targetSecs)) {
-        count++;
-      }
+  /** One planned set as the current screen shows it: live, or from a log. */
+  function shownSet(exercise: Exercise, index: number): { done: boolean; met: boolean } {
+    if (isViewingToday && useLiveSessionTracking()) {
+      const key = setKey(exercise.id, index);
+      if (exercise.exercise_type === 'time') return { done: !!completedTimers[key], met: !!completedTimers[key]?.met };
+      return { done: trackedReps[key] > 0, met: meetsTarget(sessionDetail, exercise, index, trackedReps[key]) };
     }
-    return count;
+    const log = isViewingToday ? todayLogForDisplay() : viewedLog;
+    return log ? loggedSet(getLoggedEx(log, exercise.id), index) : { done: false, met: false };
   }
 
-  function countExerciseTouchedSetsLive(exercise: Exercise): number {
-    const reps = displayTrackedReps();
-    const times = displayCompletedTimers();
-    let count = 0;
-    for (let s = 0; s < exercise.target_sets; s++) {
-      const key = `${exercise.id}-${s}`;
-      if (exercise.exercise_type === 'reps') {
-        if (repsSetIsRecorded(reps[key])) count++;
-      } else if (times[key]) {
-        count++;
-      }
-    }
-    return count;
+  function shownProgress(exercise: Exercise) {
+    const sets = Array.from({ length: exercise.target_sets || 0 }, (_, i) => shownSet(exercise, i));
+    return { done: sets.filter((set) => set.done).length, allMet: sets.length > 0 && sets.every((set) => set.met) };
   }
 
   function exerciseIsUntouched(exercise: Exercise): boolean {
-    if (!isCompletedWorkoutView()) return false;
-    if (isViewingToday && workoutState === 'done') {
-      const log = todayLogForDisplay();
-      if (log) return countExerciseTouchedSetsFromLog(log, exercise) === 0;
-      return countExerciseTouchedSetsLive(exercise) === 0;
-    }
-    const log = viewedLog;
-    if (!log) return false;
-    return countExerciseTouchedSetsFromLog(log, exercise) === 0;
-  }
-
-  function repsExerciseMeetsTarget(exercise: Exercise): boolean {
-    let touchedSetsCount = 0;
-    let allRepsMetTarget = true;
-    for (let s = 0; s < exercise.target_sets; s++) {
-      const reps = displayTrackedReps()[`${exercise.id}-${s}`];
-      if (repsSetIsRecorded(reps)) {
-        touchedSetsCount++;
-        if (!repsSetMeetsTarget(reps, exercise.target_reps)) allRepsMetTarget = false;
-      } else {
-        allRepsMetTarget = false;
-      }
-    }
-    return touchedSetsCount === exercise.target_sets && allRepsMetTarget;
-  }
-
-  function timeExerciseMeetsTarget(exercise: Exercise): boolean {
-    if (exercise.target_sets <= 0) return false;
-    const targetSeconds = (exercise.target_minutes || 0) * 60 + (exercise.target_seconds || 0);
-    const timers = displayCompletedTimers();
-    for (let s = 0; s < exercise.target_sets; s++) {
-      const key = `${exercise.id}-${s}`;
-      const isActiveSet =
-        activeTimerExerciseId === exercise.id && activeTimerSetIndex === s;
-      if (isActiveSet) {
-        if (targetSeconds <= 0 || countdownSeconds < targetSeconds) return false;
-        continue;
-      }
-      const t = timers[key];
-      if (!t?.met) return false;
-    }
-    return true;
-  }
-
-  /** Live session: PR = every set logged and at/above target (matches green set bubbles). */
-  function exerciseLiveIsPr(exercise: Exercise): boolean {
-    if (exercise.exercise_type === 'time') return timeExerciseMeetsTarget(exercise);
-    return repsExerciseMeetsTarget(exercise);
+    return isCompletedWorkoutView() && shownProgress(exercise).done === 0;
   }
 
   function showUntouchedBadge(exercise: Exercise): boolean {
@@ -2852,68 +2656,61 @@ const getStatIcon = getItemIcon;
     return status === 'untouched' || status === 'skipped';
   }
 
-  function exerciseSetProgressFromLog(
-    log: any,
-    exercise: Exercise,
-  ): { loggedCount: number; allSetsMet: boolean } {
-    let loggedCount = 0;
-    let allMet = true;
-    const logEx = getLoggedEx(log, exercise.id);
-    const targetReps = (logEx?.target_reps ?? exercise.target_reps) || 0;
-    // Prefer frozen target from the log snapshot for this exercise; only fallback to passed exercise if no logEx.
-    const targetSecs = logEx
-      ? ((logEx.target_minutes || 0) * 60 + (logEx.target_seconds || 0))
-      : ((exercise.target_minutes || 0) * 60 + (exercise.target_seconds || 0));
-
-    for (let s = 0; s < exercise.target_sets; s++) {
-      if (exercise.exercise_type === 'reps') {
-        const reps = getHistoricalReps(log, exercise.id, s);
-        if (repsSetIsRecorded(reps)) {
-          loggedCount++;
-          if (!repsSetMeetsTarget(reps, targetReps)) allMet = false;
-        } else {
-          allMet = false;
-        }
-      } else {
-        const t = getHistoricalTime(log, exercise.id, s, targetSecs);
-        if (t) {
-          loggedCount++;
-          if (!t.met) allMet = false;
-        } else {
-          allMet = false;
-        }
-      }
+  /** The exercises on screen: the running session, the saved log, or the plan. */
+  let shownTemplate = $derived.by((): Pick<Template, 'id' | 'name' | 'color' | 'exercises' | 'superset_with_next'> | null => {
+    if (isViewingToday && useLiveSessionTracking() && liveTemplate) return liveTemplate;
+    const log = isViewingToday ? todayLog : viewedLog;
+    if (log?.workout_snapshot?.exercises?.length && !logIsSkipped(log) && !isWorkoutInProgress(log)) {
+      return {
+        id: log.template_id ?? '', name: log.template_name_snapshot || 'Workout', color: 0,
+        exercises: log.workout_snapshot.exercises.map(normalizeLoggedExForList),
+      };
     }
+    const skipped = isSkippedWorkoutView() && log?.template_id ? templates.find((t) => t.id === log.template_id) : null;
+    return skipped ?? activeTemplate;
+  });
 
-    return {
-      loggedCount,
-      allSetsMet: loggedCount === exercise.target_sets && allMet,
-    };
-  }
+  /** The finished log on screen, if there is one. */
+  let shownLog = $derived.by((): WorkoutHistory | null => {
+    const log = isViewingToday ? todayLogForDisplay() : viewedLog;
+    return isFinished(log) && log.workout_snapshot?.exercises?.length ? log : null;
+  });
+  const isWaiting = (date: string) => waitingFinishes.some((item) => item.date === date);
 
-  function exerciseAllSetsMetFromLog(log: any, exercise: Exercise): boolean {
-    return exerciseSetProgressFromLog(log, exercise).allSetsMet;
-  }
+  /** Best and latest earlier results for each exercise on screen, from the whole history. */
+  let shownLifts = $derived((shownTemplate?.exercises ?? []).map((ex) => ex.id + '|' + ex.name).join('\n'));
+  let pastResults = $derived.by(() => {
+    const logs = training.logs, day = selectedDateStr;
+    return new Map(shownLifts.split('\n').filter(Boolean).map((line) => {
+      const id = line.slice(0, line.indexOf('|'));
+      const sessions = exerciseHistory(logs, { id, name: line.slice(id.length + 1) }).filter((s) => s.date < day);
+      return [id, sessions.length ? { best: records(sessions), last: sessions[sessions.length - 1] } : null] as const;
+    }));
+  });
 
-  function showPrBadge(exercise: Exercise, loggedEx: { exercise_is_pr?: boolean } | null): boolean {
-    if (headerSurfaceStatus === 'skipped' || exerciseIsUntouched(exercise)) return false;
-    if (isViewingToday && useLiveSessionTracking()) {
-      return exerciseLiveIsPr(exercise);
-    }
-    if (isCompletedWorkoutView()) {
-      const log = isViewingToday ? todayLogForDisplay() : viewedLog;
-      if (log) return exerciseAllSetsMetFromLog(log, exercise);
-      return exerciseLiveIsPr(exercise);
+  /** A set that beats everything before this day. A first session sets a baseline, not a record. */
+  function showPrBadge(exercise: Exercise, loggedEx: WorkoutSnapshotExercise | null): boolean {
+    const live = isViewingToday && useLiveSessionTracking();
+    if (headerSurfaceStatus === 'skipped' || (!live && !loggedEx)) return false;
+    const best = pastResults.get(exercise.id)?.best;
+    if (!best) return !training.ready && !live && !!loggedEx?.prs?.length;
+    if (!live) return (loggedEx!.sets ?? []).some((set) => set.type !== 'warmup' && setRecords(best,
+      { kg: set.weight ?? loggedEx!.weight_before ?? 0, reps: set.reps_completed, seconds: set.seconds_completed }).length > 0);
+    for (let i = 0; i < setTotal(sessionDetail, exercise); i++) {
+      const key = setKey(exercise.id, i);
+      if (sessionDetail.sets[key]?.type === 'warmup') continue;
+      const set = exercise.exercise_type === 'time' ? { kg: 0, seconds: parseSecondsFromTimeResult(completedTimers[key]?.result) }
+        : { kg: setLoad(sessionDetail, exercise, i) ?? 0, reps: trackedReps[key] };
+      if (setRecords(best, set).length) return true;
     }
     return false;
   }
 
-  function exerciseStatusFromLog(log: any, exercise: Exercise): 'green' | 'yellow' | 'neutral' {
-    const { loggedCount, allSetsMet } = exerciseSetProgressFromLog(log, exercise);
-
-    if (allSetsMet) return 'green';
-    if (loggedCount > 0) return 'yellow';
-    return 'neutral';
+  /** "60 kg × 8, 8, 7" from the last time this was trained. */
+  function lastTimeLine(exercise: Exercise): string {
+    const last = pastResults.get(exercise.id)?.last;
+    if (!last) return '';
+    return describeSets(last, (kg) => formatLoad(kg, units), formatTime);
   }
 
   function exerciseActiveTimerOvertime(exercise: Exercise): boolean {
@@ -2924,101 +2721,24 @@ const getStatIcon = getItemIcon;
   }
 
   function getExerciseStatus(exercise: Exercise): 'green' | 'yellow' | 'neutral' | 'skipped' {
-    if (isSkippedWorkoutView()) return 'skipped';
-    if (isCompletedWorkoutView() && exerciseIsUntouched(exercise)) return 'skipped';
-    if (isViewingToday && useLiveSessionTracking()) {
-      if (exercise.exercise_type === 'time') {
-        if (exerciseActiveTimerOvertime(exercise)) return 'green';
-        let loggedSetsCount = 0;
-        let allMet = true;
-        const timers = displayCompletedTimers();
-        for (let s = 0; s < exercise.target_sets; s++) {
-          const t = timers[`${exercise.id}-${s}`];
-          if (t !== undefined && t !== null) {
-            loggedSetsCount++;
-            if (!t.met) allMet = false;
-          } else {
-            allMet = false;
-          }
-        }
-        if (loggedSetsCount === exercise.target_sets && allMet) return 'green';
-        if (loggedSetsCount > 0) return 'yellow';
-        return 'neutral';
-      }
-
-      let loggedSetsCount = 0;
-      let allRepsMetTarget = true;
-      const repsMap = displayTrackedReps();
-
-      for (let s = 0; s < exercise.target_sets; s++) {
-        const reps = repsMap[`${exercise.id}-${s}`];
-        if (repsSetIsRecorded(reps)) {
-          loggedSetsCount++;
-          if (!repsSetMeetsTarget(reps, exercise.target_reps)) allRepsMetTarget = false;
-        } else {
-          allRepsMetTarget = false;
-        }
-      }
-
-      if (loggedSetsCount === exercise.target_sets && allRepsMetTarget) return 'green';
-      if (loggedSetsCount > 0) return 'yellow';
-      return 'neutral';
-    }
-
-    const log = isViewingToday ? todayLogForDisplay() : viewedLog;
-    if (log) return exerciseStatusFromLog(log, exercise);
-    return 'neutral';
+    if (isSkippedWorkoutView() || exerciseIsUntouched(exercise)) return 'skipped';
+    if (isViewingToday && useLiveSessionTracking() && exerciseActiveTimerOvertime(exercise)) return 'green';
+    const { done, allMet } = shownProgress(exercise);
+    return allMet ? 'green' : done ? 'yellow' : 'neutral';
   }
 
-  function getSetBubbleStatus(
-    exerciseId: string,
-    setIndex: number,
-    targetReps?: number,
-    timeExercise?: Exercise,
-  ): SetBubbleStatus {
-    const key = `${exerciseId}-${setIndex}`;
-
-    if (isViewingToday && useLiveSessionTracking()) {
-      if (targetReps !== undefined) {
-        return repsSetBubbleStatus(displayTrackedReps()[key], targetReps);
-      }
-      const t = displayCompletedTimers()[key];
-      if (!t) return 'empty';
-      return t.met ? 'green' : 'yellow';
-    }
-
-    const log = isViewingToday ? todayLogForDisplay() : viewedLog;
-    if (!log) return 'empty';
-
-    if (targetReps !== undefined) {
-      const histReps = getHistoricalReps(log, exerciseId, setIndex);
-      const logEx = getLoggedEx(log, exerciseId);
-      const frozenTarget = (logEx?.target_reps ?? targetReps) || 0;
-      return repsSetBubbleStatus(histReps, frozenTarget);
-    }
-
-    const logEx = getLoggedEx(log, exerciseId);
-    let frozenTargetSecs: number | undefined;
-    if (logEx) {
-      // Use the snapshot's target for this exercise (frozen at log/finish time). Even 0 is valid.
-      frozenTargetSecs = ((logEx.target_minutes || 0) * 60 + (logEx.target_seconds || 0));
-    }
-    if (frozenTargetSecs == null && timeExercise) {
-      frozenTargetSecs = (timeExercise.target_minutes || 0) * 60 + (timeExercise.target_seconds || 0);
-    }
-    if (frozenTargetSecs == null) frozenTargetSecs = 0;
-    const t = getHistoricalTime(log, exerciseId, setIndex, frozenTargetSecs);
-    if (!t) return 'empty';
-    return t.met ? 'green' : 'yellow';
+  function getSetBubbleStatus(exercise: Exercise, index: number): SetBubbleStatus {
+    const set = shownSet(exercise, index);
+    return !set.done ? 'empty' : set.met ? 'green' : 'yellow';
   }
 
   /** For live session only: has this specific set already been logged (has a value)? */
   function isSetLoggedInLive(exerciseId: string, setIndex: number, isTimeEx: boolean): boolean {
     const key = `${exerciseId}-${setIndex}`;
     if (isTimeEx) {
-      return !!displayCompletedTimers()[key];
+      return !!completedTimers[key];
     }
-    return repsSetIsRecorded(displayTrackedReps()[key]);
+    return trackedReps[key] > 0;
   }
 
   /**
@@ -3265,15 +2985,6 @@ const getStatIcon = getItemIcon;
       ex.exercise_type === 'reps' && ex.current_weight != null ? [[ex.id, ex.current_weight]] : []));
   }
 
-  function withSessionWeights(template: Template, weights?: Record<string, number>): Template {
-    if (!weights) return template;
-    return { ...template, exercises: template.exercises.map(ex => {
-      const kg = weights[ex.id];
-      return ex.exercise_type === 'reps' && Number.isFinite(kg) && kg >= 0 && kg <= 500
-        ? { ...ex, current_weight: kg } : ex;
-    }) };
-  }
-
   function writeActiveSessionBackup() {
     // Keyed to the session, not the viewed day: browsing history mid-workout must
     // never drop the crash-safe snapshot.
@@ -3286,6 +2997,7 @@ const getStatIcon = getItemIcon;
       templateId: template?.id ?? null,
       templateName: template?.name,
       weights: sessionWeights(template),
+      detail: sessionDetail,
       unsynced: progressDirty,
       revision: progressRevision,
       noticeAck,
@@ -3371,7 +3083,10 @@ const getStatIcon = getItemIcon;
     noticeAck = backup.noticeAck ?? '';
     stoppedFromNotice = backup.stoppedAt;
     progressDirty = !!backup.unsynced;
-    activeWorkoutTemplate = withSessionWeights(template, backup.weights);
+    sessionBase = $state.snapshot(template) as Template;
+    sessionDetail = readDetail(backup.detail);
+    activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, sessionDetail, backup.weights);
+    template = activeWorkoutTemplate;
     trackedReps = { ...backup.trackedReps };
     completedTimers = { ...backup.completedTimers };
     workoutState = 'active';
@@ -3534,7 +3249,9 @@ const getStatIcon = getItemIcon;
     if (!template || (log.template_id && template.id !== log.template_id)) return false;
     progressRevision = log.performance_snapshot?.revision ?? 0;
     progressDirty = false;
-    activeWorkoutTemplate = withSessionWeights(template, log.performance_snapshot?.weights);
+    sessionBase = $state.snapshot(template) as Template;
+    sessionDetail = readDetail(log.performance_snapshot?.detail);
+    activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, sessionDetail, log.performance_snapshot?.weights);
     const { reps, times } = hydrateTrackingFromLog(log, template);
     trackedReps = reps;
     completedTimers = times;
@@ -3552,11 +3269,237 @@ const getStatIcon = getItemIcon;
   }
 
   // The session owns its working loads. Only a successful finish advances the library.
-  function setWorkingWeight(exerciseId: string, rawValue: string) {
-    if (!activeWorkoutTemplate || !workoutExercisesEditable || !rawValue.trim()) return;
-    const { value } = clampBaseKgFieldInput(rawValue);
-    activeWorkoutTemplate = withSessionWeights(activeWorkoutTemplate, { [exerciseId]: value });
+  function setWorkingWeight(exerciseId: string, kg: number) {
+    if (!activeWorkoutTemplate || !workoutExercisesEditable || !(kg >= 0)) return;
+    activeWorkoutTemplate = { ...activeWorkoutTemplate, exercises: activeWorkoutTemplate.exercises.map((ex) =>
+      ex.id === exerciseId && ex.exercise_type === 'reps' ? { ...ex, current_weight: Math.min(500, kg) } : ex) };
     scheduleWorkoutProgressSave();
+  }
+
+  // ---- Changes made to this session only -------------------------------------
+
+  type Lift = { id: string; name: string };
+  /** Exercise whose sheet is open. */
+  let openLift = $state.raw<Lift | null>(null);
+  let sessionSheetOpen = $state(false);
+  let dayPickerOpen = $state(false);
+  let sheetBusy = $state(false);
+  let sheetError = $state<string | null>(null);
+  /** A finished workout on show; `fresh` right after finishing it. */
+  let openLog = $state.raw<{ log: WorkoutHistory; fresh: boolean } | null>(null);
+
+  let liveLift = $derived(openLift && workoutExercisesEditable
+    ? activeWorkoutTemplate?.exercises.find((ex) => ex.id === openLift?.id) ?? null : null);
+  let shownLift = $derived.by((): Exercise | null => {
+    if (!openLift) return null;
+    const { id, name } = openLift;
+    return liveLift ?? shownTemplate?.exercises.find((ex) => ex.id === id) ?? exerciseLibrary.find((ex) => ex.id === id)
+      ?? liftFromLogs(id, name);
+  });
+
+  /** A lift that is no longer in the library still has a history worth reading. */
+  function liftFromLogs(id: string, name: string): Exercise {
+    const last = exerciseHistory(training.logs, { id, name }).at(-1);
+    return {
+      id, name, user_id: currentUser?.id ?? '', exercise_type: last?.timed ? 'time' : 'reps', target_sets: last?.targetSets ?? 0,
+      target_reps: last?.targetReps ?? 0, target_minutes: 0, target_seconds: 0, rest_minutes: 0, rest_seconds: 0,
+      increment: 0, current_weight: last?.workingKg ?? null,
+    } as Exercise;
+  }
+
+  function openLiftSheet(lift: Lift) {
+    if (editingSetKey) return;
+    sheetError = null;
+    openLift = { id: lift.id, name: lift.name };
+    void hapticLight();
+  }
+
+  /** Re-applies today's changes to the plan and saves the draft. */
+  function changeSession(next: SessionDetail) {
+    if (workoutState !== 'active') return;
+    sessionDetail = next;
+    if (sessionBase) activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, next, sessionWeights(activeWorkoutTemplate));
+    scheduleWorkoutProgressSave();
+  }
+
+  function patchLiveSet(exercise: Exercise, index: number, patch: SetPatch) {
+    if (!workoutExercisesEditable) return;
+    const key = setKey(exercise.id, index);
+    const { reps, seconds, ...detail } = patch;
+    if (Object.keys(detail).length) sessionDetail = patchSet(sessionDetail, key, detail);
+    let added = false;
+    if (reps !== undefined) {
+      added = !!reps && !trackedReps[key];
+      const { [key]: _, ...rest } = trackedReps;
+      trackedReps = reps ? { ...rest, [key]: reps } : rest;
+    }
+    if (seconds !== undefined) {
+      added = !!seconds && !completedTimers[key];
+      const { [key]: _, ...rest } = completedTimers;
+      const target = (exercise.target_minutes || 0) * 60 + (exercise.target_seconds || 0);
+      completedTimers = seconds ? { ...rest, [key]: { result: formatTime(seconds), met: seconds >= target, target } } : rest;
+    }
+    scheduleWorkoutProgressSave();
+    if (!added) return;
+    playSetLogged();
+    void hapticLight();
+    if (!activeRestExerciseId && sessionDetail.sets[key]?.type !== 'warmup') restAfterSet(exercise.id, index);
+  }
+
+  function addLiveSet(exercise: Exercise, warmup?: { kg: number; reps: number }) {
+    const index = setTotal(sessionDetail, exercise);
+    if (!workoutExercisesEditable || index >= MAX_SETS_LOGGED) return;
+    let next = { ...sessionDetail, extra: { ...sessionDetail.extra, [exercise.id]: (sessionDetail.extra[exercise.id] ?? 0) + 1 } };
+    if (warmup) {
+      const key = setKey(exercise.id, index);
+      next = patchSet(next, key, { type: 'warmup', weight: warmup.kg });
+      trackedReps = { ...trackedReps, [key]: warmup.reps };
+      playSetLogged();
+    }
+    changeSession(next);
+  }
+
+  function removeLiveSet(exercise: Exercise, index: number) {
+    if (activeTimerExerciseId === exercise.id) cancelActiveTimer();
+    const timers = removeExtra(sessionDetail, exercise, index, completedTimers).logged;
+    const { detail, logged } = removeExtra(sessionDetail, exercise, index, trackedReps);
+    trackedReps = logged;
+    completedTimers = timers;
+    changeSession(detail);
+  }
+
+  /** A picked movement becomes one of the person's own exercises before it can hold a log. */
+  async function ownExercise(choice: Exercise | Movement): Promise<Exercise> {
+    if ('exercise_type' in choice) return choice;
+    const mine = exerciseLibrary.find((ex) => ex.name.trim().toLowerCase() === choice.name.toLowerCase());
+    if (mine) return mine;
+    const [made] = await db.createExercises([exerciseFrom(choice)]);
+    exerciseLibrary = [...exerciseLibrary, made];
+    return made;
+  }
+
+  async function changeLifts(change: () => Promise<void>) {
+    if (sheetBusy) return;
+    sheetBusy = true;
+    sheetError = null;
+    try {
+      await change();
+    } catch (err) {
+      sheetError = isRetryable(err) ? 'You need a connection to add a new exercise. Your own exercises work offline.' : formatDbError(err);
+      void hapticWarning();
+    } finally {
+      sheetBusy = false;
+    }
+  }
+
+  /** Forget what was entered for an exercise, and stop its timer or rest. */
+  function vacate(id: string): SessionDetail {
+    if (activeTimerExerciseId === id) cancelActiveTimer();
+    if (activeRestExerciseId === id || restFadeExerciseId === id) stopRestTimer();
+    trackedReps = forget(id, trackedReps);
+    completedTimers = forget(id, completedTimers);
+    return clearLift(sessionDetail, id);
+  }
+
+  const swapLift = (exercise: Exercise, to: Exercise | Movement | null) => changeLifts(async () => {
+    const own = to && await ownExercise(to);
+    if (workoutState !== 'active' || !activeWorkoutTemplate) return;
+    if (own && (activeWorkoutTemplate.exercises.some((ex) => ex.id === own.id) || sessionBase?.exercises.some((ex) => ex.id === own.id && ex.id !== plannedIdFor(sessionDetail, exercise.id))))
+      throw new Error(`${own.name} is already part of this workout.`);
+    const next = vacate(exercise.id);
+    if (next.added.includes(exercise.id)) {
+      next.added = next.added.flatMap((id) => id !== exercise.id ? [id] : own ? [own.id] : []);
+    } else {
+      const planned = plannedIdFor(next, exercise.id);
+      const { [planned]: _, ...swaps } = next.swaps;
+      next.swaps = own && own.id !== planned ? { ...swaps, [planned]: own.id } : swaps;
+      const back = sessionBase?.exercises.find((ex) => ex.id === planned);
+      if (!own && back) openLift = { id: back.id, name: back.name };
+    }
+    changeSession(next);
+    if (own) openLift = { id: own.id, name: own.name };
+    void hapticSuccess();
+  });
+
+  function leaveOutLift(exercise: Exercise) {
+    if ((activeWorkoutTemplate?.exercises.length ?? 0) < 2) {
+      sheetError = 'This is the only exercise left. Cancel the workout instead.';
+      return;
+    }
+    const next = vacate(exercise.id);
+    if (next.added.includes(exercise.id)) next.added = next.added.filter((id) => id !== exercise.id);
+    else next.trim = { ...next.trim, [plannedIdFor(next, exercise.id)]: 0 };
+    changeSession(next);
+    openLift = null;
+  }
+
+  const addLift = (choice: Exercise | Movement) => changeLifts(async () => {
+    const own = await ownExercise(choice);
+    if (workoutState !== 'active' || !activeWorkoutTemplate) return;
+    if (activeWorkoutTemplate.exercises.some((ex) => ex.id === own.id) || sessionBase?.exercises.some((ex) => ex.id === own.id))
+      throw new Error(`${own.name} is already in today's plan. Restore it from the list above, or swap it back.`);
+    changeSession({ ...sessionDetail, added: [...sessionDetail.added, own.id] });
+    void hapticSuccess();
+  });
+
+  /** The plan with swaps and additions but nothing cut, keyed the way it is shown. */
+  let untrimmedSession = $derived(sessionBase
+    ? applySession(sessionBase, exerciseLibrary, { ...sessionDetail, trim: {} }, sessionWeights(activeWorkoutTemplate)) : null);
+  let liveSeconds = $derived(Object.fromEntries(Object.entries(completedTimers).map(([key, row]) => [key, parseSecondsFromTimeResult(row.result)])));
+  let shownTrim = $derived(Object.fromEntries(Object.entries(sessionDetail.trim).map(([id, sets]) => [sessionDetail.swaps[id] ?? id, sets])));
+  let startedLifts = $derived(new Set([...Object.keys(trackedReps), ...Object.keys(completedTimers)].map((key) => key.slice(0, key.lastIndexOf('-')))));
+
+  function trimSession(trim: Record<string, number>) {
+    changeSession({ ...sessionDetail, trim: Object.fromEntries(Object.entries(trim).map(([id, sets]) => [plannedIdFor(sessionDetail, id), sets])) });
+  }
+
+  // ---- Finished workouts -----------------------------------------------------
+
+  function showLog(log: WorkoutHistory, fresh = false) {
+    if (isFinished(log)) openLog = { log, fresh };
+  }
+
+  async function amendLog(exercises: Record<string, { sets: WorkoutSetInput[]; note: string }>, notes: string) {
+    const target = openLog?.log;
+    if (!target) return;
+    const owner = currentUser?.id;
+    let saved: WorkoutHistory;
+    try {
+      saved = await db.amendWorkoutLog(target.workout_date, exercises, notes);
+    } catch (err) {
+      throw new Error(isRetryable(err) ? 'You need a connection to change a saved workout.' : formatDbError(err));
+    }
+    if (owner !== currentUser?.id) return;
+    applyWorkoutLogLocally(saved, saved.workout_date);
+    training.put(saved.workout_date, saved);
+    historyEntries = historyEntries.map((row) => (row.workout_date === saved.workout_date ? saved : row));
+    if (openLog) openLog = { log: saved, fresh: false };
+    // Later sessions may gain or lose a record because of this change.
+    void training.sync(true);
+  }
+
+  // ---- A different workout for today ------------------------------------------
+
+  const daySwapKey = (owner: string) => 'lift-tracker:day-swap:' + owner;
+
+  function loadDaySwap(owner: string) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(daySwapKey(owner)) ?? 'null');
+      daySwap = saved?.date === REAL_TODAY_STR && typeof saved.templateId === 'string' ? saved : null;
+    } catch { daySwap = null; }
+  }
+
+  let trainableTemplates = $derived(templates.filter((t) => isTemplateAssignable(t)));
+
+  function setDaySwap(templateId: string) {
+    if (!currentUser) return;
+    daySwap = templateId === plannedTemplateId(REAL_TODAY_STR, TODAY_WEEKDAY) ? null : { date: REAL_TODAY_STR, templateId };
+    try {
+      if (daySwap) localStorage.setItem(daySwapKey(currentUser.id), JSON.stringify(daySwap));
+      else localStorage.removeItem(daySwapKey(currentUser.id));
+    } catch { /* It still applies until the app closes. */ }
+    dayPickerOpen = false;
+    void hapticLight();
   }
 
   function patchExerciseWeights(
@@ -3614,6 +3557,7 @@ const getStatIcon = getItemIcon;
     const perf = {
       revision: progressRevision,
       weights: sessionWeights(template),
+      detail: sessionDetail,
       reps: { ...trackedReps },
       times: Object.fromEntries(
         Object.entries(completedTimers).map(([k, v]) => [
@@ -3700,70 +3644,6 @@ const getStatIcon = getItemIcon;
     void persistWorkoutProgressNow();
   }
 
-  /** Green / yellow / neutral from a saved workout_snapshot (typed `sets[]` or legacy arrays). */
-  function completionStatusFromSnapshot(snap: any): 'green' | 'yellow' | 'neutral' | 'untouched' {
-    if (snap?.skipped) return 'neutral';
-    if (!snap?.exercises?.length) return 'neutral';
-    let totalSets = 0;
-    let greenSets = 0;
-    let doneSets = 0;
-    for (const ex of snap.exercises) {
-      const setCount = ex.target_sets || 0;
-      totalSets += setCount;
-      const targetReps = ex.target_reps || 0;
-      const targetSecs = (ex.target_minutes || 0) * 60 + (ex.target_seconds || 0);
-
-      if (ex.sets && Array.isArray(ex.sets)) {
-        for (let s = 0; s < setCount; s++) {
-          const row = ex.sets[s];
-          if (!row) continue;
-          if (ex.exercise_type === 'reps' || row.reps_completed != null) {
-            const val = row.reps_completed;
-            if (repsSetIsRecorded(val)) {
-              doneSets++;
-              if (val >= targetReps) greenSets++;
-            }
-          } else {
-            const secs = row.seconds_completed;
-            if (secs != null && !Number.isNaN(secs)) {
-              doneSets++;
-              if (secs >= targetSecs) greenSets++;
-            }
-          }
-        }
-        continue;
-      }
-
-      if (ex.exercise_type === 'reps' || ex.performed_sets) {
-        const performed: (number | null)[] = ex.performed_sets || [];
-        for (let s = 0; s < setCount; s++) {
-          const val = performed[s];
-          if (repsSetIsRecorded(val)) {
-            doneSets++;
-            if ((val as number) >= targetReps) greenSets++;
-          }
-        }
-      } else if (ex.exercise_type === 'time' || ex.performed_times) {
-        const performed: (string | null)[] = ex.performed_times || [];
-        for (let s = 0; s < setCount; s++) {
-          const res = performed[s];
-          if (res) {
-            doneSets++;
-            const m = res.match(/(\d+)m(\d+)s/);
-            if (m) {
-              const secs = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-              if (secs >= targetSecs) greenSets++;
-            }
-          }
-        }
-      }
-    }
-    if (totalSets === 0) return 'yellow';
-    if (doneSets === 0) return 'untouched';
-    if (greenSets === totalSets) return 'green';
-    if (doneSets > 0) return 'yellow';
-    return 'neutral';
-  }
 
   function normalizeLoggedExForList(e: any) {
     if (!e) return e;
@@ -3774,36 +3654,8 @@ const getStatIcon = getItemIcon;
     };
   }
 
-  function countTemplateSets(tpl: Template): number {
-    return tpl.exercises.reduce((sum, ex) => sum + (ex.target_sets || 0), 0);
-  }
-
-  /** Estimate total session time in seconds.
-   *  - Reps sets: assume 1 min work each
-   *  - Timed sets: use the exercise's target time
-   *  - Rests: one rest after each set (N sets = N rests per exercise)
-   */
-  function estimateSessionDuration(exercises: any[]): number {
-    let total = 0;
-    for (const ex of exercises || []) {
-      const sets = Math.max(0, ex.target_sets || 0);
-      if (sets === 0) continue;
-
-      const rest = ((ex.rest_minutes || 0) * 60) + (ex.rest_seconds || 0);
-
-      let workPerSet = 60; // 1 min assumption for reps
-      if (ex.exercise_type === 'time') {
-        workPerSet = ((ex.target_minutes || 0) * 60) + (ex.target_seconds || 0);
-      }
-
-      total += workPerSet * sets;
-
-      if (rest > 0) {
-        total += rest * sets;
-      }
-    }
-    return total;
-  }
+  const estimateSessionDuration = (exercises: Exercise[]): number =>
+    exercises.reduce((sum, ex) => sum + (ex.target_sets ? estimateSeconds(ex) : 0), 0);
 
   function formatDurationHrsMins(totalSeconds: number): string {
     if (!totalSeconds || totalSeconds <= 0) return '';
@@ -3814,50 +3666,6 @@ const getStatIcon = getItemIcon;
       return m > 0 ? `${h}h ${m}m` : `${h}h`;
     }
     return `${m}m`;
-  }
-
-  function countPerfLoggedSets(log: any): number {
-    const perf = log?.performance_snapshot;
-    if (!perf) return 0;
-    return Object.keys(perf.reps ?? {}).length + Object.keys(perf.times ?? {}).length;
-  }
-
-  function countSnapshotSetProgress(log: any): { logged: number; total: number } {
-    let logged = 0;
-    let total = 0;
-    for (const ex of log?.workout_snapshot?.exercises ?? []) {
-      const setCount = ex.target_sets || ex.sets?.length || 0;
-      total += setCount;
-      if (ex.sets && Array.isArray(ex.sets)) {
-        for (let s = 0; s < setCount; s++) {
-          const row = ex.sets[s];
-          if (!row) continue;
-          if (
-            repsSetIsRecorded(row.reps_completed) ||
-            (row.seconds_completed != null && !Number.isNaN(row.seconds_completed))
-          ) {
-            logged++;
-          }
-        }
-        continue;
-      }
-      if (ex.performed_sets) {
-        logged += ex.performed_sets.filter((v: number | null) => v != null).length;
-        continue;
-      }
-      if (ex.performed_times) {
-        logged += ex.performed_times.filter((v: string | null) => v).length;
-      }
-    }
-    return { logged, total };
-  }
-
-  function formatBootDuration(seconds: number | null | undefined): string | null {
-    if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return null;
-    const m = Math.floor(seconds / 60);
-    const s = Math.round(seconds % 60);
-    if (m <= 0) return `${s}s`;
-    return `${m}m ${s.toString().padStart(2, '0')}s`;
   }
 
   function openSettingsPanel() {
@@ -4182,7 +3990,7 @@ const getStatIcon = getItemIcon;
     if (label === 'Schedule') return enterRoutineBuilder({ fromWeeklyPlan: true });
     if (label === 'Routines') return openRoutinesMenu();
     enterStatsView();
-    selectStatsTab(label === 'History' ? 'history' : label === 'Body' ? 'body' : 'tracked');
+    selectStatsTab(label === 'History' ? 'history' : label === 'Body' ? 'body' : label === 'Metrics' ? 'tracked' : 'insights');
   }
 
   function enterStatsView() {
@@ -4317,8 +4125,8 @@ const getStatIcon = getItemIcon;
   }
 
   function openHistoryDate(dateStr: string) {
-    statsTab = 'tracked';
     reviewingDay = true;
+    currentView = 'track';
     selectDate(new Date(dateStr + 'T00:00:00'));
   }
 
@@ -4745,21 +4553,21 @@ const getStatIcon = getItemIcon;
     // (offline start / first save never reached the server).
     if (logIsSkipped(todayLog)) {
       workoutState = 'skipped';
-      activeWorkoutTemplate = null;
+      clearSession();
       if (localBackup) clearActiveSessionBackup();
     } else if (isWorkoutInProgress(todayLog) || (!!localBackup && !todayLog)) {
       if (!tryRestoreActiveSessionFromStorageAndLog()) {
         workoutState = 'idle';
-        activeWorkoutTemplate = null;
+        clearSession();
         if (localBackup) workoutActionError = 'Could not find the saved workout. Restore its routine before starting another.';
       }
     } else if (!todayLog) {
       workoutState = 'idle';
-      activeWorkoutTemplate = null;
+      clearSession();
     } else {
       // Completed workout for today — drop any leftover active-session snapshot.
       workoutState = 'done';
-      activeWorkoutTemplate = null;
+      clearSession();
       workoutDuration = durationSecondsFromLog(todayLog);
       clearInterval(workoutTimer);
       workoutTimer = null;
@@ -4774,16 +4582,38 @@ const getStatIcon = getItemIcon;
     }
   }
 
+  /** A finish still waiting on this device outranks an older draft from the server. */
+  function withWaiting(date: string, log: WorkoutHistory | null): WorkoutHistory | null {
+    const item = waitingFinishes.find((row) => row.date === date);
+    return item && !isFinished(log) ? pendingLog(item) : log;
+  }
+
+  /** Full history for records, "last time" and charts, then which features the server supports. */
+  function openTraining(userId: string) {
+    void training.open(userId);
+    const before = schemaVersion;
+    void db.getSchemaVersion(true).then(async (version) => {
+      if (userId !== currentUser?.id) return;
+      schemaVersion = version;
+      if (version < DETAIL_SCHEMA || before >= DETAIL_SCHEMA) return;
+      // First contact with an upgraded server: replace the old "targets met" flags with real records.
+      await db.refreshRecords();
+      await training.sync(true);
+    }).catch((err) => console.warn('server version check failed', err));
+  }
+
   function applyBootstrap(boot: SessionBootstrap, opts: { isInitial: boolean; preserveSession: boolean }) {
     schedule = boot.schedule;
     templates = boot.templates;
     exerciseLibrary = boot.exerciseLibrary ?? [];
     deletedLibraryExerciseIds = new Set(); // server state is now authoritative
+    waitingFinishes = currentUser ? pendingFinishes(currentUser.id) : [];
+    if (currentUser) loadDaySwap(currentUser.id);
     // Don't let a background sync clobber the in-memory log of a live session.
     if (!finishSyncPending && !(opts.preserveSession && workoutState === 'active')) {
       const log = boot.todayLog;
-      todayLog = log && isWorkoutInProgress(log) && cancellations?.has(REAL_TODAY_STR, log.performance_snapshot?.started_at ?? 0)
-        ? null : log ?? null;
+      todayLog = withWaiting(REAL_TODAY_STR, log && isWorkoutInProgress(log) && cancellations?.has(REAL_TODAY_STR, log.performance_snapshot?.started_at ?? 0)
+        ? null : log ?? null);
     }
     trackedStats = boot.trackedStats ?? [];
     statLogSnapshots = boot.statLogSnapshots ?? [];
@@ -4801,6 +4631,7 @@ const getStatIcon = getItemIcon;
     if (!opts.preserveSession && !finishSyncPending) resolveSessionAfterLoad();
     // sync today + week cache + viewed on (re)load
     weekLogs = { ...weekLogs, ...Object.fromEntries((boot.recentLogs ?? []).map(row => [row.workout_date, row])), [REAL_TODAY_STR]: todayLog };
+    for (const { date } of waitingFinishes) if (date !== REAL_TODAY_STR) weekLogs[date] = withWaiting(date, weekLogs[date] ?? null);
     if (isViewingToday) viewedLog = todayLog;
   }
 
@@ -4834,6 +4665,7 @@ const getStatIcon = getItemIcon;
       const todayStr = REAL_TODAY_STR;
       // One coordinated bootstrap (parallel queries + single activity-light flash)
       await cancellations?.flush().catch(() => {});
+      await flushFinishes();
       if (userId !== currentUser?.id) return;
       const prefsAtStart = preferenceRevision;
       const editedBeforeLoad = preferenceDirty;
@@ -4859,9 +4691,11 @@ const getStatIcon = getItemIcon;
       offlineMode = false;
       lastSyncAt = Date.now();
       cancelLoadRetry();
+      if (waitingFinishes.some((item) => !item.refused)) scheduleLoadRetry();
+      if (userId) openTraining(userId);
       // A session restored from the local snapshot may hold sets the server never saw.
       if (workoutState === 'active') {
-        if (isInitial && stoppedFromNotice && setCounts.done) finishWorkout(stoppedFromNotice);
+        if (isInitial && stoppedFromNotice && sessionCounts.done) finishWorkout(stoppedFromNotice);
         else void persistWorkoutProgressNow();
       }
     } catch (err) {
@@ -4877,6 +4711,8 @@ const getStatIcon = getItemIcon;
           };
           applyBootstrap(data, { isInitial, preserveSession });
           offlineMode = true;
+          void training.open(userId);
+          if (workoutState === 'active' && stoppedFromNotice && sessionCounts.done) finishWorkout(stoppedFromNotice);
         } else {
           bootMessage = navigator.onLine === false ? 'Offline — waiting for a connection…' : 'Can’t reach the server — retrying…';
           // Stay on the boot screen: an empty app would look like lost data and invite
@@ -4959,12 +4795,12 @@ const getStatIcon = getItemIcon;
           profileSheetOpen = false;
           measureSheetOpen = false;
           finishSyncPending = false;
-          activeWorkoutTemplate = null;
+          clearSession();
           trackedReps = {};
           completedTimers = {};
           historyEntries = [];
           historyExpandedDate = null;
-          statsTab = 'tracked';
+          statsTab = 'insights';
           bodyProfile = { sex:null, date_of_birth:null, height_cm:null, activity:null };
           bodyReadings = [];
           trackedStats = [];
@@ -4987,6 +4823,10 @@ const getStatIcon = getItemIcon;
           weekLogs = {};
           workoutState = 'idle';
           justFinishedStatus = null;
+          waitingFinishes = [];
+          daySwap = null;
+          openLog = null;
+          dayPickerOpen = false;
           currentView = 'track';
           hasInitialLoad = false;
           isLoading = false;
@@ -4996,6 +4836,7 @@ const getStatIcon = getItemIcon;
           if (event === 'SIGNED_OUT') {
             clearActiveSessionBackup();
             clearBootCache();
+            void training.forget();
           }
           cancelLoadRetry();
           offlineMode = false;
@@ -5058,7 +4899,7 @@ const getStatIcon = getItemIcon;
       void cancellations?.flush().catch(() => {});
       void flushPreferences();
       if (!currentUser) return;
-      if (loadRetryTimer || offlineMode) {
+      if (loadRetryTimer || offlineMode || waitingFinishes.length) {
         cancelLoadRetry();
         void loadData({ preserveSession: hasInitialLoad });
       }
@@ -5130,37 +4971,6 @@ const getStatIcon = getItemIcon;
     cancelRepSetHold();
   });
 
-  function computeWorkoutFinishStatus(
-    template: Template,
-    snapshot: { reps: Record<string, number>; times: Record<string, { result: string; met: boolean }> },
-  ): 'green' | 'yellow' | 'untouched' {
-    let total = 0;
-    let green = 0;
-    let done = 0;
-    for (const ex of template.exercises) {
-      total += ex.target_sets || 0;
-      for (let i = 0; i < (ex.target_sets || 0); i++) {
-        const k = `${ex.id}-${i}`;
-        if (ex.exercise_type === 'reps') {
-          const reps = snapshot.reps[k];
-          if (repsSetIsRecorded(reps)) {
-            done++;
-            if (repsSetMeetsTarget(reps, ex.target_reps || 0)) green++;
-          }
-        } else {
-          const t = snapshot.times[k];
-          if (t != null) {
-            done++;
-            if (t.met) green++;
-          }
-        }
-      }
-    }
-    if (total > 0 && done === 0) return 'untouched';
-    if (total > 0 && green === total) return 'green';
-    return 'yellow';
-  }
-
   function startWorkout() {
     if (!currentUser || !isViewingToday || workoutState !== 'idle' || finishSyncPending || skipSyncPending) return;
     const template = activeTemplate;
@@ -5174,7 +4984,9 @@ const getStatIcon = getItemIcon;
     progressRevision = 1;
     noticeAck = '';
     stoppedFromNotice = undefined;
-    activeWorkoutTemplate = template;
+    sessionBase = $state.snapshot(template) as Template;
+    sessionDetail = emptyDetail();
+    activeWorkoutTemplate = sessionBase;
     workoutProgressSaveGen++;
     cancelProgressRetry();
     finishSyncPending = false;
@@ -5242,7 +5054,7 @@ const getStatIcon = getItemIcon;
     finishSyncPending = false;
     clearActiveSessionBackup();
     workoutState = 'idle';
-    activeWorkoutTemplate = null;
+    clearSession();
     workoutActionError = null;
     trackedReps = {};
     completedTimers = {};
@@ -5290,7 +5102,7 @@ const getStatIcon = getItemIcon;
 
     workoutActionError = null;
     saveActiveTimerIfAny();
-    if (setCounts.done === 0) {
+    if (sessionCounts.done === 0 && !startedLifts.size) {
       workoutActionError = 'Log a set first, or hold Cancel to discard this session.';
       return;
     }
@@ -5313,12 +5125,14 @@ const getStatIcon = getItemIcon;
       times: { ...completedTimers },
     };
     const duration = elapsed;
-    const justFinished = computeWorkoutFinishStatus(template, snapshot);
+    const counts = liveCounts(template, sessionDetail, trackedReps, completedTimers);
+    const justFinished = counts.done === 0 && counts.total > 0 ? 'untouched' : counts.total > 0 && counts.green === counts.total ? 'green' : 'yellow';
     const rollbackBackup: ActiveSessionBackup = {
       date: REAL_TODAY_STR,
       templateId: template.id,
       templateName: template.name,
       weights: sessionWeights(template),
+      detail: sessionDetail,
       unsynced: true,
       revision: progressRevision,
       noticeAck,
@@ -5336,6 +5150,20 @@ const getStatIcon = getItemIcon;
       } : null,
     };
 
+    const item: PendingFinish = {
+      owner: currentUser.id,
+      date: REAL_TODAY_STR,
+      template: $state.snapshot(template) as Template,
+      reps: snapshot.reps,
+      times: snapshot.times,
+      detail: sessionDetail,
+      duration,
+      startedAt: rollbackBackup.workoutStartedAt,
+      revision: progressRevision,
+    };
+    // On the device first. From here a lost connection or a closed app cannot undo the finish.
+    const kept = queueFinish(item);
+
     justFinishedStatus = justFinished;
     workoutProgressSavePending = false;
     workoutProgressSaveGen++;
@@ -5345,28 +5173,27 @@ const getStatIcon = getItemIcon;
     stopActiveSessionHeartbeat();
     finishSyncPending = true;
     stopRestTimer();
+    finishingTemplate = template;
     activeWorkoutTemplate = null;
+    openLift = null;
+    sessionSheetOpen = false;
     workoutState = 'done';
 
-    void syncWorkoutFinish(template, snapshot, duration, rollbackBackup);
+    void syncWorkoutFinish(item, rollbackBackup, kept);
   }
 
-  async function syncWorkoutFinish(
-    template: Template,
-    snapshot: { reps: Record<string, number>; times: Record<string, { result: string; met: boolean }> },
-    duration: number,
-    rollbackBackup: ActiveSessionBackup,
-  ) {
+  async function syncWorkoutFinish(item: PendingFinish, rollbackBackup: ActiveSessionBackup, kept: boolean) {
+    const { template, date: sessionDate, owner } = item;
     const opGen = workoutProgressSaveGen;
-    const sessionDate = rollbackBackup.date;
-    const owner = currentUser?.id;
     let succeeded = false;
     try {
       await cancellations?.flush();
       if (owner !== currentUser?.id || opGen !== workoutProgressSaveGen) return;
-      const result = await db.submitWorkoutSession(template, { ...snapshot, started_at: rollbackBackup.workoutStartedAt, revision: rollbackBackup.revision }, duration, sessionDate);
+      const result = await sendFinish(item);
       if (owner !== currentUser?.id || opGen !== workoutProgressSaveGen) return;
+      dropFinish(owner, sessionDate);
       applyWorkoutLogLocally(result.workout, sessionDate);
+      training.put(sessionDate, result.workout);
       const overrideIds = new Set(
         (template.exercises || []).filter((ex) => !!ex.override).map((ex) => ex.id),
       );
@@ -5378,8 +5205,23 @@ const getStatIcon = getItemIcon;
       succeeded = true;
       void hapticSuccess();
       playWorkoutComplete();
+      showLog(result.workout, true);
     } catch (err) {
       if (owner !== currentUser?.id || opGen !== workoutProgressSaveGen) return;
+      if (kept && isRetryable(err)) {
+        // Safe on this device. It goes out with the next successful load.
+        const log = pendingLog(item);
+        applyWorkoutLogLocally(log, sessionDate);
+        training.put(sessionDate, log);
+        waitingFinishes = pendingFinishes(owner);
+        scheduleLoadRetry();
+        succeeded = true;
+        void hapticSuccess();
+        playWorkoutComplete();
+        showLog(log, true);
+        return;
+      }
+      dropFinish(owner, sessionDate);
       console.error('finish workout failed', err);
       playError();
       void hapticError();
@@ -5389,8 +5231,9 @@ const getStatIcon = getItemIcon;
       } else {
         workoutState = 'active';
         activeWorkoutTemplate = template;
-        trackedReps = { ...snapshot.reps };
-        completedTimers = { ...snapshot.times };
+        sessionBase = template;
+        trackedReps = { ...item.reps };
+        completedTimers = { ...item.times };
         restoreWorkoutTimerFromLog({
           performance_snapshot: {
             started_at: rollbackBackup.workoutStartedAt,
@@ -5408,13 +5251,60 @@ const getStatIcon = getItemIcon;
       if (owner !== currentUser?.id || opGen !== workoutProgressSaveGen) return;
       finishSyncPending = false;
       justFinishedStatus = null;
+      finishingTemplate = null;
       if (succeeded) {
+        clearSession();
         const fromLog = durationSecondsFromLog(todayLog);
         if (fromLog > 0) workoutDuration = fromLog;
         finishedHeaderDuration = 0;
         clearActiveSessionBackup();
       }
     }
+  }
+
+  const sendFinish = (item: PendingFinish) => db.submitWorkoutSession(item.template,
+    { reps: item.reps, times: item.times, detail: item.detail, started_at: item.startedAt, revision: item.revision }, item.duration, item.date);
+
+  /** Send what finished without a connection. Stops at the first lost connection and keeps the rest. */
+  async function flushFinishes() {
+    const owner = currentUser?.id;
+    if (!owner || finishSyncPending) return;
+    for (const item of pendingFinishes(owner)) {
+      if (item.refused) continue;
+      try {
+        const { workout } = await sendFinish(item);
+        if (owner !== currentUser?.id) return;
+        dropFinish(owner, item.date);
+        applyWorkoutLogLocally(workout, item.date);
+        training.put(item.date, workout);
+        if (openLog?.log.workout_date === item.date) openLog = { ...openLog, log: workout };
+      } catch (err) {
+        if (owner !== currentUser?.id) return;
+        if (isRetryable(err)) break;
+        queueFinish({ ...item, refused: formatDbError(err) });
+      }
+    }
+    waitingFinishes = pendingFinishes(owner);
+  }
+
+  function retryFinish(item: PendingFinish) {
+    const { refused: _, ...rest } = item;
+    queueFinish(rest);
+    waitingFinishes = pendingFinishes(item.owner);
+    cancelLoadRetry();
+    void loadData({ preserveSession: true });
+  }
+
+  /** Drop a finished workout the server does not have. */
+  function discardFinish(item: PendingFinish) {
+    dropFinish(item.owner, item.date);
+    waitingFinishes = pendingFinishes(item.owner);
+    applyWorkoutLogLocally(null, item.date);
+    training.put(item.date, null);
+    if (item.date === REAL_TODAY_STR && workoutState === 'done') workoutState = 'idle';
+    // The autosaved draft may still be on the server.
+    void cancellations?.cancel(item.date, item.startedAt).catch(() => {});
+    void loadData({ preserveSession: true });
   }
 
   function cancelRepSetHold() {
@@ -5448,7 +5338,7 @@ const getStatIcon = getItemIcon;
     const t = activeWorkoutTemplate ?? activeTemplate;
     const ex = t?.exercises?.find((e) => e.id === exerciseId);
     if (!ex) return true;
-    const isLastSet = setIndex >= Math.max(0, (ex.target_sets || 0) - 1);
+    const isLastSet = setIndex === Math.max(0, (ex.target_sets || 0) - 1);
     const linked =
       Array.isArray(t?.superset_with_next) && (t!.superset_with_next as string[]).includes(exerciseId);
     return !(linked && upcoming && upcoming.exercise.id !== exerciseId && upcoming?.index === setIndex) && !(linked && isLastSet);
@@ -5460,17 +5350,19 @@ const getStatIcon = getItemIcon;
   let actionToken = '';
   let noticeAck = '';
   let stoppedFromNotice: number | undefined;
+  const noticeLoad = (ex: Exercise, index: number) => setLoad(sessionDetail, ex, index);
+  const loadLabel = (kg: number) => formatLoad(kg, units);
   function acceptClosedActions(changes:NoticeChanges) {
     const template = activeWorkoutTemplate;
     if (!template || changes.owner !== currentUser?.id || changes.template !== template.id ||
         changes.start !== workoutStartedAt || workoutState !== 'active') return;
     if (changes.token === noticeAck) return;
-    const merged = mergeNoticeSets(template,trackedReps,completedTimers,changes);
+    const merged = mergeNoticeSets(template,trackedReps,completedTimers,changes,noticeLoad);
     if (!merged || changes.revision !== progressRevision) {
       workoutActionError = 'Workout changed on another device. Review your sets before continuing.';
       return;
     }
-    if (changes.discard && !setCounts.done) {
+    if (changes.discard && !sessionCounts.done) {
       beginCancelRevert();
       return;
     }
@@ -5481,7 +5373,7 @@ const getStatIcon = getItemIcon;
     if (changes.timer && !changes.finish) restoreOngoingExerciseTimer(changes.timer,template);
     if (changes.rest && !changes.finish) restoreActiveRest(changes.rest,template);
     noticeRefresh++;
-    if (changes.finish && setCounts.done) {
+    if (changes.finish && sessionCounts.done) {
       stoppedFromNotice = changes.finish;
       progressRevision++;
       writeActiveSessionBackup();
@@ -5500,7 +5392,8 @@ const getStatIcon = getItemIcon;
       ? liveNotice(activeWorkoutTemplate, workoutStartedAt, trackedReps, completedTimers,
         restCountdownRunning && restTimerStartTimestamp ? restTimerStartTimestamp + restCurrentTargetSeconds*1000 : null,
         activeTimerExerciseId && activeTimerSetIndex != null
-          ? {id:activeTimerExerciseId,index:activeTimerSetIndex,running:countdownRunning} : null)
+          ? {id:activeTimerExerciseId,index:activeTimerSetIndex,running:countdownRunning} : null,
+        (ex, index) => { const kg = noticeLoad(ex, index); return kg ? loadLabel(kg) : ''; })
       : null;
     const confirming = session && confirmStop === session.start;
     const buttons = session && !editingSetKey && workoutExercisesEditable
@@ -5513,7 +5406,7 @@ const getStatIcon = getItemIcon;
     const restEnabled = preferences.auto_rest_timer !== false;
     const restAlerts = preferences.rest_notifications !== false;
     const queue = value && activeWorkoutTemplate
-      ? remainingSets(activeWorkoutTemplate,trackedReps,completedTimers,restEnabled,null) : [];
+      ? remainingSets(activeWorkoutTemplate,trackedReps,completedTimers,restEnabled,null,noticeLoad,loadLabel) : [];
     const key = noticeRefresh + JSON.stringify([value,queue,restAlerts,finishSyncPending]);
     if (key === lastNotice) return;
     lastNotice = key;
@@ -5526,7 +5419,7 @@ const getStatIcon = getItemIcon;
     void noticePlugin.update(value && activeWorkoutTemplate ? {
       ...value, token:actionToken,owner:currentUser.id,template:activeWorkoutTemplate.id,
       revision:progressRevision,ack:noticeAck,timer,restAlerts,confirmUntil:confirming ? confirmUntil : null,
-      queue:timer ? remainingSets(activeWorkoutTemplate,trackedReps,completedTimers,restEnabled,timer) : queue,
+      queue:timer ? remainingSets(activeWorkoutTemplate,trackedReps,completedTimers,restEnabled,timer,noticeLoad,loadLabel) : queue,
       rest:rest ?? (pending ? {...pending,remainingSeconds:pending.targetSeconds,startTimestamp:pending.startAt} : null),
       restUntil:restTimerStartTimestamp ? restTimerStartTimestamp+restCurrentTargetSeconds*1000 :
         pending ? pending.startAt+pending.targetSeconds*1000 : null
@@ -5553,7 +5446,7 @@ const getStatIcon = getItemIcon;
       confirmationTimeout = setTimeout(()=>confirmStop=null, 20000);
     } else if (command === 'finish' && confirmed) {
       finishWorkout();
-    } else if (command === 'discard' && confirmed && !setCounts.done && !activeTimerExerciseId) {
+    } else if (command === 'discard' && confirmed && !sessionCounts.done && !activeTimerExerciseId) {
       beginCancelRevert();
     } else if (command === 'skip') {
       stopRestTimer();
@@ -5594,7 +5487,7 @@ const getStatIcon = getItemIcon;
     cancelRepSetHold();
     if (exercise.exercise_type === 'time') {
       activateOrSwitchTimeSet(exercise.id, index);
-    } else if (exercise.current_weight === null) {
+    } else if (setLoad(sessionDetail, exercise, index) === null) {
       document.getElementById('baseline-' + exercise.id)?.focus();
       return;
     } else {
@@ -5616,7 +5509,7 @@ const getStatIcon = getItemIcon;
 
   function restAfterSet(exerciseId: string, setIndex: number) {
     const exercise = activeWorkoutTemplate?.exercises.find(ex => ex.id === exerciseId);
-    if (!exercise || !upcoming || activeTimerExerciseId || !shouldAutoRestAfterSet(exerciseId, setIndex)) return;
+    if (!exercise || activeTimerExerciseId || (!upcoming && setIndex + 1 >= setTotal(sessionDetail, exercise)) || !shouldAutoRestAfterSet(exerciseId, setIndex)) return;
     const seconds = (exercise.rest_minutes || 0) * 60 + (exercise.rest_seconds || 0);
     if (seconds > 0) startRestFade(exerciseId, setIndex, seconds);
   }
@@ -5934,6 +5827,24 @@ const getStatIcon = getItemIcon;
     }
   }
 
+  /** Add or take time without restarting the rest. */
+  function adjustRest(seconds: number) {
+    if (activeRestExerciseId == null || restTimerStartTimestamp == null) return;
+    const left = restCurrentTargetSeconds - Math.floor((Date.now() - restTimerStartTimestamp) / 1000) + seconds;
+    void hapticLight();
+    if (left <= 0) return stopRestTimer();
+    restCurrentTargetSeconds += seconds;
+    restCountdownSeconds = left;
+    restVisualMsPerDot = (restCurrentTargetSeconds * 1000) / restVisualDotCount;
+    restVisualRawStep = Math.floor((Date.now() - restTimerStartTimestamp) / restVisualMsPerDot);
+    startRestVisualInterval();
+    writeActiveSessionBackup();
+    if (preferences.rest_notifications !== false) {
+      restNotificationPending = true;
+      void scheduleRestEndNotification(left);
+    }
+  }
+
   function stopRestTimer() {
     if (restCountdownTimer) clearInterval(restCountdownTimer);
     if (restVisualUpdateTimer) clearInterval(restVisualUpdateTimer);
@@ -6020,6 +5931,7 @@ const getStatIcon = getItemIcon;
       const log = await db.skipWorkout(activeTemplate?.id || null, activeTemplate?.name || null, skipDate);
       if (opGen !== workoutProgressSaveGen) return;
       applyWorkoutLogLocally(log, skipDate);
+      training.put(skipDate, log);
       if (opGen !== workoutProgressSaveGen) return;
       if (logIsSkipped(todayLog)) {
         workoutState = 'skipped';
@@ -6092,7 +6004,7 @@ const getStatIcon = getItemIcon;
     trackedReps = {};
     completedTimers = {};
     stopRestTimer();
-    activeWorkoutTemplate = null;
+    clearSession();
     const dateKey = selectedDateStr;
     weekLogs = { ...weekLogs, [dateKey]: null };
     if (dateKey === REAL_TODAY_STR) {
@@ -6113,6 +6025,8 @@ const getStatIcon = getItemIcon;
     stopEraseHold();
     if (isViewingToday) resetHeaderTimerDisplay();
     const dateKey = selectedDateStr;
+    const waiting = waitingFinishes.find((item) => item.date === dateKey);
+    if (waiting) return discardFinish(waiting);
     const rollback = {
       log: weekLogs[dateKey] ?? null,
       workoutState,
@@ -6404,7 +6318,10 @@ const getStatIcon = getItemIcon;
     try {
       workoutActionError = null;
       await db.deleteWorkoutLog(dateKey);
+      training.put(dateKey, null);
       if (opGen !== workoutProgressSaveGen) return;
+      // Erasing takes back the load increase this workout earned.
+      void loadData({ preserveSession: true });
     } catch (err) {
       if (opGen !== workoutProgressSaveGen) return;
       console.error('erase workout failed', err);
@@ -7207,6 +7124,11 @@ const getStatIcon = getItemIcon;
     if (!w.__LIFT_BACK_BUTTON_LISTENER) {
       w.__LIFT_BACK_BUTTON_LISTENER = true;
       App.addListener('backButton', () => {
+        const sheets = document.querySelectorAll<HTMLDialogElement>('dialog[data-sheet][open]');
+        if (sheets.length) {
+          sheets[sheets.length - 1].dispatchEvent(new Event('cancel', { cancelable: true }));
+          return;
+        }
         if (programLabOpen) {
           document.querySelector<HTMLDialogElement>('dialog[aria-label="Program lab"]')?.dispatchEvent(new Event('cancel', {cancelable:true}));
           return;
@@ -7762,6 +7684,9 @@ const getStatIcon = getItemIcon;
         exercise_type: copy.exercise_type,
         target_sets: copy.target_sets ?? 0,
         target_reps: copy.target_reps ?? 0,
+        target_reps_max: copy.target_reps_max > (copy.target_reps ?? 0) ? copy.target_reps_max : null,
+        catalog_muscle_ids: copy.catalog_muscle_ids,
+        notes: copy.notes ?? null,
         target_minutes: copy.target_minutes ?? 0,
         target_seconds: copy.target_seconds ?? 0,
         rest_minutes: copy.rest_minutes ?? 0,
@@ -8198,7 +8123,7 @@ const getStatIcon = getItemIcon;
     void hapticLight();
   }
 
-  /** Adds a wger catalog movement to the current template draft.
+  /** Adds a catalog movement to the current template draft.
    * Reuses an existing library row with the same catalog id so progression
    * history stays on one exercise row across templates. */
   function addCatalogExercise(detail: CatalogExerciseDetail) {
@@ -8206,14 +8131,17 @@ const getStatIcon = getItemIcon;
     if (draftCatalogIds.has(detail.id)) return;
 
     const existing = exerciseLibrary.find(
-      (ex) => ex.catalog_exercise_id === detail.id,
+      (ex) => detail.id > 0 ? ex.catalog_exercise_id === detail.id
+        : ex.name.trim().toLowerCase() === detail.name.toLowerCase(),
     );
     if (existing) {
       moveLibraryExerciseToTemplate(existing);
       return;
     }
 
-    const isCardio = detail.category_name === 'Cardio';
+    const builtIn = LIBRARY.find((movement) => movement.id === detail.id);
+    const isTimed = detail.category_name === 'Cardio' || !!builtIn?.timed;
+    const isHold = isTimed && detail.category_name !== 'Cardio' && detail.category_name !== 'Conditioning';
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     exerciseListKeyById = rememberListKey(exerciseListKeyById, tempId, tempId);
     const muscleIds = [
@@ -8224,15 +8152,15 @@ const getStatIcon = getItemIcon;
     const newEx: any = {
       id: tempId,
       name: sanitizeExerciseName(detail.name),
-      exercise_type: isCardio ? 'time' : 'reps',
-      target_sets: isCardio ? 1 : 3,
-      target_reps: isCardio ? 0 : DEFAULT_TARGET_REPS,
-      target_minutes: isCardio ? 10 : DEFAULT_TARGET_MINUTES,
-      target_seconds: 0,
-      rest_minutes: isCardio ? 0 : DEFAULT_REST_MINUTES,
-      rest_seconds: isCardio ? 0 : DEFAULT_REST_SECONDS,
-      increment: isCardio ? 0 : DEFAULT_INCREMENT_KG,
-      current_weight: isCardio ? null : DEFAULT_BASE_KG,
+      exercise_type: isTimed ? 'time' : 'reps',
+      target_sets: isTimed && !isHold ? 1 : 3,
+      target_reps: isTimed ? 0 : DEFAULT_TARGET_REPS,
+      target_minutes: isHold ? 0 : isTimed ? 10 : DEFAULT_TARGET_MINUTES,
+      target_seconds: isHold ? 30 : 0,
+      rest_minutes: isTimed && !isHold ? 0 : DEFAULT_REST_MINUTES,
+      rest_seconds: isTimed && !isHold ? 0 : DEFAULT_REST_SECONDS,
+      increment: isTimed ? 0 : DEFAULT_INCREMENT_KG,
+      current_weight: isTimed ? null : builtIn && !isLoaded(builtIn) ? 0 : DEFAULT_BASE_KG,
       catalog_exercise_id: detail.id,
       catalog_muscle_ids: muscleIds,
       display_order: draftExercises.length,
@@ -8822,6 +8750,21 @@ const getStatIcon = getItemIcon;
 
             <div class="settings-prefs__theme-row">
               <span class="settings-prefs__label">
+                <Dumbbell class="app-icon-small" aria-hidden="true" />
+                <span>Lifting weights</span>
+              </span>
+              <div class="settings-prefs__segment" role="radiogroup" aria-label="Lifting weight units">
+                {#each ['kg', 'lb'] as const as unit}
+                  <button type="button" role="radio" aria-checked={units === unit}
+                    class="settings-prefs__segment-btn"
+                    class:settings-prefs__segment-btn--on={units === unit}
+                    onclick={() => { setPreference('load_units', unit); void hapticLight(); }}>{unit.toUpperCase()}</button>
+                {/each}
+              </div>
+            </div>
+
+            <div class="settings-prefs__theme-row">
+              <span class="settings-prefs__label">
                 <Scale class="app-icon-small" aria-hidden="true" />
                 <span>Body weight</span>
               </span>
@@ -9053,6 +8996,8 @@ const getStatIcon = getItemIcon;
           </div>
 
           {#if currentUser}
+            <DataTools library={exerciseLibrary} {units} offline={offlineMode} onimported={async () => { await loadData({ preserveSession: true }); await training.sync(true); }} />
+            <ApiAccess offline={offlineMode} />
             <div class="settings-panel-account">
             {#if accountError && !showChangePasswordForm}
               <p class="settings-panel-alert">
@@ -9486,7 +9431,7 @@ const getStatIcon = getItemIcon;
   {#if currentUser && desktop.current && !isNativeApp()}
     <div class="desk-column">
       <TrainingDesk active={showOverview ? 'Overview'
-        : currentView === 'stats' ? ({ history: 'History', body: 'Body', tracked: 'Metrics' })[statsTab]
+        : currentView === 'stats' ? ({ insights: 'Progress', history: 'History', body: 'Body', tracked: 'Metrics' })[statsTab]
         : currentView === 'routines_menu' ? 'Routines'
         : currentView === 'edit_stats' ? 'Metrics'
         : currentView === 'track' ? '' : 'Schedule'}
@@ -9640,6 +9585,14 @@ const getStatIcon = getItemIcon;
       : `NO TEMPLATE ASSIGNED FOR ${selectedDayLabel}`}
 
     <div class="track-view flex flex-col flex-1 min-h-0 overflow-hidden min-w-0">
+    {#each waitingFinishes as item (item.date)}
+      <div class="waiting-finish" role="status">
+        <p><strong>{item.template.name}, {shortDateLabel(item.date)}</strong>
+          {item.refused ? `Not saved to your account: ${item.refused}` : 'Saved on this device. It syncs when you are back online.'}</p>
+        <button type="button" onclick={() => retryFinish(item)}>{item.refused ? 'Try again' : 'Sync now'}</button>
+        {#if item.refused}<button type="button" onclick={() => discardFinish(item)}>Discard</button>{/if}
+      </div>
+    {/each}
     {#if isSelectedDayLogLoading}
       <div class="flex flex-col items-center justify-center py-16 px-2 text-center text-app-fg-muted">
         <RefreshCw class="app-icon-nav animate-spin mb-3 opacity-70" aria-hidden="true" />
@@ -9795,6 +9748,9 @@ const getStatIcon = getItemIcon;
           </div>
         </button>
 
+        {#if isViewingToday && !isLoggedRest && workoutState === 'idle' && trainableTemplates.length}
+          <button type="button" class="train-anyway" onclick={() => (dayPickerOpen = true)}>Train today anyway</button>
+        {/if}
         {#if isLoggedRest}
           <div class="text-app-micro text-center text-app-fg-muted">This day was logged as a rest day. <button class="text-red-400 hover:text-red-500 underline" onclick={() => undoRestLog(selectedDateStr)}>undo</button></div>
         {/if}
@@ -9802,19 +9758,7 @@ const getStatIcon = getItemIcon;
     {:else}
       <!-- Template box on main screen (supports historical past logged workouts even if current schedule has no template for the day, for edge cases like deleted templates) -->
       {@const useHistorical = isPast && viewedLog && !viewedLog.workout_snapshot?.is_rest && !logIsSkipped(viewedLog)}
-      {@const logSrcForTemplate = isViewingToday ? todayLog : viewedLog}
-      {@const skippedDisplayLog = isSkippedWorkoutView() ? (isViewingToday ? todayLog : viewedLog) : null}
-      {@const skippedDisplayTemplate = skippedDisplayLog?.template_id
-        ? templates.find((t) => t.id === skippedDisplayLog.template_id)
-        : null}
-      {@const hasCompletedSnapshot = !!logSrcForTemplate?.workout_snapshot?.exercises?.length && !logIsSkipped(logSrcForTemplate) && !isWorkoutInProgress(logSrcForTemplate)}
-      {@const dispTemplate = hasCompletedSnapshot
-        ? { id: logSrcForTemplate!.template_id, name: logSrcForTemplate!.template_name_snapshot || 'Workout', color: 0, exercises: (logSrcForTemplate!.workout_snapshot!.exercises || []).map(normalizeLoggedExForList) }
-        : useHistorical
-          ? { id: viewedLog.template_id, name: viewedLog.template_name_snapshot || 'Past Workout', color: 0, exercises: (viewedLog.workout_snapshot?.exercises || []).map(normalizeLoggedExForList) }
-          : workoutState === 'active' && activeWorkoutTemplate
-            ? activeWorkoutTemplate
-            : skippedDisplayTemplate ?? activeTemplate}
+      {@const dispTemplate = shownTemplate}
       {@const exCount = (dispTemplate?.exercises || []).length}
       {@const setCount = (dispTemplate?.exercises || []).reduce((sum: number, ex: any) => sum + (ex.target_sets || 0), 0)}
       {@const estSecs = estimateSessionDuration(dispTemplate?.exercises || [])}
@@ -9858,7 +9802,7 @@ const getStatIcon = getItemIcon;
       </div>
 
       {#if workoutExercisesEditable && setCounts.done === 0}
-        <p class="set-guide">Tap a set to edit. Hold to log the target.</p>
+        <p class="set-guide">Tap a set to edit. Hold to log the target. Tap a name for loads, history and swaps.</p>
       {/if}
       <!-- Exercises in one shared box separated by horizontal dividers, with list numbers on left (like editor list) -->
       <!-- Outer scroll scroller; card border lives on a non-overflow shell so radius corners aren't clipped. -->
@@ -9866,6 +9810,17 @@ const getStatIcon = getItemIcon;
         class="track-workout-exercises flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar"
         use:scrollEdgeFade
       >
+      {#if workoutExercisesEditable || (isViewingToday && workoutState === 'idle') || shownLog}
+        <div class="day-tools">
+          {#if workoutExercisesEditable}
+            <button type="button" onclick={() => { sheetError = null; sessionSheetOpen = true; }}>Adjust this session</button>
+          {:else if shownLog}
+            <button type="button" onclick={() => showLog(shownLog!)}>Summary{detailed && !isWaiting(shownLog.workout_date) ? ' and edits' : ''}</button>
+          {:else}
+            <button type="button" onclick={() => (dayPickerOpen = true)}>{daySwap ? 'Changed for today' : 'Change workout'}</button>
+          {/if}
+        </div>
+      {/if}
       <div
         class="track-ex-list {isFuture ? 'opacity-80' : ''} {headerSkipped
           ? 'track-ex-list--skipped'
@@ -9891,10 +9846,11 @@ const getStatIcon = getItemIcon;
           {@const timeTotal = isTimeEx ? (exercise.target_minutes * 60 + exercise.target_seconds) : 0}
           {@const logSrc = isViewingToday ? todayLog : viewedLog}
           {@const isDoneViewed = !!logSrc?.workout_snapshot?.exercises && (isViewingToday ? (workoutState === 'done') : true)}
-          {@const loggedEx = isDoneViewed ? getLoggedEx(logSrc, exercise.id) : null}
+          {@const loggedEx = isDoneViewed ? getLoggedEx(logSrc, exercise.id) as WorkoutSnapshotExercise | null : null}
           {@const shownWeight = loggedEx?.weight_before ?? exercise.current_weight ?? null}
-          {@const displayCurrentWeight = shownWeight !== null ? formatOneDecimal(shownWeight) : null}
-          {@const displayIncrementKg = formatOneDecimal(exercise.increment)}
+          {@const displayCurrentWeight = shownWeight !== null ? formatLoad(shownWeight, units, false) : null}
+          {@const extraSets = workoutExercisesEditable || useLiveSessionTracking() ? sessionDetail.extra[exercise.id] ?? 0 : Math.max(0, (loggedEx?.sets?.length ?? 0) - exercise.target_sets)}
+          {@const lastTime = workoutExercisesEditable ? lastTimeLine(exercise) : ''}
           {@const isSupersetWithNext =
             Array.isArray((dispTemplate as any)?.superset_with_next) &&
             ((dispTemplate as any).superset_with_next as string[]).includes(exercise.id)}
@@ -9919,7 +9875,7 @@ const getStatIcon = getItemIcon;
                     <Timer class="app-icon-small shrink-0 transition-colors {isFadingToRestThis ? 'duration-1000' : ''} {exRed ? 'text-current' : (hasActiveRestThis || isFadingToRestThis) ? 'text-orange-500' : 'text-app-fg-muted'}" />
                   {/if}
                   <div class="flex items-center min-w-0 flex-1 gap-1">
-                    <span class="ex-name text-sm font-medium tracking-wide truncate transition-colors {isFadingToRestThis ? 'duration-1000' : ''} {exRed ? 'text-current' : (hasActiveRestThis || isFadingToRestThis) ? 'text-orange-500' : 'text-app-fg-primary'}">{exercise.name}</span>
+                    <button type="button" class="ex-name text-sm font-medium tracking-wide truncate text-left transition-colors {isFadingToRestThis ? 'duration-1000' : ''} {exRed ? 'text-current' : (hasActiveRestThis || isFadingToRestThis) ? 'text-orange-500' : 'text-app-fg-primary'}" title={exercise.name} onclick={() => openLiftSheet(exercise)}>{exercise.name}</button>
                     {#if showUntouchedBadge(exercise)}
                       <span class="untouched-badge">NO SETS LOGGED</span>
                     {:else if showPrBadge(exercise, loggedEx)}
@@ -9934,12 +9890,14 @@ const getStatIcon = getItemIcon;
                 </div>
                 <div class="ex-meta text-xs mt-0.5 tracking-wide transition-colors {isFadingToRestThis ? 'duration-1000' : ''} {exRed ? 'w-fg-skipped-muted' : (hasActiveRestThis || isFadingToRestThis) ? 'text-orange-400' : 'text-app-fg-secondary'}">
                   {#if exercise.exercise_type === 'reps'}
-                    {exercise.target_sets} × {exercise.target_reps} reps{exercise.increment ? ` · +${displayIncrementKg} kg` : ''}
-                    {#if shownWeight !== null && loggedEx?.weight_after > shownWeight} · Next {loggedEx.weight_after} kg{/if}
+                    {exercise.target_sets} × {exercise.target_reps}{exercise.target_reps_max ? `–${exercise.target_reps_max}` : ''} reps{exercise.increment ? ` · +${formatLoad(exercise.increment, units)}` : ''}
+                    {#if shownWeight !== null && (loggedEx?.weight_after ?? 0) > shownWeight} · Next {formatLoad(loggedEx!.weight_after, units)}{/if}
                   {:else}
                     {exercise.target_sets}× {exercise.target_minutes}m {exercise.target_seconds.toString().padStart(2, '0')}s{exercise.increment ? ` +${exercise.increment}s` : ''}
                   {/if}
+                  {#if extraSets} · {extraSets} extra {extraSets === 1 ? 'set' : 'sets'}{/if}
                 </div>
+                {#if lastTime}<div class="ex-last">Last {lastTime}</div>{/if}
               </div>
 
               {#if hasActiveRestThis}
@@ -9948,25 +9906,26 @@ const getStatIcon = getItemIcon;
                 </div>
               {:else if !isTimeEx}
                 {#if displayCurrentWeight !== null && (!workoutExercisesEditable || trackedReps[exercise.id + '-0'])}
-                  <div class="weight-num font-7segment text-2xl leading-none {exRed ? 'text-current' : 'text-app-fg-primary'}">{displayCurrentWeight}<span class="unit text-app-micro font-sans font-normal ml-1 tracking-[1px] {exRed ? 'w-fg-skipped-muted' : 'text-app-fg-secondary'}">KG</span></div>
+                  <div class="weight-num font-7segment text-2xl leading-none {exRed ? 'text-current' : 'text-app-fg-primary'}">{displayCurrentWeight}<span class="unit text-app-micro font-sans font-normal ml-1 tracking-[1px] {exRed ? 'w-fg-skipped-muted' : 'text-app-fg-secondary'}">{units.toUpperCase()}</span></div>
                 {:else}
                   <!-- Narrow baseline input (fits ~3 digits) in the KG position, right-aligned -->
                   <div class="working-load flex items-baseline justify-end">
-                    <input type="text" inputmode="decimal" autocomplete="off" id={"baseline-" + exercise.id} aria-label={`Working weight in kilograms for ${exercise.name}`} placeholder={displayCurrentWeight ?? "—"} class="prop-num-input font-7segment text-2xl leading-none text-app-fg-primary bg-transparent border-none outline-none w-12 text-right"
+                    <input type="text" inputmode="decimal" autocomplete="off" id={"baseline-" + exercise.id} aria-label={`Working weight in ${units === 'lb' ? 'pounds' : 'kilograms'} for ${exercise.name}`} placeholder={displayCurrentWeight ?? "—"} class="prop-num-input font-7segment text-2xl leading-none text-app-fg-primary bg-transparent border-none outline-none w-12 text-right"
                       disabled={!workoutExercisesEditable || hasActiveRestElsewhere}
-                      use:clampedNumericProp={{
-                        kind: 'baseKg',
-                        getValue: () => exercise.current_weight ?? 0,
-                        setValue: () => {},
-                      }}
+                      value={exercise.current_weight ? displayCurrentWeight : ''}
+                      oninput={(e) => { e.currentTarget.value = e.currentTarget.value.replace(/[^\d.,]/g, '').slice(0, 6); }}
                       onfocus={(e) => e.currentTarget.select()}
                       onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                       onblur={(e) => {
                         const input = e.currentTarget;
-                        if (input.value.trim() === '') input.value = displayCurrentWeight ?? '';
-                        else if (Number(input.value) !== exercise.current_weight) setWorkingWeight(exercise.id, input.value);
+                        const typed = Number(input.value.replace(',', '.'));
+                        if (input.value.trim() !== '' && Number.isFinite(typed)) {
+                          const kg = Math.min(500, fromDisplayLoad(typed, units));
+                          if (toDisplayLoad(kg, units) !== toDisplayLoad(exercise.current_weight ?? -1, units)) setWorkingWeight(exercise.id, kg);
+                          input.value = formatLoad(kg, units, false);
+                        } else input.value = displayCurrentWeight ?? '';
                       }} />
-                    <span class="unit text-app-micro text-app-fg-secondary font-normal ml-1 tracking-[1px]">KG</span>
+                    <span class="unit text-app-micro text-app-fg-secondary font-normal ml-1 tracking-[1px]">{units.toUpperCase()}</span>
                   </div>
                 {/if}
               {:else if isTimeEx}
@@ -10035,13 +9994,15 @@ const getStatIcon = getItemIcon;
                   {#if exercise.current_weight !== null}
                     <div class="set-row grid gap-1" style="--count:{exercise.target_sets}">
                       {#each Array(exercise.target_sets) as _, s}
-                        {@const bubbleStatus = getSetBubbleStatus(exercise.id, s, exercise.target_reps)}
+                        {@const bubbleStatus = getSetBubbleStatus(exercise, s)}
                         {@const repsValue = isViewingToday && useLiveSessionTracking()
                           ? trackedReps[`${exercise.id}-${s}`]
                           : getHistoricalReps(isViewingToday ? todayLog : viewedLog, exercise.id, s)}
-                        {@const setKey = `${exercise.id}-${s}`}
-                        {@const isEditingThisSet = editingSetKey === setKey}
-                        {@const isHoldingSet = repSetHoldKey === setKey}
+                        {@const bubbleKey = `${exercise.id}-${s}`}
+                        {@const isEditingThisSet = editingSetKey === bubbleKey}
+                        {@const isHoldingSet = repSetHoldKey === bubbleKey}
+                        {@const setKg = isViewingToday && useLiveSessionTracking() ? setLoad(sessionDetail, exercise, s) : loggedEx?.sets?.[s]?.weight ?? shownWeight}
+                        {@const ownLoad = setKg != null && shownWeight != null && setKg !== shownWeight ? formatLoad(setKg, units, false) : ''}
                         {@const setUnrecorded = setShowsUnrecordedCross(bubbleStatus)}
                         {@const setBubbleSkipped = exRed || setUnrecorded}
                         {@const isFutureLocked = isFutureSetLockedByOrder(exercise.id, s, false)}
@@ -10095,7 +10056,7 @@ const getStatIcon = getItemIcon;
                             <button
                               type="button"
                               class="relative z-10 w-full h-full flex flex-col items-center justify-center bg-transparent border-none p-0 text-app-fg-secondary font-sans {hasActiveRestElsewhere || !canLogThisSet ? '' : 'hover:brightness-110'} select-none"
-                              aria-label={`Set ${s + 1}: ${repsValue ?? 'not logged'} reps. Hold to log ${exercise.target_reps}; release to edit.`}
+                              aria-label={`Set ${s + 1}: ${repsValue ?? 'not logged'} reps${ownLoad ? ` at ${ownLoad} ${units}` : ''}. Hold to log ${exercise.target_reps}; release to edit.`}
                               onpointerdown={(e) => {
                                 if (e.pointerType === 'touch') {
                                   (e.currentTarget as HTMLButtonElement).setPointerCapture(e.pointerId);
@@ -10117,7 +10078,7 @@ const getStatIcon = getItemIcon;
                               onblur={cancelRepSetHold}
                               disabled={!workoutExercisesEditable || hasActiveRestElsewhere || !canLogThisSet}
                             >
-                              <span class="sl text-app-micro tracking-wider opacity-60 block leading-none text-app-fg-secondary">S{s + 1}</span>
+                              <span class="sl text-app-micro tracking-wider block leading-none text-app-fg-secondary {ownLoad ? '' : 'opacity-60'}">{ownLoad || `S${s + 1}`}</span>
                               <span class="sv text-app-caption font-medium block text-current leading-none tabular-nums">{repsValue !== undefined ? repsValue : '—'}</span>
                             </button>
                           {/if}
@@ -10173,7 +10134,7 @@ const getStatIcon = getItemIcon;
                         style="--count:{exercise.target_sets}"
                       >
                         {#each Array(exercise.target_sets) as _, s}
-                          {@const bubbleStatus = getSetBubbleStatus(exercise.id, s, undefined, exercise)}
+                          {@const bubbleStatus = getSetBubbleStatus(exercise, s)}
                           {@const saved = isViewingToday && useLiveSessionTracking()
                             ? completedTimers[`${exercise.id}-${s}`]
                             : getHistoricalTime(
@@ -10286,6 +10247,10 @@ const getStatIcon = getItemIcon;
       {#if activeRestExerciseId || restFadeExerciseId}
         <div class="set-dock resting">
           <div><small>REST</small><strong>{activeRestExerciseId ? formatTime(restCountdownSeconds) : 'Starting…'}</strong></div>
+          {#if activeRestExerciseId}
+            <button class="set-dock__step" aria-label="Take 15 seconds off the rest" onclick={() => adjustRest(-15)}>−15</button>
+            <button class="set-dock__step" aria-label="Add 15 seconds of rest" onclick={() => adjustRest(15)}>+15</button>
+          {/if}
           <button onclick={stopRestTimer}>Skip rest</button>
         </div>
       {:else if activeTimerExerciseId && activeTimerSetIndex !== null}
@@ -10295,10 +10260,11 @@ const getStatIcon = getItemIcon;
         </div>
       {:else if upcoming}
         {@const ex = upcoming.exercise}
+        {@const kg = setLoad(sessionDetail, ex, upcoming.index)}
         <div class="set-dock">
-          <div><small>SET {upcoming.index+1} / {ex.target_sets}{ex.current_weight ? ` · ${ex.current_weight} KG` : ''}</small><strong>{ex.name}</strong></div>
+          <div><small>SET {upcoming.index+1} / {ex.target_sets}{kg && ex.exercise_type === 'reps' ? ` · ${formatLoad(kg, units).toUpperCase()}` : ''}</small><strong>{ex.name}</strong></div>
           <button onclick={quickLog} data-haptic="medium">
-            {ex.exercise_type === 'time' ? 'Start ' + formatTime(ex.target_minutes * 60 + ex.target_seconds) : ex.current_weight === null ? 'Set weight' : 'Log ' + ex.target_reps + ' reps'}
+            {ex.exercise_type === 'time' ? 'Start ' + formatTime(ex.target_minutes * 60 + ex.target_seconds) : kg === null ? 'Set weight' : 'Log ' + ex.target_reps + ' reps'}
           </button>
         </div>
       {:else if setCounts.done > 0}
@@ -10781,7 +10747,23 @@ const getStatIcon = getItemIcon;
         {/if}
       </div>
 
-      <div class="stats-tabs" role="tablist" aria-label="Stats sections">
+      <div class="stats-tabs" role="tablist" aria-label="Progress sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={statsTab === 'insights'}
+          class="stats-tabs__btn"
+          class:stats-tabs__btn--on={statsTab === 'insights'}
+          onclick={() => selectStatsTab('insights')}
+        >Training</button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={statsTab === 'history'}
+          class="stats-tabs__btn"
+          class:stats-tabs__btn--on={statsTab === 'history'}
+          onclick={() => selectStatsTab('history')}
+        >History</button>
         <button
           type="button"
           role="tab"
@@ -10798,14 +10780,6 @@ const getStatIcon = getItemIcon;
           class:stats-tabs__btn--on={statsTab === 'body'}
           onclick={() => selectStatsTab('body')}
         >Body</button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={statsTab === 'history'}
-          class="stats-tabs__btn"
-          class:stats-tabs__btn--on={statsTab === 'history'}
-          onclick={() => selectStatsTab('history')}
-        >History</button>
       </div>
 
       {#if statSaveError}
@@ -10817,7 +10791,14 @@ const getStatIcon = getItemIcon;
         </div>
       {/if}
 
-      {#if statsTab === 'tracked'}
+      {#if statsTab === 'insights'}
+      <div class="stats-screen__body flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar p-2.5">
+        <Insights logs={training.logs} today={REAL_TODAY_STR} weekStartsOn={preferences.week_starts_on} {units} goal={preferences.weekly_goal}
+          stale={training.stale} ready={training.ready} muscleIds={(id) => exerciseLibrary.find((ex) => ex.id === id)?.catalog_muscle_ids}
+          ongoal={(n) => setPreference('weekly_goal', n)} onlift={(id, name) => openLiftSheet({ id, name })}
+          onday={openHistoryDate} onretry={() => void training.sync()} />
+      </div>
+      {:else if statsTab === 'tracked'}
       <div class="stats-screen__body flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar p-2.5 space-y-2">
       {#key currentUser?.id}{#if currentUser}<PhoneSteps owner={currentUser.id} />{/if}{/key}
       {#if trackedStats.length === 0}
@@ -11283,9 +11264,9 @@ const getStatIcon = getItemIcon;
                       {:else}
                         {#if perf.total_sets != null}<span>{perf.total_sets} sets</span>{/if}
                         {#if perf.total_volume_kg != null && perf.total_volume_kg > 0}
-                          <span>·</span><span>{Math.round(perf.total_volume_kg).toLocaleString()} kg</span>
+                          <span>·</span><span>{formatVolume(perf.total_volume_kg, units)}</span>
                         {/if}
-                        {#if perf.pr_count != null && perf.pr_count > 0}
+                        {#if detailed && perf.pr_count != null && perf.pr_count > 0}
                           <span>·</span><span class="history-card__pr">{perf.pr_count} PR{perf.pr_count === 1 ? '' : 's'}</span>
                         {/if}
                         {#if duration > 0}
@@ -11312,24 +11293,30 @@ const getStatIcon = getItemIcon;
                       <p class="history-card__empty">No exercise details stored for this session.</p>
                     {:else}
                       {#each exercises as ex (ex.exercise_id + ':' + ex.name)}
+                        {@const done = (ex.sets ?? []).filter((set) => set.reps_completed || set.seconds_completed)}
                         <div class="history-ex">
                           <div class="history-ex__head">
                             <span class="history-ex__name">{ex.name}</span>
-                            <span class="history-ex__count">{ex.sets.length} set{ex.sets.length === 1 ? '' : 's'}</span>
+                            <span class="history-ex__count">{done.length} set{done.length === 1 ? '' : 's'}</span>
                           </div>
                           <div class="history-ex__sets">
-                            {#each ex.sets as set (set.set_number)}
-                              <span class="history-set" class:history-set--pr={set.is_pr}>
+                            {#each done as set (set.set_number)}
+                              <span class="history-set" class:history-set--pr={!!set.prs?.length} class:history-set--warm={set.type === 'warmup'}>
                                 {#if ex.exercise_type === 'time'}
-                                  {set.seconds_completed ?? 0}s
+                                  {formatTime(set.seconds_completed ?? 0)}
                                 {:else}
-                                  {set.reps_completed ?? 0} × {set.weight != null ? `${formatOneDecimal(set.weight)}kg` : '—'}
+                                  {set.reps_completed ?? 0} × {set.weight ? formatLoad(set.weight, units) : 'bodyweight'}{set.rir != null ? ` @${set.rir}` : ''}
                                 {/if}
                               </span>
                             {/each}
                           </div>
+                          {#if ex.note}<p class="history-note">{ex.note}</p>{/if}
                         </div>
                       {/each}
+                    {/if}
+                    {#if snap.notes}<p class="history-note">{snap.notes}</p>{/if}
+                    {#if isFinished(entry) && exercises.length}
+                      <button type="button" class="history-card__open-day" onclick={() => showLog(entry)}>{detailed ? 'SUMMARY AND EDITS' : 'SUMMARY'} <ChevronRight class="app-icon-small" aria-hidden="true" /></button>
                     {/if}
                     <button
                       type="button"
@@ -12134,7 +12121,7 @@ const getStatIcon = getItemIcon;
                         {@const summary = isReps
                           ? `${libraryEx.target_sets || 0}×${libraryEx.target_reps || 0}`
                           : `${libraryEx.target_sets || 0}× ${libraryEx.target_minutes || 0}m${String(libraryEx.target_seconds || 0).padStart(2, '0')}s`}
-                        {@const weight = isReps && libraryEx.current_weight != null ? ` · ${libraryEx.current_weight}kg` : ''}
+                        {@const weight = isReps && libraryEx.current_weight != null ? ` · ${formatLoad(libraryEx.current_weight, units)}` : ''}
                         <div
                           class="w-full h-7 min-w-0 px-1.5 rounded-md border text-xs transition flex items-center gap-1.5 cursor-pointer {isSelectedLib
                             ? 'bg-app-surface-3 border-app-outline text-app-fg-secondary-strong'
@@ -12225,10 +12212,36 @@ const getStatIcon = getItemIcon;
                       </button>
                     </div>
 
+                    {#snippet draftLoad(row: any, field: 'current_weight' | 'increment')}
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        autocomplete="off"
+                        aria-label={`${field === 'increment' ? 'Progress' : 'Base'} in ${units}`}
+                        class="prop-num-input flex-1 min-w-0 h-full bg-transparent border-0 text-center text-xs rounded-none text-app-fg-primary outline-none"
+                        value={toDisplayLoad(row[field] ?? 0, units)}
+                        oninput={(e) => {
+                          const input = e.currentTarget;
+                          const clamp = field === 'increment' ? clampIncrementKgFieldInput : clampBaseKgFieldInput;
+                          let value: number;
+                          if (units === 'kg') {
+                            const typed = clamp(input.value);
+                            value = typed.value;
+                            if (input.value !== typed.display) input.value = typed.display;
+                          } else {
+                            input.value = input.value.replace(/[^\d.,]/g, '').slice(0, 6);
+                            value = clamp(String(fromDisplayLoad(Number(input.value.replace(',', '.')) || 0, units))).value;
+                          }
+                          draftExercises = draftExercises.map((item: any) => item.id === row.id ? { ...item, [field]: value } : item);
+                        }}
+                        onblur={(e) => { e.currentTarget.value = String(toDisplayLoad(row[field] ?? 0, units)); void persistTemplateExercisesNow(); }}
+                      />
+                      <span class="shrink-0 w-7 flex items-center justify-center border-l border-app-outline-subtle text-app-micro font-medium text-app-fg-muted" aria-hidden="true">{units}</span>
+                    {/snippet}
                     <!-- Work -->
                     <div class="space-y-1">
                       <div class="text-app-micro uppercase tracking-[1.5px] text-app-fg-muted font-semibold leading-none">Work</div>
-                      <div class="grid grid-cols-2 gap-1.5">
+                      <div class="grid gap-1.5 {isReps && detailed ? 'grid-cols-3' : 'grid-cols-2'}">
                         <label class="block min-w-0">
                           <span class="text-app-micro text-app-fg-muted block mb-0.5 leading-none">Sets</span>
                           <input
@@ -12266,6 +12279,30 @@ const getStatIcon = getItemIcon;
                               onblur={() => void persistTemplateExercisesNow()}
                             />
                           </label>
+                          {#if detailed}
+                            <label class="block min-w-0">
+                              <span class="text-app-micro text-app-fg-muted block mb-0.5 leading-none">Up to</span>
+                              <input
+                                type="text"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                aria-label="Top of the rep range"
+                                placeholder="–"
+                                class="prop-num-input w-full h-7 bg-app-canvas border border-app-outline-subtle text-center text-xs rounded-md text-app-fg-primary outline-none focus:border-app-outline"
+                                value={ex.target_reps_max || ''}
+                                oninput={(e) => {
+                                  const { value, display } = clampRepsFieldInput(e.currentTarget.value);
+                                  if (e.currentTarget.value !== display) e.currentTarget.value = display;
+                                  draftExercises = draftExercises.map((ee: any) => ee.id === ex.id ? { ...ee, target_reps_max: value || null } : ee);
+                                }}
+                                onblur={() => {
+                                  // A range needs a top above its bottom.
+                                  if (ex.target_reps_max && ex.target_reps_max <= ex.target_reps) draftExercises = draftExercises.map((ee: any) => ee.id === ex.id ? { ...ee, target_reps_max: null } : ee);
+                                  void persistTemplateExercisesNow();
+                                }}
+                              />
+                            </label>
+                          {/if}
                         {:else}
                           <div class="min-w-0">
                             <span class="text-app-micro text-app-fg-muted block mb-0.5 leading-none">Min</span>
@@ -12300,43 +12337,13 @@ const getStatIcon = getItemIcon;
                           <div class="min-w-0">
                             <span class="text-app-micro text-app-fg-muted block mb-0.5 leading-none">Base</span>
                             <div class="flex items-stretch h-7 rounded-md border border-app-outline-subtle bg-app-canvas overflow-hidden">
-                              <input
-                                type="text"
-                                inputmode="decimal"
-                                autocomplete="off"
-                                class="prop-num-input flex-1 min-w-0 h-full bg-transparent border-0 text-center text-xs rounded-none text-app-fg-primary outline-none"
-                                value={ex.current_weight ?? 0}
-                                oninput={(e) => {
-                                  const raw = (e.currentTarget as HTMLInputElement).value;
-                                  const { value, display } = clampBaseKgFieldInput(raw);
-                                  draftExercises = draftExercises.map((ee: any) => ee.id === ex.id ? { ...ee, current_weight: value } : ee);
-                                  const input = e.currentTarget as HTMLInputElement;
-                                  if (input.value !== display) input.value = display;
-                                }}
-                                onblur={() => void persistTemplateExercisesNow()}
-                              />
-                              <span class="shrink-0 w-7 flex items-center justify-center border-l border-app-outline-subtle text-app-micro font-medium text-app-fg-muted" aria-hidden="true">kg</span>
+                              {@render draftLoad(ex, 'current_weight')}
                             </div>
                           </div>
                           <div class="min-w-0">
                             <span class="text-app-micro text-app-fg-muted block mb-0.5 leading-none">Progress</span>
                             <div class="flex items-stretch h-7 rounded-md border border-app-outline-subtle bg-app-canvas overflow-hidden">
-                              <input
-                                type="text"
-                                inputmode="decimal"
-                                autocomplete="off"
-                                class="prop-num-input flex-1 min-w-0 h-full bg-transparent border-0 text-center text-xs rounded-none text-app-fg-primary outline-none"
-                                value={ex.increment ?? 0}
-                                oninput={(e) => {
-                                  const raw = (e.currentTarget as HTMLInputElement).value;
-                                  const { value, display } = clampIncrementKgFieldInput(raw);
-                                  draftExercises = draftExercises.map((ee: any) => ee.id === ex.id ? { ...ee, increment: value } : ee);
-                                  const input = e.currentTarget as HTMLInputElement;
-                                  if (input.value !== display) input.value = display;
-                                }}
-                                onblur={() => void persistTemplateExercisesNow()}
-                              />
-                              <span class="shrink-0 w-7 flex items-center justify-center border-l border-app-outline-subtle text-app-micro font-medium text-app-fg-muted" aria-hidden="true">kg</span>
+                              {@render draftLoad(ex, 'increment')}
                             </div>
                           </div>
                         {:else}
@@ -12469,7 +12476,7 @@ const getStatIcon = getItemIcon;
                       </button>
                       {#if hasOverride}
                         <p class="text-app-micro leading-snug text-amber-300/80">
-                          This day only. Base stays {baseValues.target_sets ?? 0} × {isReps ? `${baseValues.target_reps ?? 0} reps` : `${baseValues.target_minutes ?? 0}m ${baseValues.target_seconds ?? 0}s`}{isReps ? ` @ ${formatOneDecimal(Number(baseValues.current_weight ?? 0))}kg` : ''}.
+                          This day only. Base stays {baseValues.target_sets ?? 0} × {isReps ? `${baseValues.target_reps ?? 0}${baseValues.target_reps_max ? `–${baseValues.target_reps_max}` : ''} reps` : `${baseValues.target_minutes ?? 0}m ${baseValues.target_seconds ?? 0}s`}{isReps ? ` @ ${formatLoad(Number(baseValues.current_weight ?? 0), units)}` : ''}.
                         </p>
                       {/if}
                     </div>
@@ -12508,6 +12515,46 @@ const getStatIcon = getItemIcon;
   </div>
   {#if ctaBarVisible && currentView === 'track' && workoutState !== 'active'}
     <div class="app-stage-cta">{@render ctaBar(ctaBarEditorDisabled)}</div>
+  {/if}
+  {#if shownLift}
+    {@const lift = shownLift}
+    {#key lift.id}
+      <ExerciseSheet exercise={lift} detail={sessionDetail} reps={trackedReps} seconds={liveSeconds} live={!!liveLift} {detailed}
+        logs={training.logs} library={exerciseLibrary} today={selectedDateStr > REAL_TODAY_STR ? REAL_TODAY_STR : currentView === 'track' ? selectedDateStr : REAL_TODAY_STR}
+        inSession={[...(activeWorkoutTemplate?.exercises ?? []), ...(sessionBase?.exercises ?? [])].map((ex) => ex.id)}
+        {units} barKg={preferences.bar_kg} busy={sheetBusy} error={sheetError}
+        swappedFrom={sessionDetail.swaps[plannedIdFor(sessionDetail, lift.id)] ? sessionBase?.exercises.find((ex) => ex.id === plannedIdFor(sessionDetail, lift.id))?.name ?? null : null}
+        onset={(index, patch) => patchLiveSet(lift, index, patch)} onadd={(warmup) => addLiveSet(lift, warmup)} onremove={(index) => removeLiveSet(lift, index)}
+        onnote={(text) => changeSession({ ...sessionDetail, notes: { ...sessionDetail.notes, [lift.id]: text } })}
+        onload={(kg) => setWorkingWeight(lift.id, kg)} onbar={(kg) => setPreference('bar_kg', kg)}
+        onswap={(to) => void swapLift(lift, to)} onskip={() => leaveOutLift(lift)} onclose={() => (openLift = null)} />
+    {/key}
+  {/if}
+  {#if sessionSheetOpen && untrimmedSession && workoutExercisesEditable}
+    <SessionSheet planned={untrimmedSession} detail={{ ...sessionDetail, trim: shownTrim }} started={startedLifts} library={exerciseLibrary} {detailed} {units}
+      busy={sheetBusy} error={sheetError} ontrim={trimSession} onadd={(choice) => void addLift(choice)}
+      onnote={(note) => changeSession({ ...sessionDetail, note })} onclose={() => (sessionSheetOpen = false)} />
+  {/if}
+  {#if openLog}
+    {#key openLog.log.workout_date}
+      <LogSheet log={openLog.log} logs={training.logs} {units} fresh={openLog.fresh} canEdit={detailed && !isWaiting(openLog.log.workout_date)}
+        onsave={amendLog} onclose={() => (openLog = null)} />
+    {/key}
+  {/if}
+  {#if dayPickerOpen}
+    {@const planned = plannedTemplateId(REAL_TODAY_STR, TODAY_WEEKDAY)}
+    <Sheet title="Train something else today" subtitle="Only today changes. Your schedule stays as it is." onclose={() => (dayPickerOpen = false)}>
+      <ul class="day-picker">
+        {#each trainableTemplates as template (template.id)}
+          <li><button type="button" aria-pressed={activeTemplate?.id === template.id} onclick={() => setDaySwap(template.id)}>
+            <i style:background={getTemplateColor(template.color ?? DEFAULT_TEMPLATE_COLOR)} aria-hidden="true"></i>
+            <span><strong>{template.name}</strong><small>{template.exercises.map((ex) => ex.name).join(', ')}</small></span>
+            {#if template.id === planned}<em>Planned</em>{/if}
+          </button></li>
+        {/each}
+      </ul>
+      {#if daySwap && !planned}<button type="button" class="train-anyway" onclick={() => { if (currentUser) { try { localStorage.removeItem(daySwapKey(currentUser.id)); } catch { /* blocked */ } } daySwap = null; dayPickerOpen = false; }}>Back to a rest day</button>{/if}
+    </Sheet>
   {/if}
   {:else if !bootOverlayVisible}
     <div class="auth-screen">

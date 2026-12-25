@@ -1,0 +1,192 @@
+/** Requests, errors and output formats for /api/v2. */
+import { dataClient } from '$lib/server/data';
+import { addDays, parseDateStr } from '$lib/dates';
+import type { LoadUnits } from '$lib/units';
+
+export class ApiError extends Error {
+	constructor(public status: number, public code: string, message: string, public hint?: string, public param?: string, public retryAfter?: number) { super(message); }
+}
+export const invalid = (message: string, param?: string, hint?: string) => new ApiError(422, 'invalid_request', message, hint, param);
+export const missing = (what: string, hint?: string) => new ApiError(404, 'not_found', what, hint);
+
+export type KeyInfo = { id: string; name: string; can_write: boolean; time_zone: string; expires_at: string | null; remaining: number };
+export type Caller = (action: string, args: Record<string, unknown>) => Promise<{ data: any; key: KeyInfo | null }>;
+
+const SLUGS: Record<number, string> = { 401: 'unauthorized', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 422: 'invalid_request', 429: 'rate_limited' };
+const HINTS: Record<string, string> = {
+	missing_key: 'Create a key in the app under Settings, API access. Send it as "Authorization: Bearer lt_…".',
+	invalid_key: 'Create a new key in the app under Settings, API access.', expired_key: 'Create a new key in the app under Settings, API access.',
+	read_only_key: 'Create a key with write access to change data.',
+	workout_exists: 'Add ?on_conflict=append to add to it, or ?on_conflict=replace to overwrite it.',
+	workout_in_progress: 'Finish or cancel it in the app first.', workout_changed: 'Send the request again.', rate_limited: 'Wait for the time in Retry-After. Lists return up to 500 rows per call.'
+};
+
+/** Translate what the database said into something the caller can act on. */
+export function fromDatabase(error: { code?: string; message?: string; hint?: string | null; details?: string | null }): ApiError {
+	const status = Number(/^PT(\d{3})$/.exec(error.code ?? '')?.[1]);
+	if (status) {
+		const code = error.hint || SLUGS[status] || 'error';
+		return new ApiError(status, code, error.message ?? 'Request refused', HINTS[code], undefined, status === 429 ? Number(error.details) || 60 : undefined);
+	}
+	if (/^PGRST30/.test(error.code ?? '')) return new ApiError(401, 'invalid_key', 'The access token is invalid or expired', HINTS.missing_key);
+	if (error.code === 'PGRST202') return new ApiError(503, 'not_ready', 'This server’s database has not been updated for the API yet', 'Apply the latest Supabase migration.');
+	if (error.code === 'P0001') return invalid(error.message ?? 'The request was refused');
+	if (/^(22|23|54)/.test(error.code ?? '')) return invalid('A value has the wrong format or is out of range');
+	return new ApiError(503, 'unavailable', 'Your data is temporarily unavailable', 'Try again in a few seconds.', undefined, 5);
+}
+
+/** A key from any place a tool might be able to put one. */
+export function readCredential(request: Request, url: URL): { key: string | null; token: string | null; inUrl: boolean } {
+	const header = request.headers.get('authorization')?.trim() ?? '';
+	let value = request.headers.get('x-api-key')?.trim() || /^(?:Bearer\s+)?(\S+)$/i.exec(header)?.[1] || '';
+	const basic = /^Basic\s+(\S+)$/i.exec(header)?.[1];
+	if (basic) {
+		let pair: string[] = [];
+		try { pair = atob(basic).split(':'); } catch { /* not base64, so not a key either */ }
+		value = pair.find((part) => part.startsWith('lt_')) ?? '';
+	}
+	const inUrl = !value && url.searchParams.has('key');
+	if (inUrl) value = url.searchParams.get('key')!.trim();
+	return value.startsWith('lt_') ? { key: value, token: null, inUrl } : { key: null, token: inUrl ? null : value || null, inUrl };
+}
+
+export function databaseCaller(request: Request, url: URL): Caller {
+	const { key, token, inUrl } = readCredential(request, url);
+	const client = dataClient(token ?? undefined);
+	return async (action, args) => {
+		if (!key && !token) throw new ApiError(401, 'missing_key', 'Send an API key', HINTS.missing_key);
+		const { data, error } = await client.rpc('api', { p_action: action, p_args: args, p_key: key }).abortSignal(request.signal);
+		if (error) throw fromDatabase(error);
+		// URLs end up in logs, spreadsheets and chat history. A key there must not be able to change anything.
+		if (inUrl && data.key?.can_write) throw new ApiError(403, 'write_key_in_url', 'A key with write access cannot be used in a URL', 'Create a read-only key for links and spreadsheets, or send this one in a header.');
+		return data;
+	};
+}
+
+export type Format = 'json' | 'csv' | 'ndjson';
+export type Params = Record<string, string>;
+
+export class Context {
+	units: LoadUnits;
+	key: KeyInfo | null = null;
+	private zone: string | null;
+	private accountData: any = null;
+	/** Set by list handlers so a client can follow it without building a URL. */
+	next: string | null = null;
+	meta: Record<string, unknown> = {};
+	constructor(public url: URL, public params: Params, public query: Record<string, string>, public body: any, public format: Format,
+		private readonly caller: Caller, private readonly now: () => Date = () => new Date(), public idempotencyKey: string | null = null) {
+		this.units = (query.units ?? 'kg') as LoadUnits;
+		this.zone = query.tz ?? null;
+		if (this.zone) checkZone(this.zone);
+	}
+	async call(action: string, args: Record<string, unknown> = {}): Promise<any> {
+		const { data, key } = await this.caller(action, args);
+		if (key) this.key = key;
+		return data;
+	}
+	async account(): Promise<any> { return this.accountData ??= await this.call('account'); }
+	async timeZone(): Promise<string> {
+		if (this.zone) return this.zone;
+		if (!this.key) await this.account();
+		return this.key?.time_zone ?? 'UTC';
+	}
+	/** The caller's calendar day, not the server's. */
+	async today(): Promise<string> { return dayIn(await this.timeZone(), this.now()); }
+	async date(value: string, param: string): Promise<string> {
+		const text = value.trim().toLowerCase();
+		if (parseDateStr(text)) return text;
+		if (text === 'today' || text === 'now') return this.today();
+		if (text === 'yesterday') return addDays(await this.today(), -1);
+		if (text === 'tomorrow') return addDays(await this.today(), 1);
+		const relative = /^([+-]?)(\d{1,4})([dwmy])$/.exec(text);
+		if (relative) {
+			const amount = Number(relative[2]) * (relative[1] === '+' ? 1 : -1);
+			const today = await this.today();
+			if (relative[3] === 'd' || relative[3] === 'w') return addDays(today, amount * (relative[3] === 'w' ? 7 : 1));
+			return addMonths(today, amount * (relative[3] === 'y' ? 12 : 1));
+		}
+		// A full timestamp means the day it was in the caller's time zone.
+		if (/^\d{4}-\d{2}-\d{2}t/.test(text) && !Number.isNaN(Date.parse(value))) {
+			return /z$|[+-]\d{2}:?\d{2}$/.test(text) ? dayIn(await this.timeZone(), new Date(value)) : text.slice(0, 10);
+		}
+		throw invalid(`${param} is not a date`, param, 'Use YYYY-MM-DD, today, yesterday, or a span such as -30d, -12w, -6m or -1y.');
+	}
+	async range(fallbackFrom?: string): Promise<{ from?: string; to?: string }> {
+		const from = this.query.from ? await this.date(this.query.from, 'from') : fallbackFrom ? await this.date(fallbackFrom, 'from') : undefined;
+		const to = this.query.to ? await this.date(this.query.to, 'to') : undefined;
+		if (from && to && from > to) throw invalid('from is after to', 'from');
+		return { ...(from ? { from } : {}), ...(to ? { to } : {}) };
+	}
+	/**
+	 * One page as JSON, everything as CSV or NDJSON. `after` is the last row's sort value,
+	 * so rows added while paging are never skipped or repeated.
+	 */
+	async list(action: string, args: Record<string, unknown>, cursor: (row: any) => string): Promise<any[]> {
+		const everything = this.format !== 'json' || this.query.limit === 'all';
+		const ascending = this.query.order === 'asc';
+		let after = this.query.after;
+		const size = everything ? 500 : Number(this.query.limit ?? 50);
+		const out: any[] = [];
+		for (;;) {
+			const rows: any[] = await this.call(action, { ...args, ascending, limit: size + 1, ...(after ? { after } : {}) });
+			out.push(...rows.slice(0, size));
+			if (rows.length <= size) return out;
+			after = cursor(rows[size - 1]);
+			if (!everything) {
+				const next = new URL(this.url);
+				next.searchParams.delete('key');
+				next.searchParams.set('after', after);
+				this.next = next.toString();
+				return out;
+			}
+		}
+	}
+}
+
+export function checkZone(zone: string) {
+	try { new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { throw invalid(`Unknown time zone "${zone}"`, 'tz', 'Use a name such as Europe/Berlin or America/New_York.'); }
+}
+export function dayIn(zone: string, at: Date): string {
+	const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at).map((p) => [p.type, p.value]));
+	return `${parts.year}-${parts.month}-${parts.day}`;
+}
+/** Midnight of a calendar day in a zone, as an instant. */
+export function dayStart(zone: string, date: string): string {
+	const utc = Date.parse(date + 'T00:00:00Z');
+	const offset = (at: number) => {
+		const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+			.formatToParts(at).map((part) => [part.type, part.value]));
+		return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`) - at;
+	};
+	const guess = utc - offset(utc);
+	return new Date(utc - offset(guess)).toISOString();
+}
+export function addMonths(date: string, months: number): string {
+	const [y, m, d] = date.split('-').map(Number);
+	const target = new Date(Date.UTC(y, m - 1 + months, 1));
+	const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+	return new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+const cell = (value: unknown) => {
+	let text = value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+	// A leading = + - @ would run as a formula in a spreadsheet.
+	if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+	return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+/** Nested objects become dotted columns and lists of words become one cell. */
+export function flatten(row: Record<string, any>, prefix = ''): Record<string, unknown> {
+	const out: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(row)) {
+		if (Array.isArray(value)) out[prefix + key] = value.every((item) => typeof item !== 'object') ? value.join('; ') : value;
+		else if (value && typeof value === 'object') Object.assign(out, flatten(value, prefix + key + '.'));
+		else out[prefix + key] = value;
+	}
+	return out;
+}
+export function toCsv(rows: Record<string, any>[], columns: string[] = []): string {
+	const flat = rows.map((row) => flatten(row));
+	const names = [...new Set([...columns, ...flat.flatMap((row) => Object.keys(row))])];
+	return [names, ...flat.map((row) => names.map((name) => row[name]))].map((line) => line.map(cell).join(',')).join('\r\n') + '\r\n';
+}

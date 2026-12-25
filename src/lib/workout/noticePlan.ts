@@ -1,4 +1,4 @@
-import type {Template} from '../db';
+import type {Exercise, Template} from '../db';
 import {pendingSets} from './nextSet';
 import type {ActiveRestBackup, OngoingTimerBackup, TimedSetResult} from './sessionBackup';
 
@@ -8,9 +8,12 @@ export type NoticeChanges = {
 	timer?:OngoingTimerBackup; rest?:ActiveRestBackup; finish?:number; discard?:boolean;
 };
 
+type Load=(ex:Exercise,index:number)=>number|null;
+const planned:Load=(ex)=>ex.current_weight;
+
 // Send a compact queue in the same superset order as the in-app logger.
 export function remainingSets(template:Template,reps:Record<string,number>,times:Record<string,unknown>,rest:boolean,
-	timer:OngoingTimerBackup|null) {
+	timer:OngoingTimerBackup|null,load:Load=planned,label?:(kg:number)=>string) {
 	const links=template.superset_with_next ?? [];
 	const pending=[...pendingSets(template.exercises,links,reps,times)];
 	if (timer) {
@@ -20,7 +23,8 @@ export function remainingSets(template:Template,reps:Record<string,number>,times
 	const queue=[];
 	for (const {exercise:ex,index} of pending) {
 		const hold=ex.exercise_type==='time';
-		queue.push({id:ex.id,name:ex.name,index,sets:ex.target_sets,kg:ex.current_weight,
+		const kg=load(ex,index);
+		queue.push({id:ex.id,name:ex.name,index,sets:ex.target_sets,kg,...(label && kg!=null ? {load:label(kg)} : {}),
 			reps:hold?0:ex.target_reps,target:hold?(ex.target_minutes||0)*60+(ex.target_seconds||0):0,
 			linked:links.includes(ex.id),rest:rest?(ex.rest_minutes||0)*60+(ex.rest_seconds||0):0});
 	}
@@ -28,7 +32,7 @@ export function remainingSets(template:Template,reps:Record<string,number>,times
 }
 
 export function mergeNoticeSets(template:Template,reps:Record<string,number>,times:Record<string,TimedSetResult>,
-	changes:NoticeChanges) {
+	changes:NoticeChanges,load:Load=planned) {
 	const trackedReps={...reps},completedTimers={...times};
 	for (const row of changes.logged ?? []) {
 		const ex=template.exercises.find(e=>e.id===row.id);
@@ -40,7 +44,7 @@ export function mergeNoticeSets(template:Template,reps:Record<string,number>,tim
 			if (completedTimers[key] && completedTimers[key].result!==result) return null;
 			completedTimers[key]={result,target:row.target,met:row.seconds>=row.target};
 		} else {
-			if (row.kg!==ex.current_weight || !Number.isInteger(row.reps) || row.reps<1 ||
+			if (row.kg!==load(ex,row.index) || !Number.isInteger(row.reps) || row.reps<1 ||
 				(trackedReps[key] && trackedReps[key]!==row.reps)) return null;
 			trackedReps[key]=row.reps;
 		}

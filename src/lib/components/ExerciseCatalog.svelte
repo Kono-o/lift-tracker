@@ -420,7 +420,7 @@
                 <p>
                   {hasFilters
                     ? 'No exercises match these filters.'
-                    : 'The catalog is empty. Run the wger import to populate it.'}
+                    : 'No exercises to show.'}
                 </p>
                 {#if hasFilters}
                   <button type="button" class="catalog-retry" onclick={resetFilters}>CLEAR FILTERS</button>
@@ -551,7 +551,7 @@
               </section>
 
               <section class="catalog-section">
-                <h4>HOW TO PERFORM</h4>
+                <h4>{row.id > 0 ? 'HOW TO PERFORM' : 'CUE'}</h4>
                 {#if row.description}
                   <p class="catalog-description">{row.description}</p>
                 {:else}
@@ -559,6 +559,7 @@
                 {/if}
               </section>
 
+              {#if row.id > 0}
               <section class="catalog-section catalog-section--attribution">
                 <h4>ATTRIBUTION</h4>
                 <p>
@@ -576,6 +577,7 @@
                   >License details</a>
                 {/if}
               </section>
+              {/if}
             </div>
 
             <div class="catalog-detail__actions">

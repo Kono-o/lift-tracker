@@ -3,7 +3,8 @@ import { nextSet } from './nextSet';
 
 export function liveNotice(template: Template, start: number, reps: Record<string,number>,
 	times: Record<string,unknown>, restUntil: number | null,
-	timer: {id:string; index:number; running:boolean} | null) {
+	timer: {id:string; index:number; running:boolean} | null,
+	load: (ex: Template['exercises'][number], index: number) => string = (ex) => ex.current_weight ? ex.current_weight + ' kg' : '') {
 	const { exercises, name } = template;
 	let total = 0, done = 0;
 	for (const ex of exercises) {
@@ -22,7 +23,7 @@ export function liveNotice(template: Template, start: number, reps: Record<strin
 	const seconds = (ex.target_minutes || 0)*60 + (ex.target_seconds || 0);
 	const target = ex.exercise_type === 'time'
 		? Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0') + ' hold'
-		: (ex.current_weight ? ex.current_weight + ' kg × ' : '') + ex.target_reps + ' reps';
+		: [load(ex, index), ex.target_reps + ' reps'].filter(Boolean).join(' × ');
 	const label = active ? (timer?.running ? 'Timing' : 'Paused') : 'Next';
 	const rest = restUntil ? ' · Rest until ' + new Date(restUntil).toLocaleTimeString([],{
 		hour:'2-digit',minute:'2-digit',second:'2-digit'

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { supabase } from '$lib/db';
-	import { isNativeApp } from '$lib/native';
+	import { siteOrigin } from '$lib/site';
 	let { username, userId }: { username: string; userId: string } = $props();
 	let shared = $state(false), busy = $state(true), ready = $state(false), message = $state('');
-	const link = $derived((isNativeApp() ? (import.meta.env.VITE_PUBLIC_SITE_URL || 'https://lift-tracker-self.vercel.app').replace(/\/$/, '') : location.origin) + '/u/' + username);
+	const link = $derived(siteOrigin() + '/u/' + username);
 	onMount(() => { void read(); });
 	async function read() {
 		busy = true;

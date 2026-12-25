@@ -2,14 +2,14 @@
   import { addDays, parseDateStr } from '$lib/dates';
   import type { WorkoutHistory } from '$lib/db';
   import Brand from './Brand.svelte';
-  import { LayoutDashboard, CalendarDays, ChartNoAxesCombined, History, Settings2, Library, Scale } from '@lucide/svelte';
+  import { LayoutDashboard, CalendarDays, ChartNoAxesCombined, History, Settings2, Library, Scale, TrendingUp } from '@lucide/svelte';
   let { active, today, logs, account, busy, plan, navigate, select }: {
     active: string; today: string; logs: Record<string, WorkoutHistory | null>; account: string; busy: boolean;
     plan: string; navigate: (to: string) => void; select: (date: Date) => void
   } = $props();
   const actions = [
-    ['Overview', LayoutDashboard], ['Schedule', CalendarDays], ['Routines', Library], ['Program lab', Settings2], ['Metrics', ChartNoAxesCombined],
-    ['Body', Scale], ['History', History]
+    ['Overview', LayoutDashboard], ['Progress', TrendingUp], ['History', History], ['Schedule', CalendarDays], ['Routines', Library], ['Program lab', Settings2], ['Metrics', ChartNoAxesCombined],
+    ['Body', Scale]
   ] as const;
   const days = $derived(Array.from({length:21}, (_, i) => {
     const key = addDays(today, i - 20);

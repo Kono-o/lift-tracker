@@ -125,7 +125,7 @@ final class ClosedWorkout {
             boolean timed = row.getInt("target")>0;
             int reps = row.getInt("reps");
             String target = timed ? row.getInt("target")+" s hold" :
-                (row.isNull("kg")?"Enter weight in app":row.getDouble("kg")+" kg × "+reps+" reps");
+                (row.isNull("kg")?"Enter weight in app":row.optString("load",row.getDouble("kg")+" kg")+" × "+reps+" reps");
             String prefix = "Next";
             if (state.has("rest")) {
                 prefix = "Rest";

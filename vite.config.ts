@@ -52,7 +52,8 @@ export default defineConfig({
 		port: 5173,
 		strictPort: true,
 		allowedHosts: true,
-		...(lanHost
+		// Browser tests run beside a dev server, so they must not reach for its socket.
+		...(process.env.NO_HMR ? { hmr: false } : lanHost
 			? {
 					hmr: {
 						host: lanHost,

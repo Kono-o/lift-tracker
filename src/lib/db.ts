@@ -34,8 +34,12 @@ import {
 import { createDbTrackingFetch, pulseDbActivity } from "./dbActivity";
 import { clampItemIcon, DEFAULT_ITEM_ICON, DEFAULT_TEMPLATE_ICON } from "./itemIcons";
 import { clampTemplateColor, getTemplateColor, hexToNearestIndex } from "./templateColor";
-import type { BodyUnits } from "./units";
-import { daysBetween, parseDateStr } from "./dates";
+import { finishFields, readDetail, type SessionDetail } from "./workout/detail";
+import { LIBRARY, MUSCLES, CATEGORIES, EQUIPMENT, searchLibrary, type Movement } from "./training/library";
+import { parseDateStr } from "./dates";
+import { DEFAULT_PREFERENCES, type AppPreferences } from "./preferences";
+export * from "./preferences";
+import { applyExerciseOverride, resolveRoutineTemplateForDate } from "./training/plan";
 import { APP_VERSION } from "./version";
 
 export const supabase = createClient(
@@ -383,6 +387,8 @@ export interface Exercise {
 
 	increment: number;
 	current_weight: number | null;
+	/** Top of a rep range. The load goes up only when every set reaches it. */
+	target_reps_max?: number | null;
 
 	/** wger catalog provenance (nullable for custom exercises). */
 	catalog_exercise_id?: number | null;
@@ -400,6 +406,7 @@ export interface Exercise {
 export interface ExerciseOverride {
 	target_sets?: number;
 	target_reps?: number;
+	target_reps_max?: number;
 	target_minutes?: number;
 	target_seconds?: number;
 	rest_minutes?: number;
@@ -407,6 +414,24 @@ export interface ExerciseOverride {
 	increment?: number;
 	current_weight?: number | null;
 }
+
+/** First schema with per-set detail, rep ranges, notes and editable logs. */
+export const DETAIL_SCHEMA = 20261225;
+/** First schema with API keys. */
+export const API_SCHEMA = 20261226;
+export type ApiKey = {
+	id: string; name: string; hint: string; can_write: boolean; time_zone: string;
+	created_at: string; last_used_at: string | null; expires_at: string | null;
+};
+const SCHEMA_KEY = "lift-tracker:schema";
+let schemaVersion: number | null = null;
+export function storedSchemaVersion(): number {
+	try { return Number(localStorage.getItem(SCHEMA_KEY)) || 0; } catch { return 0; }
+}
+export type WorkoutSetInput = {
+	reps_completed?: number | null; seconds_completed?: number | null;
+	weight?: number | null; type?: string; rir?: number | null;
+};
 
 const PERSISTED_EXERCISE_ID_RE =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -420,7 +445,7 @@ async function fetchExercisesForIds(exerciseIds: string[]): Promise<Exercise[]> 
 	const { data, error } = await supabase
 		.from("exercises")
 		.select(
-			"id, user_id, name, exercise_type, target_sets, target_reps, target_minutes, target_seconds, rest_minutes, rest_seconds, increment, current_weight, catalog_exercise_id, catalog_muscle_ids, notes, created_at",
+			"*",
 		)
 		.in("id", exerciseIds);
 	if (error) throw error;
@@ -539,6 +564,7 @@ export interface PerformanceSnapshot {
 	reps?: Record<string, number>;
 	times?: Record<string, { result: string; target?: number }>;
 	weights?: Record<string, number>;
+	detail?: SessionDetail;
 }
 
 export interface WorkoutSnapshotExerciseSet {
@@ -547,6 +573,9 @@ export interface WorkoutSnapshotExerciseSet {
 	seconds_completed: number | null;
 	weight: number | null;
 	is_pr: boolean;
+	type?: "warmup" | "drop" | "failure";
+	rir?: number;
+	prs?: string[];
 }
 
 export interface WorkoutSnapshotExercise {
@@ -563,6 +592,9 @@ export interface WorkoutSnapshotExercise {
 	increment?: number;
 	weight_before?: number | null;
 	weight_after?: number | null;
+	target_reps_max?: number | null;
+	note?: string;
+	prs?: string[];
 	sets: WorkoutSnapshotExerciseSet[];
 }
 
@@ -577,6 +609,9 @@ export interface WorkoutSnapshot {
 	/** Saved while workout is still in progress (not finished). */
 	in_progress?: boolean;
 	notes?: string;
+	/** Corrected after it was finished. */
+	amended?: boolean;
+	imported_from?: string;
 }
 
 // ============================================================
@@ -645,6 +680,7 @@ function normalizeExerciseFromDb(row: Exercise): Exercise {
 		return {
 			...row,
 			target_reps: row.target_reps ?? 0,
+			target_reps_max: row.target_reps_max && row.target_reps_max > (row.target_reps ?? 0) ? row.target_reps_max : null,
 			target_minutes: 0,
 			target_seconds: 0,
 			rest_minutes: row.rest_minutes ?? 0,
@@ -768,71 +804,6 @@ export interface ActiveRoutinePlan extends Routine {
 	owner_avatar_seed?: string | null;
 }
 
-/** Preference blob stored on usernames.preferences. */
-export interface AppPreferences {
-	theme?: "dark" | "oled";
-	accent?: number;
-	week_starts_on?: 0 | 1;
-	haptics?: boolean;
-	sounds?: boolean;
-	live_workout_notification?: boolean;
-	rest_notifications?: boolean;
-	workout_reminders?: boolean;
-	reminder_time?: string;
-	reminder_days?: number[];
-	reminder_slots?: import('./notifications').Reminder[];
-	auto_rest_timer?: boolean;
-	reduce_motion?: boolean;
-	confirm_deletes?: boolean;
-	compact_cards?: boolean;
-	/**
-	 * Display-only for body mass and height. Storage is always kg/cm, and lifting
-	 * weights stay in kg — this changes how a weigh-in is shown, nothing else.
-	 */
-	body_units?: BodyUnits;
-}
-
-export const DEFAULT_PREFERENCES: Required<AppPreferences> = {
-	theme: "dark",
-	accent: 242,
-	week_starts_on: 0,
-	haptics: true,
-	sounds: true,
-	live_workout_notification: true,
-	rest_notifications: true,
-	workout_reminders: false,
-	reminder_time: "18:00",
-	reminder_slots: [],
-	reminder_days: [1, 2, 3, 4, 5, 6, 0],
-	auto_rest_timer: true,
-	reduce_motion: false,
-	confirm_deletes: true,
-	compact_cards: false,
-	body_units: "metric",
-};
-
-/**
- * Stored preferences come from older app versions, imports and other devices.
- * Unknown values fall back to the default instead of leaving a control unset.
- */
-export function readPreferences(stored: unknown): Required<AppPreferences> {
-	const merged = { ...DEFAULT_PREFERENCES };
-	if (!stored || typeof stored !== "object" || Array.isArray(stored)) return merged;
-	const allowed: Partial<Record<keyof AppPreferences, readonly unknown[]>> = {
-		theme: ["dark", "oled"],
-		week_starts_on: [0, 1],
-		body_units: ["metric", "imperial"],
-	};
-	for (const [key, value] of Object.entries(stored)) {
-		if (!(key in merged) || value === null || value === undefined) continue;
-		const name = key as keyof AppPreferences;
-		if (allowed[name] && !allowed[name].includes(value)) continue;
-		if (typeof value !== typeof merged[name] || Array.isArray(value) !== Array.isArray(merged[name])) continue;
-		(merged as Record<string, unknown>)[name] = value;
-	}
-	return merged;
-}
-
 export interface RoutineSchedule {
 	routine_id: string;
 	day_of_week: number;
@@ -917,61 +888,7 @@ export interface CatalogFilters {
 	offset?: number;
 }
 
-// ============================================================
-// EFFECTIVE TEMPLATE-DAY VALUES
-// ============================================================
-
-/** Merge a template's per-day override into an exercise row (non-destructive). */
-export function applyExerciseOverride(
-	exercise: Exercise,
-	override: ExerciseOverride | null | undefined,
-): Exercise {
-	if (!override) return exercise;
-	const merged: Exercise = { ...exercise, override };
-	const numberKeys = [
-		"target_sets",
-		"target_reps",
-		"target_minutes",
-		"target_seconds",
-		"rest_minutes",
-		"rest_seconds",
-		"increment",
-	] as const;
-	for (const key of numberKeys) {
-		const value = override[key];
-		if (typeof value === "number" && Number.isFinite(value)) {
-			(merged as unknown as Record<string, number>)[key] = value;
-		}
-	}
-	merged.target_sets = sanitizeSets(merged.target_sets);
-	if (override.current_weight !== undefined) {
-		merged.current_weight = override.current_weight == null ? null : sanitizeBaseKg(override.current_weight);
-	}
-	return merged;
-}
-
-/**
- * Resolve which template a routine assigns to a calendar date.
- * Weekly routines return null here — callers use the materialized weekday schedule.
- */
-export function resolveRoutineTemplateForDate(
-	routine: Pick<
-		Routine,
-		"schedule_mode" | "cycle_length" | "cycle_anchor_date" | "cycle_slots"
-	> | null,
-	dateStr: string,
-): string | null {
-	if (!routine || routine.schedule_mode !== "cycle") return null;
-	const slots = Array.isArray(routine.cycle_slots) ? routine.cycle_slots : [];
-	const length = Math.max(1, Math.min(28, routine.cycle_length ?? (slots.length || 1)));
-	if (slots.length === 0) return null;
-	const anchorStr = routine.cycle_anchor_date;
-	if (!anchorStr) return null;
-	if (!parseDateStr(anchorStr) || !parseDateStr(dateStr)) return null;
-	const diffDays = daysBetween(anchorStr, dateStr);
-	const idx = ((diffDays % length) + length) % length;
-	return slots[idx] ?? null;
-}
+export { applyExerciseOverride, resolveRoutineTemplateForDate };
 
 /** Cycle slot preview labels for editors. */
 export function cycleSlotDates(
@@ -1022,6 +939,23 @@ function catalogSummaryFromRow(row: any): CatalogExerciseSummary {
 		secondary_muscles: dedupe(secondary),
 		license: row.license ?? null,
 		license_author: row.license_author ?? null,
+	};
+}
+
+let serverCatalog = false;
+const libraryMuscle = (id: number): CatalogMuscle => ({ id, name: MUSCLES[id].latin, name_en: MUSCLES[id].name, is_front: MUSCLES[id].front });
+const byLabel = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+const LIBRARY_FILTERS = {
+	categories: Object.entries(CATEGORIES).map(([id, name]) => ({ id: Number(id), name })).sort(byLabel),
+	equipment: Object.entries(EQUIPMENT).map(([id, name]) => ({ id: Number(id), name })).sort(byLabel),
+	muscles: Object.keys(MUSCLES).map((id) => libraryMuscle(Number(id))),
+};
+function movementSummary(movement: Movement): CatalogExerciseSummary {
+	return {
+		id: movement.id, name: movement.name, category_id: movement.category, category_name: CATEGORIES[movement.category] ?? null,
+		equipment: movement.equipment.map((id) => ({ id, name: EQUIPMENT[id] })),
+		primary_muscles: movement.primary.map(libraryMuscle), secondary_muscles: movement.secondary.map(libraryMuscle),
+		license: null, license_author: null,
 	};
 }
 
@@ -1471,7 +1405,7 @@ export const db = {
 		const exercisesQ = supabase
 			.from("exercises")
 			.select(
-				"id, user_id, name, exercise_type, target_sets, target_reps, target_minutes, target_seconds, rest_minutes, rest_seconds, increment, current_weight, catalog_exercise_id, catalog_muscle_ids, notes, created_at",
+				"*",
 			)
 			.order("created_at");
 		if (userId) exercisesQ.eq("user_id", userId);
@@ -1683,7 +1617,7 @@ export const db = {
 				const { data: fexs, error: fexErr } = await supabase
 					.from("exercises")
 					.select(
-						"id, user_id, name, exercise_type, target_sets, target_reps, target_minutes, target_seconds, rest_minutes, rest_seconds, increment, current_weight, catalog_exercise_id, catalog_muscle_ids, notes, created_at",
+						"*",
 					)
 					.in("id", foreignExIds);
 				if (fexErr) throw fexErr;
@@ -2299,6 +2233,7 @@ export const db = {
 			exercise_type: "reps" | "time";
 			target_sets: number;
 			target_reps?: number;
+			target_reps_max?: number | null;
 			target_minutes?: number;
 			target_seconds?: number;
 			rest_minutes?: number;
@@ -2330,12 +2265,17 @@ export const db = {
 			if (safe.exercise_type === "reps") {
 				row.target_reps = safe.target_reps ?? 0;
 				row.current_weight = safe.current_weight ?? null;
+				if (d.target_reps_max !== undefined) {
+					const top = d.target_reps_max ?? 0;
+					row.target_reps_max = top > (safe.target_reps ?? 0) && top <= 999 ? top : null;
+				}
 			} else {
 				row.target_minutes = safe.target_minutes ?? 0;
 				row.target_seconds = safe.target_seconds ?? 0;
 			}
 			if (
 				typeof d.catalog_exercise_id === "number" &&
+				d.catalog_exercise_id > 0 &&
 				Number.isInteger(d.catalog_exercise_id)
 			) {
 				row.catalog_exercise_id = d.catalog_exercise_id;
@@ -2425,16 +2365,27 @@ export const db = {
 	): Promise<CompleteWorkoutResult> {
 		const duration = normalizeCompletedWorkoutDuration(durationSeconds);
 		const times = performanceSnapshot.times ?? {};
+		const reps = performanceSnapshot.reps ?? {};
+		const detail = readDetail(performanceSnapshot.detail);
+		const detailed = (await this.getSchemaVersion()) >= DETAIL_SCHEMA;
 
 		const { data, error } = await supabase.rpc("complete_workout_session", {
 			p_workout_date: workoutDate ?? todayDateString(),
 			p_template_id: template.id,
 			p_template_name: template.name,
 			p_duration_seconds: duration,
-			p_reps: performanceSnapshot.reps ?? {},
+			p_reps: reps,
 			p_times: performanceTimesToSeconds(times),
 			p_exercises: template.exercises.map((ex, index) => ({
-				...(index === 0 ? {session_started_at: performanceSnapshot.started_at, session_revision: performanceSnapshot.revision} : {}),
+				...(index === 0 ? {
+					session_started_at: performanceSnapshot.started_at,
+					session_revision: performanceSnapshot.revision,
+					...(detailed && detail.note.trim() ? { session_note: detail.note.trim() } : {}),
+				} : {}),
+				...(detailed ? {
+					...finishFields(detail, ex, reps),
+					...(ex.exercise_type === "reps" && ex.target_reps_max ? { target_reps_max: ex.target_reps_max } : {}),
+				} : {}),
 				id: ex.id,
 				name: ex.name,
 				exercise_type: ex.exercise_type,
@@ -2480,6 +2431,7 @@ export const db = {
 			reps: performanceSnapshot.reps ?? {},
 			times: performanceSnapshot.times ?? {},
 			weights: performanceSnapshot.weights ?? {},
+			detail: performanceSnapshot.detail,
 			started_at: startedAtMs,
 			revision: performanceSnapshot.revision,
 			duration_seconds: elapsed,
@@ -2500,6 +2452,95 @@ export const db = {
 			throw new Error('Unexpected workout acknowledgement.');
 		}
 		return data as WorkoutHistory;
+	},
+
+	/**
+	 * Version of the database functions. 0 means set detail is not available yet.
+	 * The last answer is kept so an offline start knows what the server accepts.
+	 */
+	async getSchemaVersion(refresh = false): Promise<number> {
+		if (schemaVersion != null && !refresh) return schemaVersion;
+		const { data, error } = await supabase.rpc("app_schema_version");
+		if (error && !/^(PGRST202|42883)$/.test(error.code ?? "")) return storedSchemaVersion();
+		schemaVersion = Number.isInteger(data) ? (data as number) : 0;
+		try { localStorage.setItem(SCHEMA_KEY, String(schemaVersion)); } catch { /* storage blocked */ }
+		return schemaVersion;
+	},
+
+	async listApiKeys(): Promise<ApiKey[]> {
+		const { data, error } = await supabase.from("api_keys")
+			.select("id, name, hint, can_write, time_zone, created_at, last_used_at, expires_at").order("created_at", { ascending: false });
+		if (error) throw error;
+		return data as ApiKey[];
+	},
+	/** The full key is in this answer and nowhere else. */
+	async createApiKey(name: string, canWrite: boolean, days: number | null): Promise<ApiKey & { key: string }> {
+		const { data, error } = await supabase.rpc("create_api_key", {
+			p_name: name, p_can_write: canWrite, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", p_days: days,
+		});
+		if (error) throw error;
+		return data as ApiKey & { key: string };
+	},
+	async deleteApiKey(id: string): Promise<void> {
+		const { error } = await supabase.from("api_keys").delete().eq("id", id);
+		if (error) throw error;
+	},
+
+	/** Correct a finished workout. Records are rebuilt from the corrected sets. */
+	async amendWorkoutLog(
+		date: string,
+		exercises: Record<string, { sets: WorkoutSetInput[]; note?: string }>,
+		notes: string,
+	): Promise<WorkoutHistory> {
+		const { data, error } = await supabase.rpc("amend_workout_log", {
+			p_workout_date: date, p_exercises: exercises, p_notes: notes,
+		});
+		if (error) throw error;
+		if (data?.workout_date !== date) throw new Error("Unexpected confirmation. Reload before editing again.");
+		return data as WorkoutHistory;
+	},
+
+	/** Logs of every status, newest first. `before` and `since` bound the window. */
+	async getTrainingLogs(opts: { since?: string; before?: string; limit?: number } = {}): Promise<WorkoutHistory[]> {
+		let query = supabase.from("workout_history")
+			.select("workout_date, template_id, template_name_snapshot, workout_status, is_skipped, duration_seconds, is_perfect_day, workout_snapshot")
+			.order("workout_date", { ascending: false }).limit(opts.limit ?? 200);
+		if (opts.since) query = query.gte("workout_date", opts.since);
+		if (opts.before) query = query.lt("workout_date", opts.before);
+		const { data, error } = await query;
+		if (error) throw error;
+		return (data ?? []) as unknown as WorkoutHistory[];
+	},
+
+	async countLogsBefore(date: string): Promise<number> {
+		const { count, error } = await supabase.from("workout_history")
+			.select("workout_date", { count: "exact", head: true }).lt("workout_date", date);
+		if (error) throw error;
+		return count ?? 0;
+	},
+
+	/** Days that already have a log are left alone. Returns the dates that were added. */
+	async importLogs(rows: Record<string, unknown>[]): Promise<string[]> {
+		const uid = await requireUserId();
+		const { data, error } = await supabase.from("workout_history")
+			.upsert(rows.map((row) => ({ ...row, user_id: uid })), { onConflict: "user_id,workout_date", ignoreDuplicates: true })
+			.select("workout_date");
+		if (error) throw error;
+		return (data ?? []).map((row) => row.workout_date as string);
+	},
+
+	async createExercises(rows: Record<string, unknown>[]): Promise<Exercise[]> {
+		const uid = await requireUserId();
+		const { data, error } = await supabase.from("exercises")
+			.insert(rows.map((row) => ({ ...row, user_id: uid }))).select("*");
+		if (error) throw error;
+		return ((data ?? []) as Exercise[]).map(normalizeExerciseFromDb);
+	},
+
+	async refreshRecords(): Promise<void> {
+		if ((await this.getSchemaVersion()) < DETAIL_SCHEMA) return;
+		const { error } = await supabase.rpc("refresh_own_records");
+		if (error) throw error;
 	},
 
 	async cancelWorkoutDraft(date: string, startedAt: number) {
@@ -2629,6 +2670,12 @@ export const db = {
 		equipment: CatalogEquipment[];
 		muscles: CatalogMuscle[];
 	}> {
+		try {
+			const { count, error } = await supabase.from("wger_exercises").select("id", { count: "exact", head: true });
+			serverCatalog = !error && (count ?? 0) > LIBRARY.length;
+		} catch { serverCatalog = false; }
+		// The built-in library covers an empty catalog and a phone with no signal.
+		if (!serverCatalog) return LIBRARY_FILTERS;
 		const [categoriesRes, equipmentRes, musclesRes] = await Promise.all([
 			supabase.from("wger_categories").select("id, name").order("name"),
 			supabase.from("wger_equipment").select("id, name").order("name"),
@@ -2647,6 +2694,10 @@ export const db = {
 	async searchCatalog(
 		filters: CatalogFilters = {},
 	): Promise<{ exercises: CatalogExerciseSummary[]; total: number }> {
+		if (!serverCatalog) {
+			const { rows, total } = searchLibrary(filters);
+			return { exercises: rows.map(movementSummary), total };
+		}
 		const limit = Math.max(1, Math.min(60, filters.limit ?? 30));
 		const offset = Math.max(0, filters.offset ?? 0);
 		const equipmentJoin = filters.equipmentId
@@ -2688,6 +2739,10 @@ export const db = {
 	},
 
 	async getCatalogExercise(id: number): Promise<CatalogExerciseDetail | null> {
+		if (id < 0) {
+			const movement = LIBRARY.find((item) => item.id === id);
+			return movement ? { ...movementSummary(movement), uuid: null, description: movement.cue, license_url: null } : null;
+		}
 		const { data, error } = await supabase
 			.from("wger_exercises")
 			.select(

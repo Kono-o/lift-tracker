@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { saveFile } from '$lib/saveFile';
 	import { onMount } from 'svelte';
 	import { db, formatDbError, type Exercise } from '$lib/db';
 	import { diagnostics } from '$lib/reliability';
@@ -114,14 +115,12 @@
 			await saved();
 		} catch (e) { note=formatDbError(e); } finally { busy=false; }
 	}
-	function download() {
+	async function download() {
 		if (problem) return;
-		const link=document.createElement('a');
-		link.href=URL.createObjectURL(new Blob([serializeProgram(plan)],{type:'application/json'}));
-		link.download='program.lift.json';
-		link.click();
-		setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+		try { note=await saveFile('program.lift.json', serializeProgram(plan)); }
+		catch (e) { note=formatDbError(e); }
 	}
+
 	const fields = (ex:Movement): [keyof Pick<Movement,'sets'|'reps'|'loadKg'|'progressKg'|'restSec'|'durationSec'|'progressSec'>,string,number,number,number][] =>
 		ex.type==='time' ? [['sets','Sets',1,12,1],['durationSec','Hold (s)',1,5999,1],['progressSec','Increase (s)',0,1000,1],['restSec','Rest (s)',0,5999,1]]
 		: [['sets','Sets',1,12,1],['reps','Reps',1,999,1],['loadKg','Load (kg)',0,500,.1],['progressKg','Increase (kg)',0,500,.1],['restSec','Rest (s)',0,5999,1]];

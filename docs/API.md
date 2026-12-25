@@ -1,6 +1,140 @@
-# Personal data API v1
+# Lift Tracker API
 
-The hosted SvelteKit app serves the API and a deployment-specific Node.js example at `/api`. The routes are server-side and are unavailable in the static Android bundle. Supply the access token from a signed-in Supabase session for the same project. The example at `/api` obtains a session with the username and password provider. Legacy usernames may use an older internal domain.
+One key reads and logs your training from anywhere: scripts, spreadsheets, calendars, home automation, AI assistants. The hosted app serves the same guide at `/api`, with examples you can run. The machine-readable description is at `/api/v2/openapi.json`.
+
+## Start
+
+1. In the app open Settings, then API access, and create a key. It is shown once.
+2. Call it.
+
+```sh
+curl https://YOUR-SITE/api/v2/today -H "Authorization: Bearer lt_…"
+
+curl https://YOUR-SITE/api/v2/workouts -H "Authorization: Bearer lt_…" -H "Content-Type: application/json" \
+  -d '{"exercises": [{"exercise": "Bench press", "sets": "3x8@60"}]}'
+```
+
+There is no SDK to install, no OAuth and no refresh token. Exercises go by name, and a name you have never used is added to your library.
+
+## Keys
+
+| | Read only | Read and write |
+| --- | --- | --- |
+| `Authorization: Bearer lt_…` | yes | yes |
+| `X-API-Key: lt_…` | yes | yes |
+| Basic auth, key as username or password | yes | yes |
+| `?key=lt_…` in the address | yes | refused |
+
+Addresses end up in logs and shared spreadsheets, so a key that can change data never works there. Only a hash of each key is stored. Delete a key in the app and it stops at once. An account holds up to 20 keys.
+
+## Conventions
+
+- **Answers** are `{"data": …, "units": "kg"}`. Lists add `next`, the full address of the next page or null.
+- **Lists** take `limit` (1 to 500, or `all`), `order=asc|desc` and `after`. Following `next` never skips or repeats a row while you are logging.
+- **Weights** are kilograms unless you add `units=lb`, which covers both directions. `"135 lb"` works as a value anywhere.
+- **Sets** can be `"3x8@60"`, `"10@40 warmup, 8@60 rir 2"`, `"3x45s"`, `[10, 9]` or `[{"reps": 8, "weight": 60, "rir": 2}]`.
+- **Dates** can be `2026-12-01`, `today`, `yesterday`, `latest` (in a path), `-30d`, `-12w`, `-6m`, `-1y`. Today follows the time zone the key was made in. Override it with `tz=Europe/Berlin`.
+- **Formats**: add `.csv` or `.ndjson` to a list’s address, or send `Accept`. Both return every row.
+- **One workout a day.** Logging an identical one again changes nothing. For a different one add `on_conflict=append` or `replace`, otherwise the answer is 409.
+- **Retries**: send `Idempotency-Key` with `POST /sets`. Other writes are safe to repeat.
+- **Caching**: answers carry an `ETag`. Send it back as `If-None-Match` and an unchanged answer is an empty 304.
+- **Browsers** may call the API from any site.
+
+## Endpoints
+
+All under `/api/v2`. A bare `GET /api/v2` lists them too.
+
+| | Path | |
+| --- | --- | --- |
+| GET | `/today` | What to train today, and what is already done |
+| GET | `/summary` | The numbers for a widget or a dashboard tile |
+| POST | `/sets` | Log sets as you do them |
+| GET | `/workouts` | Workouts with every exercise and set, newest first |
+| GET | `/workouts/{date}` | One workout |
+| POST | `/workouts` | Log a finished workout, or up to 50 at once |
+| PUT | `/workouts/{date}` | Set a day’s workout, whatever was there |
+| PATCH | `/workouts/{date}` | Correct a workout |
+| DELETE | `/workouts/{date}` | Delete a workout |
+| GET | `/sets` | One flat row per set |
+| GET | `/stats` | Totals by day, week, month, year, exercise or muscle |
+| GET | `/records` | Personal records for every exercise |
+| GET | `/exercises/{exercise}/history` | Every session of one exercise, oldest first |
+| GET | `/exercises` | Your exercises with current loads and targets |
+| GET | `/exercises/{exercise}` | One exercise: targets, last session, records and what to do next |
+| POST | `/exercises` | Add an exercise |
+| PATCH | `/exercises/{exercise}` | Change an exercise’s load, targets, rest, name or note |
+| DELETE | `/exercises/{exercise}` | Remove an exercise from your library |
+| GET | `/movements` | Search the built-in movement library |
+| GET | `/schedule` | What is planned on each day |
+| GET | `/routines` | Your routines with their workouts and days |
+| GET | `/routines/{routine}` | One routine |
+| POST | `/routines` | Create a routine in one request |
+| POST | `/routines/{routine}/activate` | Follow this routine |
+| DELETE | `/routines/{routine}` | Delete a routine you own |
+| GET | `/body` | Weigh-ins, newest first |
+| POST | `/body` | Log your weight |
+| DELETE | `/body/{id}` | Delete a weigh-in |
+| GET | `/metrics` | Your own metrics with their latest value |
+| GET | `/metrics/{metric}/entries` | Values of one metric, newest first |
+| POST | `/metrics/{metric}/entries` | Log a value for a metric |
+| DELETE | `/metrics/{metric}/entries/{date}` | Delete one value |
+| GET | `/events` | Everything that changed, in order |
+| GET | `/webhooks` | Your webhooks and how their last delivery went |
+| POST | `/webhooks` | Get a request whenever something happens |
+| POST | `/webhooks/{id}/test` | Send a test event |
+| DELETE | `/webhooks/{id}` | Stop a webhook |
+| GET | `/me` | Who this key belongs to and what it may do |
+| GET | `/export` | Everything in one JSON file |
+| GET | `/calendar.ics` | A calendar to subscribe to |
+| POST | `/mcp` | The same actions as tools for AI assistants |
+| GET | `/openapi.json` | This list for machines |
+
+## Errors
+
+```json
+{"error": {"code": "workout_exists", "message": "…", "hint": "Add ?on_conflict=append to add to it, or ?on_conflict=replace to overwrite it.", "param": null}}
+```
+
+| Status | Meaning |
+| --- | --- |
+| 400 | An unknown or malformed parameter. Misspelled ones are named, never ignored. |
+| 401 | The key is missing, wrong, expired or deleted. |
+| 403 | The key can only read, or a write key was put in an address. |
+| 404 | Nothing there. Close matches are suggested for exercise names. |
+| 409 | It conflicts with what is stored. |
+| 422 | A value in the body is wrong. `param` says which. |
+| 429 | Over the limit. Wait for `Retry-After`. |
+| 503 | Temporarily unavailable. Wait for `Retry-After`. |
+
+The limit is 300 database calls a minute per key. A read usually costs one or two, a write two to four.
+
+## Webhooks and syncing
+
+`POST /webhooks` with a public https address and you get a request when something happens. Discord and Slack webhook addresses get a readable message instead of JSON. Deliveries follow [Standard Webhooks](https://www.standardwebhooks.com): verify `webhook-signature` with the `secret` returned once at creation, using one of its libraries or the short function at `/api`. Failed deliveries are retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 8 hours. Answer 410 to unsubscribe. Imported history older than a week sends nothing.
+
+No public address? Poll `GET /events?after=ID` and remember the last id. Deletions are listed too. Events are kept for 90 days.
+
+Webhooks need the `pg_net` extension and retries need `pg_cron`. The migration turns both on where the project allows it.
+
+## Assistants
+
+`/api/v2/mcp` is a Model Context Protocol server over HTTP with the same key.
+
+```sh
+claude mcp add --transport http lift-tracker https://YOUR-SITE/api/v2/mcp --header "Authorization: Bearer lt_…"
+```
+
+With a read-only key the assistant can look but not log.
+
+## For contributors
+
+`src/lib/server/api/routes.ts` is the only list of endpoints. The router, the OpenAPI file, the assistant tools and the `/api` page all come from it. Update the table above when you add a route, and `api.test.ts` fails if one is missing. Every call goes through one database function, `public.api`, which checks the key and never takes a user id. The static Android bundle has no server, so its links point at the hosted site.
+
+## Version 1
+
+`/api/v1` still answers and will not change. It takes the access token of a signed-in Supabase session instead of a key and returns raw database rows. Use version 2 for anything new.
+
+Supply the access token from a signed-in Supabase session for the same project.
 
 ```sh
 curl --fail-with-body --get "$LIFT_ORIGIN/api/v1/workouts" \
@@ -10,7 +144,7 @@ curl --fail-with-body --get "$LIFT_ORIGIN/api/v1/workouts" \
 
 Use HTTPS and protect the token as a full session credential. The API is read-only, but the underlying session can modify your account via Supabase. For personal scripts only. Never send the service role key, put credentials in a URL, or log the Authorization header.
 
-## Resources
+### Resources
 
 | GET path under /api/v1 | Contents | Descending sort |
 | --- | --- | --- |
@@ -38,7 +172,7 @@ Workout status values are 0 completed, 1 skipped, 2 rest and 3 draft. Calendar d
 
 Errors from the handler use `{"error":"message"}`. All responses request private, no-store caching. The endpoint derives identity from the verified session, applies an owner filter and uses the caller's Supabase permissions. There is no user ID parameter. For a shareable aggregate, enable the public profile in settings and share `/u/username` instead. Anyone can view a published username and lifetime totals. Unpublishing prevents new fetches, but social networks can retain cached previews.
 
-## Incremental reads
+### Incremental reads
 
 Use `GET /api/v1/workouts?from=2026-12-01&to=2026-12-14&status=0` for completed workouts in a two-week window. Both `workouts` and `logs` support inclusive `from` and `to` calendar dates in YYYY-MM-DD format. Either bound may be omitted. Only workouts accept `status`. Keep filters unchanged while following nextOffset. Backdated edits can change older pages, so periodically reconcile the full range.
 

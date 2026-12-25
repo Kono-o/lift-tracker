@@ -14,7 +14,7 @@ export default defineConfig({
 		{ command: 'node tests/fixture.mjs', port: 5199 },
 		{
 			command: 'vite dev --host 127.0.0.1 --port 5198',
-			env: { PUBLIC_SUPABASE_URL: 'http://127.0.0.1:5199', PUBLIC_SUPABASE_ANON_KEY: 'fixture' },
+			env: { PUBLIC_SUPABASE_URL: 'http://127.0.0.1:5199', PUBLIC_SUPABASE_ANON_KEY: 'fixture', NO_HMR: '1' },
 			url: 'http://127.0.0.1:5198',
 			timeout: 120_000
 		}

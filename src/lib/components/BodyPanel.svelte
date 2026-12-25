@@ -512,7 +512,7 @@
     flex-shrink: 0;
     height: 1.75rem;
     padding: 0 var(--space-2-5);
-    border-radius: var(--box-radius);
+    border-radius: var(--app-radius-card);
     border: 1px solid var(--app-outline-subtle);
     background: var(--app-canvas);
     font-size: var(--type-micro);

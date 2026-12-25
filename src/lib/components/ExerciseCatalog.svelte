@@ -1003,7 +1003,7 @@
     display: inline-flex;
     align-items: center;
     border: 1px solid var(--app-outline);
-    border-radius: var(--box-radius);
+    border-radius: var(--app-radius-card);
     padding: var(--space-0-5) var(--space-1-5);
     font-size: var(--type-micro);
     font-weight: 600;

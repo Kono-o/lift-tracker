@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import GeneratedAvatar from '$lib/components/GeneratedAvatar.svelte';
+	import Brand from '$lib/components/Brand.svelte';
 	let { data }: PageProps = $props();
 	let profile = $derived(data.profile);
 </script>
@@ -14,7 +15,7 @@
 </svelte:head>
 <main>
 	<article class="record-card">
-		<header>[Lift Tracker] <span>TRAINING RECORD</span></header>
+		<header><Brand /> <span>TRAINING RECORD</span></header>
 		<GeneratedAvatar userId={profile.username} size={64} />
 		<h1>@{profile.username}</h1>
 		<dl>
@@ -26,10 +27,10 @@
 	</article>
 </main>
 <style>
-	main{height:100dvh;overflow:auto;display:flex;padding:1rem;background:var(--paper);color:var(--ink)}
-	article{margin:auto;width:min(100%,44rem);padding:clamp(1rem,5vw,3rem);border:1px solid #cacbc8;border-radius:var(--box-radius);background:url(/plates.webp) right -45px top 60px / 45% auto no-repeat, #fbfbf9}
+	main{height:100dvh;overflow:auto;display:flex;padding:1rem;background:var(--app-canvas);color:var(--app-fg-primary)}
+	article{margin:auto;width:min(100%,44rem);padding:clamp(1rem,5vw,3rem);border:1px solid var(--app-outline);border-radius:var(--app-radius-sheet);background:radial-gradient(ellipse at 90% 100%,rgb(36 132 91 / .2),transparent 55%),var(--app-surface-1)}
 	header,dl{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:3rem}
-	header{font-size:20px;font-weight:610;letter-spacing:-.06em}header span,dt{font:12px var(--font-mono);letter-spacing:.09em;color:#535963}
-	span,a{color:var(--blueprint)} h1{width:66%;letter-spacing:-.055em;font-size:clamp(1.65rem,5vw,3rem);margin:1rem 0 2rem;overflow-wrap:anywhere}
-	dl{padding-top:2rem;border-top:1px solid #cacbc8}dd{font-size:clamp(1.4rem,5vw,2.6rem);font-variant-numeric:tabular-nums}
+	header{align-items:center}header span,dt{font:12px var(--font-mono);letter-spacing:.09em;color:var(--app-fg-secondary)}
+	a{color:var(--app-accent)} h1{font-weight:650;letter-spacing:-.03em;font-size:clamp(1.65rem,5vw,3rem);margin:1rem 0 2rem;overflow-wrap:anywhere}
+	dl{padding-top:2rem;border-top:1px solid var(--app-outline)}dd{font-size:clamp(1.4rem,5vw,2.6rem);font-variant-numeric:tabular-nums}
 </style>

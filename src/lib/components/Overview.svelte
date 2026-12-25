@@ -20,7 +20,7 @@
   const dateLabel = (date: Date) => date.toLocaleDateString('en-US',{month:'short',day:'numeric'});
 </script>
 <main>
-  <header class="desk-print">
+  <header class="plan">
     <div><small>{cycle} {offline ? ' · OFFLINE' : ''}</small><h1>{plan}</h1>
       <button class="primary" onclick={() => navigate('Schedule')}>Edit schedule <ArrowUpRight size={17}/></button>
     </div>
@@ -75,31 +75,29 @@
 <style>
   main{overflow:auto;display:flex;flex-direction:column;gap:18px;min-height:0;padding:8px 8px 20px 0}
   main > *{flex-shrink:0}header,.axis,.entry{display:flex;justify-content:space-between;align-items:center;gap:12px}
-  .desk-print{padding:24px 30px;min-height:192px}
-  .desk-print>div{max-width:62%}
-  .desk-print::after{inset:-40% -4% -40% 45%}
-  .desk-print small{color:var(--blueprint)}
-  .desk-print .primary{background:var(--ink);color:var(--paper);border-radius:var(--box-radius);margin-top:20px}
-  h1{font-size:clamp(30px,3.6vw,52px);line-height:1.1;letter-spacing:-.063em;font-weight:550;overflow-wrap:anywhere}
+  .plan{padding:22px 24px;border:1px solid var(--app-outline);border-radius:var(--app-radius-dialog);background:radial-gradient(ellipse at 90% 100%,rgb(36 132 91 / .2),transparent 55%),var(--app-surface-1)}
+  .plan small{color:var(--app-accent)}
+  .plan .primary{margin-top:18px}
+  h1{font-size:clamp(28px,3vw,42px);line-height:1.1;letter-spacing:-.03em;font-weight:650;overflow-wrap:anywhere}
   h2{font-size:21px;font-weight:550;letter-spacing:-.02em}
   small{font:11px var(--font-mono);text-transform:uppercase;letter-spacing:.09em;color:var(--app-fg-secondary)}
-  section{padding:20px 22px;background:var(--app-surface-1);border-radius:var(--box-radius);min-width:0}
+  section{padding:20px 22px;background:var(--app-surface-1);border:1px solid var(--app-outline-subtle);border-radius:var(--app-radius-card);min-width:0}
   .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin-top:16px}
   .week button{display:flex;flex-direction:column;gap:6px;text-align:left;padding:10px 12px;border-left:1px solid var(--app-outline)}
-  .week button.today{background:var(--app-accent);border-radius:var(--box-radius);color:var(--app-canvas)} .week .today small{color:var(--app-canvas)}
-  b{font:30px var(--matrix)}
+  .week button.today{background:var(--app-accent);border-radius:var(--app-radius-card);color:var(--app-canvas)} .week .today small{color:var(--app-canvas)}
+  b{font:22px/1.3 var(--font-7segment)}
   .week i{width:8px;height:8px;background:var(--tint);border-radius:50%;margin:4px 0 0}
   .week i.rest{opacity:.3;background:repeating-linear-gradient(90deg,var(--tint) 0 3px,transparent 3px 7px)}
   .week span{font-size:13px;overflow:hidden;max-width:100%;white-space:nowrap;text-overflow:ellipsis}
   .summary{display:grid;grid-template-columns:1.65fr 1fr;gap:18px}
   .summary section{display:flex;flex-direction:column;gap:5px}
   p,.entry{font-size:14px;color:var(--app-fg-secondary);margin-top:8px}
-  .plot{height:96px;display:flex;gap:4px;background:radial-gradient(#ffffff15 1px,transparent 1px) 0 0/6px 6px}
+  .plot{height:96px;display:flex;gap:4px;border-bottom:1px solid var(--app-outline)}
   .plot button{flex:1;display:flex;align-items:end}
   .plot i{display:block;width:100%;background:var(--app-accent);border-radius:3px 3px 0 0}
   .plot i.empty{background:var(--app-outline-strong)}
   .link,.primary{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--app-accent);margin-top:auto;min-height:42px;white-space:nowrap}
-  .primary{padding:0 18px;border-radius:var(--box-radius);background:var(--app-fg-primary);color:var(--app-canvas);font-weight:650}
+  .primary{padding:0 18px;border-radius:var(--app-radius-card);background:var(--app-fg-primary);color:var(--app-canvas);font-weight:650}
   .entry{width:100%;border-top:1px solid var(--app-outline);padding:14px 0 4px;text-align:left}
   .entry strong{flex:1;color:var(--app-fg-primary);font-weight:500}
   button:hover{filter:brightness(1.3)}.week button:not(.today):hover,.plot button:hover,.entry:hover{background:var(--app-surface-3)}

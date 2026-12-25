@@ -23,14 +23,12 @@ export async function initNativeShell(): Promise<void> {
 
 }
 
-export async function applyChrome(paper: boolean) {
-	const color = paper ? '#f3f2ec' : '#101113';
-	document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+export async function applyChrome() {
 	if (!isNativeApp()) return;
 	try {
 		const { StatusBar, Style } = await import('@capacitor/status-bar');
-		await StatusBar.setStyle({ style: paper ? Style.Light : Style.Dark });
-		await StatusBar.setBackgroundColor({ color });
+		await StatusBar.setStyle({ style: Style.Dark });
+		await StatusBar.setBackgroundColor({ color: '#0a0a0a' });
 	} catch {
 		// Android may draw edge-to-edge and ignore a requested bar color.
 	}

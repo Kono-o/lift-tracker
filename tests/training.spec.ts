@@ -150,7 +150,7 @@ test('compact signup, starter program and timed set', async ({browser}) => {
   await page.close();
 });
 
-test('paper controls, appearance switch, mobile progress and exercise editor', async ({browser}) => {
+test('sign-in controls, appearance switch, mobile progress and exercise editor', async ({browser}) => {
   const page = await browser.newPage({
     viewport: {width: 360, height: 740}, hasTouch: true, isMobile: true, reducedMotion: 'reduce'
   });
@@ -159,13 +159,9 @@ test('paper controls, appearance switch, mobile progress and exercise editor', a
   await page.goto('/');
   const toggle = page.getByRole('group', {name: 'Authentication mode'});
   await expect(toggle).toBeVisible();
-  const controls = page.locator('.auth-screen [role=group], .auth-screen input, .auth-screen button[type=submit]');
-  expect(await controls.evaluateAll(nodes => nodes.map(n => getComputedStyle(n).borderRadius))).toEqual(Array(5).fill('10px'));
   await signIn(page);
-  await expect(page.locator('html')).toHaveClass(/paper-theme/);
-  await expect(page.locator('.session-print')).toHaveCSS('border-radius', '10px');
   await expect(page.locator('.day-btn[aria-pressed=true]')).toHaveCount(1);
-  const card = page.locator('.session-print');
+  const card = page.getByRole('region', { name: /: Strength$/ });
   await card.hover({ position: { x: 210, y: 45 } });
   await page.mouse.down();
   await page.mouse.move(70, (await card.boundingBox())!.y + 45, { steps: 5 });
@@ -176,11 +172,11 @@ test('paper controls, appearance switch, mobile progress and exercise editor', a
   await page.getByRole('button',{name:'Account and settings',exact:true}).tap();
   await expect(page.locator('.sync-state')).toHaveText('Unavailable');
   await expect(page.getByTitle('Rename username')).toBeVisible();
-  for (const [name,theme] of [['OLED','oled-theme'],['Paper','paper-theme']]) {
+  for (const [name,canvas] of [['OLED','rgb(0, 0, 0)'],['DARK','rgb(10, 10, 10)']]) {
     const option = page.getByRole('radio',{name,exact:true});
     await option.tap();
     await expect(option).toHaveAttribute('aria-checked','true');
-    await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+    await expect(page.locator('body')).toHaveCSS('background-color', canvas);
   }
   await page.getByRole('button',{name:'Close',exact:true}).first().tap();
   await page.getByText('STATS',{exact:true}).first().tap();
@@ -193,7 +189,6 @@ test('paper controls, appearance switch, mobile progress and exercise editor', a
   await page.getByRole('button',{name:'Edit exercises',exact:true}).tap();
   const reps = page.getByRole('group',{name:'Exercise type'}).getByRole('button',{name:'REPS'});
   await expect(reps).toHaveAttribute('aria-pressed','true');
-  await expect(reps).toHaveCSS('color','rgb(243, 242, 236)');
   expect(errors).toEqual([]);
   await page.close();
 });

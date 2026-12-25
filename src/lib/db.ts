@@ -770,7 +770,7 @@ export interface ActiveRoutinePlan extends Routine {
 
 /** Preference blob stored on usernames.preferences. */
 export interface AppPreferences {
-	theme?: "dark" | "light" | "oled";
+	theme?: "dark" | "oled";
 	accent?: number;
 	week_starts_on?: 0 | 1;
 	haptics?: boolean;
@@ -793,7 +793,7 @@ export interface AppPreferences {
 }
 
 export const DEFAULT_PREFERENCES: Required<AppPreferences> = {
-	theme: "light",
+	theme: "dark",
 	accent: 242,
 	week_starts_on: 0,
 	haptics: true,
@@ -810,6 +810,28 @@ export const DEFAULT_PREFERENCES: Required<AppPreferences> = {
 	compact_cards: false,
 	body_units: "metric",
 };
+
+/**
+ * Stored preferences come from older app versions, imports and other devices.
+ * Unknown values fall back to the default instead of leaving a control unset.
+ */
+export function readPreferences(stored: unknown): Required<AppPreferences> {
+	const merged = { ...DEFAULT_PREFERENCES };
+	if (!stored || typeof stored !== "object" || Array.isArray(stored)) return merged;
+	const allowed: Partial<Record<keyof AppPreferences, readonly unknown[]>> = {
+		theme: ["dark", "oled"],
+		week_starts_on: [0, 1],
+		body_units: ["metric", "imperial"],
+	};
+	for (const [key, value] of Object.entries(stored)) {
+		if (!(key in merged) || value === null || value === undefined) continue;
+		const name = key as keyof AppPreferences;
+		if (allowed[name] && !allowed[name].includes(value)) continue;
+		if (typeof value !== typeof merged[name] || Array.isArray(value) !== Array.isArray(merged[name])) continue;
+		(merged as Record<string, unknown>)[name] = value;
+	}
+	return merged;
+}
 
 export interface RoutineSchedule {
 	routine_id: string;

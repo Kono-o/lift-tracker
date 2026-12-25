@@ -43,7 +43,7 @@
     type PendingRestBackup,
   } from '$lib/workout/sessionBackup';
   import { PUBLIC_SUPABASE_URL } from '$lib/publicConfig';
-  import { db, supabase, canChangePassword, formatAccountError, formatAuthError, formatDbError, getAuthDisplayName, isTemplateAssignable, isUsernameAccount, isWorkoutInProgress, MAX_PASSWORD_LEN, MAX_USERNAME_LEN, sanitizePasswordInput, sanitizeUsernameInput, validatePassword, validateUsername, DEFAULT_PREFERENCES, applyExerciseOverride, resolveRoutineTemplateForDate, type Template, type Exercise, type TrackedStat, type StatLogSnapshotRow, type WorkoutHistory, type RoutineWithOwner, type UserRoutineListItem, type ActiveRoutinePlan, type AppPreferences, type ExerciseOverride, type CatalogExerciseDetail } from '$lib/db';
+  import { db, readPreferences, supabase, canChangePassword, formatAccountError, formatAuthError, formatDbError, getAuthDisplayName, isTemplateAssignable, isUsernameAccount, isWorkoutInProgress, MAX_PASSWORD_LEN, MAX_USERNAME_LEN, sanitizePasswordInput, sanitizeUsernameInput, validatePassword, validateUsername, DEFAULT_PREFERENCES, applyExerciseOverride, resolveRoutineTemplateForDate, type Template, type Exercise, type TrackedStat, type StatLogSnapshotRow, type WorkoutHistory, type RoutineWithOwner, type UserRoutineListItem, type ActiveRoutinePlan, type AppPreferences, type ExerciseOverride, type CatalogExerciseDetail } from '$lib/db';
   import GeneratedAvatar from '$lib/components/GeneratedAvatar.svelte';
   import RoutinesMenu from '$lib/components/RoutinesMenu.svelte';
   import TemplateColorPicker from '$lib/components/TemplateColorPicker.svelte';
@@ -64,7 +64,9 @@
     getItemIcon,
     ITEM_ICON_STROKE,
   } from '$lib/itemIcons';
-  import SetDial from '$lib/components/SetDial.svelte';
+  import SessionHeader from '$lib/components/SessionHeader.svelte';
+  import Brand from '$lib/components/Brand.svelte';
+  import HeaderClock from '$lib/components/HeaderClock.svelte';
   import { horizontalSwipe } from '$lib/horizontalSwipe';
   import { scrollEdgeFade } from '$lib/scrollEdgeFade';
   import { getDbActivitySnapshot, runDbActivityBatch, subscribeDbActivity, subscribeDbActivitySnapshot } from '$lib/dbActivity';
@@ -373,10 +375,8 @@ const getStatIcon = getItemIcon;
   $effect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
-    const paper = !currentUser || preferences.theme === 'light';
-    root.classList.toggle('paper-theme', paper);
-    root.classList.toggle('oled-theme', !paper && preferences.theme === 'oled');
-    void applyChrome(paper);
+    root.classList.toggle('oled-theme', !!currentUser && preferences.theme === 'oled');
+    void applyChrome();
     root.classList.toggle('reduce-motion', preferences.reduce_motion === true);
     setHapticsEnabled(preferences.haptics !== false);
     setSoundsEnabled(preferences.sounds !== false);
@@ -1631,6 +1631,14 @@ const getStatIcon = getItemIcon;
     if (isPerfectDay) return 'green';
     if (setCounts.done > 0) return 'yellow';
     return 'neutral';
+  });
+
+  let progressBarColor = $derived.by(() => {
+    const barStatus = workoutState === 'active' ? sessionStatus : headerSurfaceStatus;
+    if (barStatus === 'green') return 'var(--w-green-fg)';
+    if (barStatus === 'yellow') return 'var(--w-yellow-fg)';
+    if (barStatus === 'skipped') return 'var(--w-skipped-fg)';
+    return 'var(--app-fg-primary)';
   });
 
   function logIsSkipped(log: { is_skipped?: boolean; workout_snapshot?: { skipped?: boolean } } | null) {
@@ -4782,7 +4790,7 @@ const getStatIcon = getItemIcon;
     statLogs = statLogsFromSnapshots(statLogSnapshots);
     activeRoutineId = boot.activeRoutineId;
     activeRoutinePlan = boot.activeRoutinePlan ?? null;
-    if (!preferenceDirty) preferences = { ...DEFAULT_PREFERENCES, ...(boot.preferences ?? {}) };
+    if (!preferenceDirty) preferences = readPreferences(boot.preferences);
     preloadedRoutineList = boot.routineList ?? [];
     bodyProfile = boot.bodyProfile;
     bodyReadings = boot.bodyReadings ?? [];
@@ -8800,14 +8808,14 @@ const getStatIcon = getItemIcon;
                 <span>Theme</span>
               </span>
               <div class="settings-prefs__segment" role="radiogroup" aria-label="Theme">
-                {#each ['light', 'dark', 'oled'] as theme}
+                {#each ['dark', 'oled'] as theme}
                   <button type="button" role="radio" aria-checked={preferences.theme === theme}
                     class="settings-prefs__segment-btn"
                     class:settings-prefs__segment-btn--on={preferences.theme === theme}
                     onclick={() => {
                       setPreference('theme', theme as Required<AppPreferences>['theme']);
                       void hapticLight();
-                    }}>{theme === 'light' ? 'Paper' : theme === 'dark' ? 'Dark' : 'OLED'}</button>
+                    }}>{theme === 'dark' ? 'DARK' : 'OLED'}</button>
                 {/each}
               </div>
             </div>
@@ -9466,8 +9474,7 @@ const getStatIcon = getItemIcon;
 
   {#snippet bootScreen()}
     <div class="launch" role="status">
-      <div class="launch-mark" aria-hidden="true"></div>
-      <strong>LIFT TRACKER</strong>
+      <Brand />
       <p>{bootMessage}</p>
       {#if currentUser && (bootMessage.includes('connection') || bootMessage.includes('retrying'))}
         <button class="starter-button" onclick={() => { cancelLoadRetry(); void loadData(); }}>Retry now</button>
@@ -9510,8 +9517,7 @@ const getStatIcon = getItemIcon;
       disabled: () => weekCalendarLocked,
     }}
   >
-    <div class="day-masthead">
-      <strong>[Lift Tracker]</strong>
+    <div class="flex items-center gap-2 min-h-8 px-2 py-1.5 border-b border-app-outline-subtle bg-app-surface-0 text-app-micro tracking-[1px]">
       <button
         type="button"
         title="Account and settings"
@@ -9546,6 +9552,7 @@ const getStatIcon = getItemIcon;
           {#if offlineMode}
             <span class="offline-chip" role="status" title="Showing saved data — changes sync when you're back online">OFFLINE</span>
           {/if}
+          <HeaderClock />
           <span class="db-io-dot" class:db-io-dot--active={dbIoFlash && !offlineMode}
             class:db-io-dot--offline={offlineMode} aria-hidden="true"></span>
         </span>
@@ -9697,7 +9704,7 @@ const getStatIcon = getItemIcon;
     {:else if templates.length === 0 && !activeRoutineId}
       <!-- First-run guide: one clear next action with just enough context to make the builder feel familiar. -->
       <div class="first-run-onboarding">
-        <div class="starter-print" aria-hidden="true">[Lift Tracker]</div>
+        <Brand />
         <div class="first-run-onboarding__heading">
           <p>GETTING STARTED</p>
           <h1>Start your first week</h1>
@@ -9831,40 +9838,23 @@ const getStatIcon = getItemIcon;
       {#if templateSaveError}
         <p class="text-app-micro text-red-300 leading-snug px-2.5 py-2 rounded-lg border border-red-900/50 bg-red-950/30">{templateSaveError}</p>
       {/if}
-      {#key selectedDateStr}
-      <section class="session-print" class:running={showHeaderTimers} class:live-dial={workoutExercisesEditable} aria-label={workoutLabel}
-        use:horizontalSwipe={{ onSwipeLeft: goNextDay, onSwipeRight: goPrevDay, disabled: () => weekCalendarLocked }}>
-        <div class="session-caption">
-          <i style:background={dispTplColorHex}></i>
-          {headerSkipped ? 'SKIPPED' : workoutLabel}
-          {#if workoutCrossVisible}<X size={14} />{:else if workoutTickVisible}<Check size={14} />{/if}
-        </div>
-        <h1 title={dispTemplate?.name}>{dispTemplate?.name || 'Workout'}</h1>
-        {#if showHeaderTimers}
-          <div class="session-time" class:visible={headerTimerShown} aria-hidden={!headerTimerShown}>{headerTimerMinutes}<span>:</span>{headerTimerSecondsPart}</div>
-        {/if}
-        <div class="session-details">
-          {#if !useHistorical && isUntouchedDay}No sets logged
-          {:else if !useHistorical && isPerfectDay}Targets met
-          {:else}{exCount} {exCount === 1 ? 'exercise' : 'exercises'} · {setCount} sets{estTime && !showHeaderTimers ? ' · ~' + estTime : ''}{/if}
-        </div>
-        {#if showHeaderEditActions}
-          <div class="print-tools">
-            <button type="button" onclick={() => enterRoutineBuilder()} title="Routine editor" aria-label="Routine editor"><CalendarDays size={18}/></button>
-            <button type="button" onclick={() => openTemplateEditor()} title="Edit Exercises" aria-label="Edit exercises"><Pencil size={17}/></button>
-          </div>
-        {/if}
-        {#if workoutExercisesEditable}
-          <SetDial logged={setCounts.done} total={setCounts.total} />
-        {:else if showHeaderTimers}
-          <div class="print-progress" aria-hidden="true">
-            {#each Array(setCounts.total) as _, i}
-              <span class:lit={useHistorical || i < setCounts.done}></span>
-            {/each}
-          </div>
-        {/if}
-      </section>
-      {/key}
+      <div use:horizontalSwipe={{ onSwipeLeft: goNextDay, onSwipeRight: goPrevDay, disabled: () => weekCalendarLocked }}>
+        <SessionHeader
+          label={workoutLabel}
+          name={dispTemplate?.name || 'Workout'}
+          color={dispTplColorHex}
+          status={headerSkipped ? 'skipped' : headerSurfaceStatus === 'green' ? 'green' : headerSurfaceStatus === 'yellow' ? 'yellow' : 'neutral'}
+          outcome={workoutCrossVisible ? 'skipped' : workoutTickVisible ? 'done' : null}
+          badge={!useHistorical && isUntouchedDay ? 'untouched' : !useHistorical && isPerfectDay ? 'perfect' : null}
+          details={`${exCount} ${exCount === 1 ? 'exercise' : 'exercises'} • ${setCount} sets${estTime ? ` • ~${estTime}` : ''}`}
+          dim={isFuture}
+          timer={showHeaderTimers ? { minutes: headerTimerMinutes, seconds: headerTimerSecondsPart, shown: headerTimerShown } : null}
+          progress={{ ...setCounts, color: useHistorical ? 'var(--w-green-fg)' : progressBarColor, complete: !!useHistorical }}
+          editable={showHeaderEditActions}
+          onRoutine={() => enterRoutineBuilder()}
+          onEdit={() => openTemplateEditor()}
+        />
+      </div>
       </div>
 
       {#if workoutExercisesEditable && setCounts.done === 0}
@@ -10832,7 +10822,6 @@ const getStatIcon = getItemIcon;
       {#key currentUser?.id}{#if currentUser}<PhoneSteps owner={currentUser.id} />{/if}{/key}
       {#if trackedStats.length === 0}
         <div class="stats-empty flex flex-col items-center justify-center gap-3 py-12 px-4 text-center border border-dashed border-app-outline-subtle rounded-lg bg-app-surface-0">
-          <div class="metric-print" aria-hidden="true"></div>
           <h2>Track a metric</h2>
           <p>Choose a number you want to follow, like hours of sleep or daily steps.</p>
           <button
@@ -11261,7 +11250,6 @@ const getStatIcon = getItemIcon;
           </div>
         {:else if historyEntries.length === 0}
           <div class="history-state">
-            <div class="metric-print history-print" aria-hidden="true"></div>
             <h2>Workout history</h2>
             <p>Finish your first session to see your sets, loads and personal records here.</p>
             <button onclick={exitStatsView}>Back to training</button>
@@ -12523,20 +12511,24 @@ const getStatIcon = getItemIcon;
   {/if}
   {:else if !bootOverlayVisible}
     <div class="auth-screen">
-      <section class="imprint" aria-label="Lift Tracker overview">
-        <header><h1>[Lift Tracker]</h1><button type="button" class="text-xs" onclick={() => programLabOpen = true}>Program lab</button><a href="/api" target="_blank" rel="noreferrer">Data API ↗</a></header>
-        <div class="press-print" aria-hidden="true">
-          <img src="/plates.webp" alt="" width="1200" height="960" fetchpriority="high" />
-          <span>V. {APP_VERSION}</span><i></i>
-        </div>
-        <div class="imprint-caption">
-          <h2>Training log</h2><small>ANDROID &nbsp; / &nbsp; WEB</small>
+      <section class="auth-story" aria-label="Lift Tracker overview">
+        <Brand version={APP_VERSION} />
+        <div class="auth-story__copy">
+          <h1>Workouts and<br /><em>training history.</em></h1>
           <p>Plan a week or build a cycle. Log each set and see how your lifts change over time.</p>
         </div>
+        <ul>
+          <li><b>No paywall.</b> Every routine, exercise and year of history stays open.</li>
+          <li><b>Works offline.</b> Sets are saved on your device first, then synced.</li>
+          <li><b>Your data leaves with you.</b> Export it or read it through the API.</li>
+        </ul>
+        <nav>
+          <button type="button" onclick={() => programLabOpen = true}>Program lab</button>
+          <a href="/api" target="_blank" rel="noreferrer">Data API ↗</a>
+        </nav>
       </section>
       <section class="auth-form-column" aria-label="Sign in or create an account">
       <div class="auth-form-heading">
-
         <h2>{authMode === 'signup' ? 'Create account' : 'Welcome back'}</h2>
         <p>{authMode === 'signup' ? 'Keep your training log in sync across devices.' : 'Pick up where you left off.'}</p>
       </div>

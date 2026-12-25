@@ -669,7 +669,7 @@ grant execute on function public.api(text, jsonb, text) to anon, authenticated;
 -- pg_cron a failed delivery is retried with the next event instead of on a timer.
 do $$
 begin
-  create extension if not exists pg_net;
+  create extension if not exists pg_net with schema extensions;
 exception when others then raise notice 'pg_net is unavailable: %', sqlerrm;
 end;
 $$;

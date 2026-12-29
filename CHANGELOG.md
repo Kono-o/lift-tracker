@@ -88,7 +88,7 @@ Apply `20261225000000_set_detail_and_records.sql` and `20261226000000_api_access
 
 ### Fixes & hardening
 - Leaving the routine editor no longer wipes cycle-day assignments (snapshot is captured before teardown).
-- Audit remediation across the stack: RLS/RPC authorization, cross-user data leaks, autosave races, local/UTC date drift, optimistic rollback gaps, import/export atomicity, auth edge cases, and 24 TypeScript errors. See `AUDIT.md` for the full list.
+- Audit remediation across the stack: RLS/RPC authorization, cross-user data leaks, autosave races, local/UTC date drift, optimistic rollback gaps, import/export atomicity, auth edge cases, and 24 TypeScript errors. The audit notes remain in Git history.
 
 ## [1.0.14] - 2026-08-24
 

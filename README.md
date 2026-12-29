@@ -166,7 +166,7 @@ npx cap sync android
 
 Pre-built APKs are on the [Releases](https://github.com/Kono-o/lift-tracker/releases) page.
 
-**For the complete, safe release process (including how to avoid ever rotating the signing key, the exact commands used for v1.0.0 + v1.0.1, faux test releases, GitHub CLI usage, verification, and all the gotchas), read `RELEASE.md`.**
+See [the Android release guide](RELEASE.md) for signing, versioning and publishing.
 
 Quick build command (after the first-time setup):
 

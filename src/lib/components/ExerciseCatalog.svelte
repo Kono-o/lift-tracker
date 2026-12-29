@@ -24,7 +24,6 @@
   } from '$lib/db';
   import { hapticLight, hapticSuccess } from '$lib/haptics';
   import { portal } from '$lib/portal';
-  import { Input } from '$lib/components/ui/input';
   import MuscleDiagram from './MuscleDiagram.svelte';
 
   interface Props {
@@ -324,12 +323,13 @@
       <div class="catalog-filters">
         <div class="catalog-search">
           <Search class="catalog-search__icon" />
-          <Input
+          <input
             type="text"
             inputmode="search"
             autocomplete="off"
             spellcheck="false"
             enterkeyhint="search"
+            aria-label="Search exercises"
             placeholder="Search exercises"
             value={query}
             oninput={(event) => queueSearch(event.currentTarget.value)}
@@ -763,11 +763,14 @@
     pointer-events: none;
   }
 
-  .catalog-search :global(.catalog-search__input) {
+  .catalog-search__input {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--app-outline);
+    transition: border-color 150ms;
     height: 2.25rem;
     padding-left: 2.05rem;
     padding-right: var(--space-8);
-    border-color: var(--app-outline);
     border-radius: var(--app-radius-control);
     background: var(--app-surface-1);
     font-size: var(--type-caption);
@@ -775,10 +778,8 @@
     box-shadow: none;
   }
 
-  .catalog-search :global(.catalog-search__input:focus-visible) {
+  .catalog-search__input:focus-visible {
     border-color: var(--app-outline-strong);
-    --tw-ring-shadow: 0 0 #0000;
-    box-shadow: none;
   }
 
   .catalog-search__clear {

@@ -2,7 +2,7 @@
 
 ## Program lab
 
-Open **Program lab** from the sign-in screen for a local guest draft, from Account and settings on a phone, or from the desktop sidebar. The temporary editor uses real program data. Guest and signed-in drafts have separate storage keys. Anyone with access to the browser profile can read local drafts.
+Open **Program lab** from the sign-in screen for a local guest draft, from Account and settings on a phone, or from the desktop sidebar. The editor saves a new routine when you publish a draft. Guest and signed-in drafts have separate storage keys. Anyone with access to the browser profile can read local drafts.
 
 1. Start blank or copy your active plan. Duplicate a workout, reorder movements and pair two adjacent movements. Moving a partner away breaks that link. Undo and redo restore the selected workout. History retains up to 40 edits while the editor is open.
 2. On Schedule, choose a weekly plan or a 1–28 day cycle. Assign workouts, leave rest days, rotate the cycle or repeat it. Switching back to weekly keeps seven dates. Undo before closing to restore a longer cycle.

@@ -1,0 +1,127 @@
+@ cardio move cardio dt
+Run | treadmill bodyweight | gas8 sol8 vas7 hml7 gmx6 hfl6 rfe5 tib4 | 2 3 7 3 0 10 0 | kne3 ank3 | ru! fs! cb ff gs-
+ n running; jogging; treadmill run; jog; zone 2 run; correr; easy run; long run; cool-down run
+ v interval run=style=explosive; run interval training=style=explosive; sprint=style=explosive; sprints=style=explosive; tempo run=style=paused
+ o style normal explosive paused
+ as style=explosive: Interval run; style=paused: Tempo run; equipment=bodyweight: Outdoor run; equipment=treadmill: Run
+ c Easy enough to talk unless it is intervals.
+ h Stay tall and lean slightly forward. Land under your hips. Relax your shoulders.
+ ! Building distance too quickly.
+Walk | bodyweight treadmill | gas6 sol8 gmx5 hml4 tib4 vas3 | 0 1 2 2 0 9 0 | - | ru gs re bb-
+ n walking; treadmill walk; hike; hiking; brisk walk; alternate walking; easy walk
+ v incline walk=height=high; hill walk=height=high; 12-3-30=height=high
+ o height low high
+ a height=high: gmx+2 fatigue+2 gas+2 sol+1 vas+3
+ as height=high: Incline walk
+ no equipment=none
+ c Tall posture, easy breathing.
+ h Swing your arms. Keep a steady pace. Add an incline before you add speed.
+ ! Holding the treadmill rails.
+Ruck | bodyweight | gmx7 sol7 gas6 vas6 ues5 utr5 hml5 dpc4 | 1 2 5 2 1 5 0 | low3 ank2 | cb gs ru-
+ l wdt
+ n rucking; weighted walk; weight vest walk; ruck march; loaded hike
+ c Pack high and tight, walk tall.
+ h Load a pack close to your upper back. Walk at a brisk pace. Add weight slowly.
+ ! Starting with too much weight.
+Cycling | bike | vas9 rfe5 gmx7 hml4 gas5 sol4 | 1 1 5 3 1 9 0 | kne2 | cy! ru gs ff re bb-
+ n stationary bike; bike; biking; spin bike; spinning; exercise bike; outdoor cycling; cycling cardio session; recumbent bike; ciclismo; indoor cycling
+ v bike intervals=style=explosive
+ o style normal explosive; position seated standing
+ c Slight knee bend at the bottom.
+ h Set the seat to hip height. Pedal in smooth circles. Hold 80 to 100 turns a minute.
+ ! Setting the seat too low.
+Air bike | bike | vas8 gmx6 fd5 tlt4 lat5 hml4 gas4 dpc3 | 1 1 9 3 0 6 1 | kne2 | ff! cb gs
+ o style normal explosive
+ n assault bike; echo bike; fan bike; airdyne; air bike sprints
+ c Push and pull with everything.
+ h Set the seat to hip height. Drive with your legs and arms. Pace your first minute.
+ ! Sprinting too early.
+Rowing | rower | lat8 vas8 mtr8 gmx7 rho6 hml5 brc5 les5 grp4 | 3 2 8 4 0 9 3 | low3 | ff! gs cy- sw-
+ o style normal explosive
+ n rowing machine; rower; erg; indoor rowing; row machine; concept2; row erg
+ c Legs, body, arms. Then reverse.
+ h Push with your legs first. Swing your torso back. Finish with your arms and return in reverse.
+ ! Pulling early with the arms.
+Ski erg | skierg | lat10 uab8 tlg6 ter6 gmx4 llt6 hml3 | 3 3 7 5 0 5 2 | low2 | ff! gs
+ o style normal explosive; position standing kneeling seated
+ n ski machine; skierg; skiing machine; nordic ski erg
+ c Reach tall, then crunch down through the handles.
+ h Start with arms high. Hinge and pull down past your hips. Stand up as you return.
+ ! Squatting instead of hinging.
+Elliptical | elliptical | vas7 gmx7 hml5 gas4 mtr3 fd2 | 0 1 4 2 0 7 0 | - | gs re ru-
+ n cross trainer; elliptical trainer; crosstrainer
+ c Stand tall and push through your whole foot.
+ h Keep light hands. Use a steady stride. Go backward for variety.
+ ! Leaning on the handles.
+Stair climb | stairs bodyweight | gmx9 vas8 gas6 sol5 hml5 gmd4 | 1 2 6 4 0 8 0 | kne2 | gs ru ff bb re-
+ l dt
+ n stair climber; stairmaster; stair master; climbmill; step mill; stairs; stair running; stair machine; jacob's ladder
+ c Hands off the rails.
+ h Stand tall. Put your whole foot on each step. Keep a steady rhythm.
+ ! Hanging on the handles.
+Swim | pool | lat10 ter7 mtr5 fd6 tlg6 uab5 ext4 gmx4 hfl4 | 5 3 6 5 1 8 0 | sho3 | sw! re ru- gs-
+ n swimming; freestyle swim; schwimmen; laps; cool-down swim; easy continuous swim; swimming sprints; swimming 50m sprints; freestyle; front crawl
+ v swim sprints=style=explosive
+ o style normal explosive
+ c Long strokes, breathe to both sides.
+ h Keep your body flat. Reach and pull past your hip. Turn your head to breathe.
+ ! Lifting the head.
+Kickboard drill | pool | hfl8 vas7 gmx7 rfe6 uab4 gas4 | 2 2 4 3 1 4 0 | ank1 | sw!
+ n kick with board; flutter kick drill; kickboard; side-kick breathing
+ c Kick from your hips with loose ankles.
+ h Hold a board in front. Kick with small fast beats. Keep your hips high.
+ ! Kicking from the knees.
+Swim drill | pool | lat7 ext4 dpc5 fd4 ter5 | 4 3 2 3 1 3 0 | sho1 | sw!
+ n stroke-and-roll drill; catch-up drill; sculling; pull buoy; swimming drill; fingertip drag; aqua jogging
+ c Slow practice for one part of your stroke.
+ h Pick one skill. Swim short lengths. Rest before your form slips.
+ ! Swimming tired.
+Jump rope | rope | gas10 sol8 tib3 fd2 wfl4 dpc3 | 3 3 6 2 0 8 2 | ank3 | cb! ff! ru gs
+ l t
+ o style normal explosive; sides both alternating one
+ n skipping rope; jump rope basic jumps; skip rope; skipping; rope jumping; jumping rope
+ v double under=style=explosive; double unders=style=explosive; double-under=style=explosive
+ as style=explosive: Double-under
+ c Small jumps, turn from the wrists.
+ h Keep your elbows close. Jump just high enough. Land on the balls of your feet.
+ ! Jumping too high.
+Shadow boxing | bodyweight dumbbell | fd8 obl7 ser6 dpc6 gas5 tlt5 sd4 | 3 4 6 3 0 5 0 | sho2 | cb! gs-
+ l t
+ n punches; shadowboxing; air boxing; boxing drills; kickboxing
+ c Hands back to your chin after every punch.
+ h Stay on the balls of your feet. Turn your hips into each punch. Breathe out as you throw.
+ ! Dropping the other hand.
+Heavy bag | bag | fd8 obl8 ser6 tlt6 dpc6 mcp5 lat4 gas5 utr4 | 4 4 8 3 1 5 2 | sho3 wri4 | cb!
+ l t
+ n bag training; punching bag; boxing; bag work; kickbox bag; heavy bag work; boxen
+ c Wrap your hands. Snap the punch back.
+ h Stand at arm's length. Punch in short bursts. Keep moving between bursts.
+ ! Bending the wrist on impact.
+Shuttle run | bodyweight | vas9 gmx8 hml7 gas8 add6 gmd6 | 3 5 8 4 0 5 0 | kne4 ank4 | fs! cb ff
+ n suicides; beep test; change of direction sprint; agility run; pro agility; 5-10-5; suicide run; cone drill
+ c Sink your hips before each turn.
+ h Mark two lines. Sprint and touch the line. Push off the outside foot.
+ ! Turning on straight legs.
+Hill sprint | bodyweight treadmill | gmx10 gas9 hml7 vas8 hfl7 sol6 | 2 4 8 5 0 5 0 | ank2 | ru! fs! cb gs
+ n hill sprints; uphill sprint; hill repeats; incline sprint
+ c Short steps, strong arms.
+ h Pick a steep hill. Sprint for 8 to 15 seconds. Walk down and recover.
+ ! Overstriding.
+Agility ladder | bodyweight | gas9 sol7 hfl5 gmd5 tib4 | 3 4 4 2 1 4 0 | ank2 | fs! cb
+ l t
+ n ladder drill; speed ladder; footwork drill; fast feet; quick feet; dot drill; toe taps
+ c Quick light steps, eyes up.
+ h Step through each square. Stay on the balls of your feet. Start slow and add speed.
+ ! Looking down at your feet.
+Dance cardio | bodyweight | gas6 vas6 gmx5 gmd5 dpc4 | 2 3 5 2 0 5 0 | - | gs
+ l t
+ n zumba; aerobics; step aerobics; dancing; aerobic class
+ c Keep moving to the beat.
+ h Follow the rhythm. Keep your steps light. Rest when your form fades.
+ ! Locking the knees.
+Sport session | bodyweight | vas7 gmx6 gas7 hml5 dpc5 | 3 4 7 3 1 5 0 | - | fs! cb
+ l t
+ n basketball; football; soccer; tennis; badminton; cricket; volleyball; rugby; hockey; sports practice; climbing session; bouldering; martial arts; bjj; sparring; match; game
+ c Log practice or a match as time.
+ h Warm up first. Play. Note how hard it felt.
+ ! Skipping it when you count your weekly load.

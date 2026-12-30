@@ -1,3 +1,5 @@
+import { readingPages } from './bodyPages';
+import { ARCHIVE_SCHEMA } from "./schemaVersion";
 import { createClient, type User } from "@supabase/supabase-js";
 import {
 	PUBLIC_SUPABASE_URL,
@@ -33,13 +35,14 @@ import {
 } from "./bodySanitize";
 import { createDbTrackingFetch, pulseDbActivity } from "./dbActivity";
 import { clampItemIcon, DEFAULT_ITEM_ICON, DEFAULT_TEMPLATE_ICON } from "./itemIcons";
-import { clampTemplateColor, getTemplateColor, hexToNearestIndex } from "./templateColor";
-import { finishFields, readDetail, type SessionDetail } from "./workout/detail";
-import { LIBRARY, MUSCLES, CATEGORIES, EQUIPMENT, searchLibrary, type Movement } from "./training/library";
+import { DEFAULT_TEMPLATE_COLOR, clampTemplateColor, getTemplateColor, hexToNearestIndex } from "./templateColor";
+import { finishFields, readDetail, type SessionDetail, type SessionStart } from "./workout/detail";
 import { parseDateStr } from "./dates";
 import { DEFAULT_PREFERENCES, type AppPreferences } from "./preferences";
 export * from "./preferences";
 import { applyExerciseOverride, resolveRoutineTemplateForDate } from "./training/plan";
+import { dayLog, logKey, readKey } from "./training/analytics";
+import type { PackedLog } from "./training/packed";
 import { AUTH_KEY } from "./session";
 import { APP_VERSION } from "./version";
 
@@ -392,7 +395,11 @@ export interface Exercise {
 	/** Top of a rep range. The load goes up only when every set reaches it. */
 	target_reps_max?: number | null;
 
-	/** wger catalog provenance (nullable for custom exercises). */
+	/** Built-in catalog variation, e.g. `preacher-curl|equipment=machine`. Null for the user's own inventions. */
+	catalog_key?: string | null;
+	/** The user's own name for this setup, e.g. "Hotel gym". It has its own weights and records. */
+	setup_label?: string | null;
+	/** Id from the older wger catalog, on exercises added before the built-in one. */
 	catalog_exercise_id?: number | null;
 	catalog_muscle_ids?: number[];
 	notes?: string | null;
@@ -421,6 +428,16 @@ export interface ExerciseOverride {
 export const DETAIL_SCHEMA = 20261225;
 /** First schema with API keys. */
 export const API_SCHEMA = 20261226;
+/** First schema that stores catalog keys and weight or distance on timed sets. */
+export const CATALOG_SCHEMA = 20261229;
+/** First schema with goals, training blocks, check-ins and activity. */
+export const COACH_SCHEMA = 20261230;
+/** First schema with several sessions a day, planned start times and discipline. */
+export const SESSION_SCHEMA = 20261231;
+/** Set times, pain, enjoyment, small daily numbers and history in a compact form. */
+export const SMART_SCHEMA = 20270101;
+export const OFFLINE_SCHEMA = 20270102;
+export { ARCHIVE_SCHEMA };
 export type ApiKey = {
 	id: string; name: string; hint: string; can_write: boolean; time_zone: string;
 	created_at: string; last_used_at: string | null; expires_at: string | null;
@@ -432,7 +449,9 @@ export function storedSchemaVersion(): number {
 }
 export type WorkoutSetInput = {
 	reps_completed?: number | null; seconds_completed?: number | null;
-	weight?: number | null; type?: string; rir?: number | null;
+	weight?: number | null; distance?: number | null; type?: string; rir?: number | null;
+	/** Seconds into the workout. Left out, a correction keeps what was there. */
+	at?: number | null;
 };
 
 const PERSISTED_EXERCISE_ID_RE =
@@ -488,7 +507,7 @@ function exerciseRowForDb(
 					rest_minutes: safe.rest_minutes ?? 0,
 					rest_seconds: safe.rest_seconds ?? 0,
 					increment: safe.increment ?? 0,
-					current_weight: null,
+					current_weight: storedSchemaVersion() >= CATALOG_SCHEMA ? safe.current_weight ?? null : null,
 				};
 	if (exerciseId) return { ...base, id: exerciseId };
 	return base;
@@ -501,7 +520,7 @@ export interface Template {
 	routine_id: string;
 	name: string;
 	color?: number; // 0-255 quantized HSV spectrum index
-	icon?: number; // 0-15 lucide set (shared with stats)
+	icon?: number; // 0–31 icon ID (shared with stats)
 	display_order?: number;
 	exercise_ids?: string[];
 	exercises: Exercise[];
@@ -541,6 +560,16 @@ export const WORKOUT_STATUS = {
 export interface WorkoutHistory {
 	user_id: string;
 	workout_date: string;
+	/** A day can hold several. Missing in rows from before that was possible, which are the first. */
+	session_no?: number;
+	/** Minutes after local midnight. */
+	planned_minute?: number | null;
+	started_minute?: number | null;
+	plan_id?: string | null;
+	/** The whole session, 1 to 10. */
+	effort?: number | null;
+	/** How much fun it was, 1 to 5. */
+	enjoyment?: number | null;
 	template_id: string | null;
 	template_name_snapshot: string | null;
 	workout_status: WorkoutStatus;
@@ -567,6 +596,7 @@ export interface PerformanceSnapshot {
 	times?: Record<string, { result: string; target?: number }>;
 	weights?: Record<string, number>;
 	detail?: SessionDetail;
+	start?: SessionStart;
 }
 
 export interface WorkoutSnapshotExerciseSet {
@@ -575,6 +605,8 @@ export interface WorkoutSnapshotExerciseSet {
 	seconds_completed: number | null;
 	weight: number | null;
 	is_pr: boolean;
+	/** Metres, on timed sets that cover ground. */
+	distance?: number;
 	type?: "warmup" | "drop" | "failure";
 	rir?: number;
 	prs?: string[];
@@ -583,6 +615,8 @@ export interface WorkoutSnapshotExerciseSet {
 export interface WorkoutSnapshotExercise {
 	exercise_id: string;
 	name: string;
+	catalog_key?: string | null;
+	setup_label?: string | null;
 	exercise_type: "reps" | "time";
 	exercise_is_pr: boolean;
 	target_sets: number;
@@ -628,6 +662,12 @@ async function requireUserId(): Promise<string> {
 	if (error) throw error;
 	if (!user) throw new Error("Not signed in");
 	return user.id;
+}
+
+/** Everything before a session, for paging: earlier days, and earlier sessions of the same day. */
+function earlierThan(key: string): string {
+	const { date, session } = readKey(key);
+	return `workout_date.lt.${date},and(workout_date.eq.${date},session_no.lt.${session})`;
 }
 
 /** Local calendar date (YYYY-MM-DD), aligned with the app's date picker. */
@@ -694,7 +734,7 @@ function normalizeExerciseFromDb(row: Exercise): Exercise {
 		target_reps: 0,
 		target_minutes: row.target_minutes ?? 0,
 		target_seconds: row.target_seconds ?? 0,
-		current_weight: null,
+		current_weight: row.current_weight || null,
 		rest_minutes: row.rest_minutes ?? 0,
 		rest_seconds: row.rest_seconds ?? 0,
 	};
@@ -846,50 +886,6 @@ export interface UserRoutineListItem extends Routine {
 // EXERCISE CATALOG (wger, read-only public data)
 // ============================================================
 
-export interface CatalogCategory {
-	id: number;
-	name: string;
-}
-
-export interface CatalogEquipment {
-	id: number;
-	name: string;
-}
-
-export interface CatalogMuscle {
-	id: number;
-	name: string;
-	name_en: string | null;
-	is_front: boolean;
-}
-
-export interface CatalogExerciseSummary {
-	id: number;
-	name: string;
-	category_id: number | null;
-	category_name: string | null;
-	equipment: CatalogEquipment[];
-	primary_muscles: CatalogMuscle[];
-	secondary_muscles: CatalogMuscle[];
-	license: string | null;
-	license_author: string | null;
-}
-
-export interface CatalogExerciseDetail extends CatalogExerciseSummary {
-	uuid: string | null;
-	description: string;
-	license_url: string | null;
-}
-
-export interface CatalogFilters {
-	query?: string;
-	categoryId?: number | null;
-	equipmentId?: number | null;
-	muscleId?: number | null;
-	limit?: number;
-	offset?: number;
-}
-
 export { applyExerciseOverride, resolveRoutineTemplateForDate };
 
 /** Cycle slot preview labels for editors. */
@@ -910,57 +906,6 @@ export function cycleSlotDates(
 	return out;
 }
 
-function catalogSummaryFromRow(row: any): CatalogExerciseSummary {
-	const equipment: CatalogEquipment[] = [];
-	const primary: CatalogMuscle[] = [];
-	const secondary: CatalogMuscle[] = [];
-	for (const link of row.wger_exercise_equipment ?? []) {
-		const eq = link?.wger_equipment;
-		if (eq?.id) equipment.push({ id: eq.id, name: eq.name });
-	}
-	for (const link of row.wger_exercise_muscles ?? []) {
-		const m = link?.wger_muscles;
-		if (!m?.id) continue;
-		const muscle: CatalogMuscle = {
-			id: m.id,
-			name: m.name,
-			name_en: m.name_en ?? null,
-			is_front: m.is_front !== false,
-		};
-		(link.is_primary === false ? secondary : primary).push(muscle);
-	}
-	const dedupe = <T extends { id: number }>(items: T[]) =>
-		[...new Map(items.map((item) => [item.id, item])).values()];
-	return {
-		id: row.id,
-		name: row.name,
-		category_id: row.category_id ?? null,
-		category_name: row.wger_categories?.name ?? null,
-		equipment: dedupe(equipment),
-		primary_muscles: dedupe(primary),
-		secondary_muscles: dedupe(secondary),
-		license: row.license ?? null,
-		license_author: row.license_author ?? null,
-	};
-}
-
-let serverCatalog = false;
-const libraryMuscle = (id: number): CatalogMuscle => ({ id, name: MUSCLES[id].latin, name_en: MUSCLES[id].name, is_front: MUSCLES[id].front });
-const byLabel = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-const LIBRARY_FILTERS = {
-	categories: Object.entries(CATEGORIES).map(([id, name]) => ({ id: Number(id), name })).sort(byLabel),
-	equipment: Object.entries(EQUIPMENT).map(([id, name]) => ({ id: Number(id), name })).sort(byLabel),
-	muscles: Object.keys(MUSCLES).map((id) => libraryMuscle(Number(id))),
-};
-function movementSummary(movement: Movement): CatalogExerciseSummary {
-	return {
-		id: movement.id, name: movement.name, category_id: movement.category, category_name: CATEGORIES[movement.category] ?? null,
-		equipment: movement.equipment.map((id) => ({ id, name: EQUIPMENT[id] })),
-		primary_muscles: movement.primary.map(libraryMuscle), secondary_muscles: movement.secondary.map(libraryMuscle),
-		license: null, license_author: null,
-	};
-}
-
 // ============================================================
 // DB LAYER
 // ============================================================
@@ -974,6 +919,53 @@ function movementSummary(movement: Movement): CatalogExerciseSummary {
 const PROFILE_COLUMNS = "sex, date_of_birth, height_cm, activity";
 const BODY_READING_COLUMNS =
 	"id, user_id, measured_at, weight_kg, heart_rate, impedance_ohms, impedance_source, captured_version, source, device_label, profile_snapshot";
+
+export function finishPayload(template: Template, performanceSnapshot: PerformanceSnapshot, durationSeconds: number, key: string, schema: number) {
+	const { date, session } = readKey(key);
+	const duration = normalizeCompletedWorkoutDuration(durationSeconds);
+	const times = performanceSnapshot.times ?? {};
+	const reps = performanceSnapshot.reps ?? {};
+	const detail = readDetail(performanceSnapshot.detail);
+	const detailed = schema >= DETAIL_SCHEMA;
+	const withCatalog = schema >= CATALOG_SCHEMA, smart = schema >= SMART_SCHEMA;
+
+	return {
+		p_workout_date: date,
+		...(schema >= SESSION_SCHEMA ? { p_session: session } : {}),
+		p_template_id: template.id,
+		p_template_name: template.name,
+		p_duration_seconds: duration,
+		p_reps: reps,
+		p_times: performanceTimesToSeconds(times),
+		p_exercises: template.exercises.map((ex, index) => ({
+			...(index === 0 ? {
+				session_started_at: performanceSnapshot.started_at,
+				session_revision: performanceSnapshot.revision,
+				...(detailed && detail.note.trim() ? { session_note: detail.note.trim() } : {}),
+				...(schema >= COACH_SCHEMA && detail.plan?.block ? { block: detail.plan.block } : {}),
+				...(schema >= SESSION_SCHEMA && detail.start ? { start: detail.start } : {}),
+			} : {}),
+			...(detailed ? {
+				...finishFields(detail, ex, reps, withCatalog, smart),
+				...(ex.exercise_type === "reps" && ex.target_reps_max ? { target_reps_max: ex.target_reps_max } : {}),
+			} : {}),
+			...(withCatalog && ex.catalog_key ? { catalog_key: ex.catalog_key } : {}),
+			...(withCatalog && ex.setup_label ? { setup_label: ex.setup_label } : {}),
+			id: ex.id,
+			name: ex.name,
+			exercise_type: ex.exercise_type,
+			target_sets: ex.target_sets,
+			target_reps: ex.exercise_type === "reps" ? ex.target_reps : null,
+			target_minutes: ex.exercise_type === "time" ? ex.target_minutes : null,
+			target_seconds: ex.exercise_type === "time" ? ex.target_seconds : null,
+			rest_minutes: ex.rest_minutes ?? 0,
+			rest_seconds: ex.rest_seconds ?? 0,
+			increment: ex.increment,
+			current_weight: withCatalog || ex.exercise_type === "reps" ? ex.current_weight : null,
+			use_override: !!ex.override,
+		})),
+	};
+}
 
 export const db = {
 	/* ==================================================
@@ -1347,7 +1339,7 @@ export const db = {
 			schedule: boot.schedule,
 			templates: boot.templates,
 			exerciseLibrary: boot.exerciseLibrary,
-			todayLog: boot.todayLog,
+			todayLog: dayLog(boot.todayLogs),
 		};
 	},
 
@@ -1369,7 +1361,8 @@ export const db = {
 		schedule: ScheduleRow[];
 		templates: Template[];
 		exerciseLibrary: Exercise[];
-		todayLog: WorkoutHistory | null;
+		/** Every session of today, in order. */
+		todayLogs: WorkoutHistory[];
 		recentLogs: WorkoutHistory[];
 		trackedStats: TrackedStat[];
 		statLogSnapshots: StatLogSnapshotRow[];
@@ -1452,8 +1445,7 @@ export const db = {
 			supabase
 				.from("workout_history")
 				.select("*")
-				.eq("workout_date", todayStr)
-				.maybeSingle(),
+				.eq("workout_date", todayStr),
 			historyDays > 0
 				? supabase
 						.from("workout_history")
@@ -1496,8 +1488,8 @@ export const db = {
 			includeStats && userId
 				? supabase
 						.from("body_readings")
-						.select(BODY_READING_COLUMNS)
-						.order("measured_at", { ascending: false })
+						.select(storedSchemaVersion() >= ARCHIVE_SCHEMA ? BODY_READING_COLUMNS + ", capture" : BODY_READING_COLUMNS)
+						.order("measured_at", { ascending: false }).order("id", { ascending: false })
 						.limit(120)
 				: Promise.resolve({ data: [], error: null }),
 			includeRoutines && ownedRoutinesQ
@@ -1751,7 +1743,7 @@ export const db = {
 
 		return {
 			...core,
-			todayLog: (todayRes.data as WorkoutHistory) ?? null,
+			todayLogs: ((todayRes.data ?? []) as WorkoutHistory[]).sort((a, b) => logKey(a).localeCompare(logKey(b))),
 			recentLogs,
 			trackedStats,
 			statLogSnapshots,
@@ -1923,7 +1915,7 @@ export const db = {
 				target_prefers_lower: safe.target_prefers_lower ?? true,
 				icon: clampItemIcon(safe.icon ?? DEFAULT_ITEM_ICON),
 				color: clampTemplateColor(
-					typeof safe.color === "number" ? safe.color : 242,
+					typeof safe.color === "number" ? safe.color : DEFAULT_TEMPLATE_COLOR,
 				),
 			};
 			const statId = typeof d.id === "string" ? d.id : "";
@@ -2039,7 +2031,6 @@ export const db = {
 	async getBodyReadings(
 		opts: { days?: number | null; limit?: number | null } = {},
 	): Promise<BodyReading[]> {
-		const pageSize = 1000;
 		const since = opts.days
 			? (() => {
 					const date = new Date();
@@ -2047,27 +2038,21 @@ export const db = {
 					return date.toISOString();
 				})()
 			: null;
-		const rows: Array<Record<string, unknown>> = [];
-		let offset = 0;
-		while (true) {
-			const remaining = opts.limit ? opts.limit - rows.length : pageSize;
-			if (remaining <= 0) break;
+		const rows = await readingPages(async (size, before) => {
 			let query = supabase
 				.from("body_readings")
-				.select(BODY_READING_COLUMNS)
-				.order("measured_at", { ascending: false })
-				.range(offset, offset + Math.min(pageSize, remaining) - 1);
+				.select(storedSchemaVersion() >= ARCHIVE_SCHEMA ? BODY_READING_COLUMNS + ", capture" : BODY_READING_COLUMNS)
+				.order("measured_at", { ascending: false }).order("id", { ascending: false })
+				.limit(size);
+			if (before) query = query.or(before);
 			if (since) query = query.gte("measured_at", since);
 			const { data, error } = await query;
 			if (error) {
 				console.warn("[db] body_readings fetch warning:", error.message);
 				throw error;
 			}
-			const page = (data ?? []) as Array<Record<string, unknown>>;
-			rows.push(...page);
-			if (page.length < pageSize || (opts.limit && rows.length >= opts.limit)) break;
-			offset += page.length;
-		}
+			return (data ?? []) as unknown as Array<Record<string, unknown>>;
+		}, opts.limit);
 		return toBodyReadingList(rows);
 	},
 
@@ -2242,6 +2227,8 @@ export const db = {
 			rest_seconds?: number;
 			increment?: number;
 			current_weight?: number | null;
+			catalog_key?: string | null;
+			setup_label?: string | null;
 			catalog_exercise_id?: number | null;
 			catalog_muscle_ids?: number[];
 			notes?: string | null;
@@ -2252,6 +2239,7 @@ export const db = {
 		);
 		if (validationError) throw new Error(validationError);
 
+		const withCatalog = (await this.getSchemaVersion()) >= CATALOG_SCHEMA;
 		const payload = exercises.map((d) => {
 			const safe = sanitizeExerciseRowForDb(d as DraftExerciseLike);
 			const exerciseId = typeof d.id === "string" ? d.id : "";
@@ -2274,6 +2262,11 @@ export const db = {
 			} else {
 				row.target_minutes = safe.target_minutes ?? 0;
 				row.target_seconds = safe.target_seconds ?? 0;
+				if (withCatalog) row.current_weight = safe.current_weight ?? null;
+			}
+			if (withCatalog) {
+				if (d.catalog_key !== undefined) row.catalog_key = d.catalog_key;
+				if (d.setup_label !== undefined) row.setup_label = d.setup_label?.trim().slice(0, 40) || null;
 			}
 			if (
 				typeof d.catalog_exercise_id === "number" &&
@@ -2347,12 +2340,16 @@ export const db = {
 	async skipWorkout(
 		templateId: string | null,
 		templateName?: string | null,
-		workoutDate?: string,
+		/** Day, or day and session such as `2026-12-29.2`. */
+		key: string = todayDateString(),
+		start: Record<string, unknown> | null = null,
 	): Promise<WorkoutHistory> {
+		const { date, session } = readKey(key);
 		const { data, error } = await supabase.rpc("skip_workout_log", {
-			p_workout_date: workoutDate ?? todayDateString(),
+			p_workout_date: date,
 			p_template_id: templateId,
 			p_template_name: templateName,
+			...((await this.getSchemaVersion()) >= SESSION_SCHEMA ? { p_session: session, p_start: start } : {}),
 		});
 		if (error) throw error;
 		return data as WorkoutHistory;
@@ -2362,46 +2359,11 @@ export const db = {
 		template: Template,
 		performanceSnapshot: PerformanceSnapshot,
 		durationSeconds: number,
-		/** Day the session started on — a workout crossing midnight stays on that day. */
-		workoutDate?: string,
+		/** Day the session started on, a workout crossing midnight stays there. The second of a day is `2026-12-29.2`. */
+		key: string = todayDateString(),
 	): Promise<CompleteWorkoutResult> {
-		const duration = normalizeCompletedWorkoutDuration(durationSeconds);
-		const times = performanceSnapshot.times ?? {};
-		const reps = performanceSnapshot.reps ?? {};
-		const detail = readDetail(performanceSnapshot.detail);
-		const detailed = (await this.getSchemaVersion()) >= DETAIL_SCHEMA;
-
-		const { data, error } = await supabase.rpc("complete_workout_session", {
-			p_workout_date: workoutDate ?? todayDateString(),
-			p_template_id: template.id,
-			p_template_name: template.name,
-			p_duration_seconds: duration,
-			p_reps: reps,
-			p_times: performanceTimesToSeconds(times),
-			p_exercises: template.exercises.map((ex, index) => ({
-				...(index === 0 ? {
-					session_started_at: performanceSnapshot.started_at,
-					session_revision: performanceSnapshot.revision,
-					...(detailed && detail.note.trim() ? { session_note: detail.note.trim() } : {}),
-				} : {}),
-				...(detailed ? {
-					...finishFields(detail, ex, reps),
-					...(ex.exercise_type === "reps" && ex.target_reps_max ? { target_reps_max: ex.target_reps_max } : {}),
-				} : {}),
-				id: ex.id,
-				name: ex.name,
-				exercise_type: ex.exercise_type,
-				target_sets: ex.target_sets,
-				target_reps: ex.exercise_type === "reps" ? ex.target_reps : null,
-				target_minutes: ex.exercise_type === "time" ? ex.target_minutes : null,
-				target_seconds: ex.exercise_type === "time" ? ex.target_seconds : null,
-				rest_minutes: ex.rest_minutes ?? 0,
-				rest_seconds: ex.rest_seconds ?? 0,
-				increment: ex.increment,
-				current_weight: ex.current_weight,
-				use_override: !!ex.override,
-			})),
-		});
+		const payload = finishPayload(template, performanceSnapshot, durationSeconds, key, await this.getSchemaVersion());
+		const { data, error } = await supabase.rpc("complete_workout_session", payload);
 		if (error) throw error;
 
 		const row = data as {
@@ -2410,7 +2372,7 @@ export const db = {
 			updated_exercises: Array<{ id: string; current_weight: number | null }>;
 		};
 
-		if (!row?.workout || row.workout.workout_status !== 0 || row.workout.workout_date !== (workoutDate ?? todayDateString())) {
+		if (!row?.workout || row.workout.workout_status !== 0 || logKey(row.workout) !== key) {
 			throw new Error('Unexpected workout confirmation. Your draft was kept.');
 		}
 		return {
@@ -2420,13 +2382,13 @@ export const db = {
 		};
 	},
 
-	/** Autosave reps/times while a workout is in progress (one row per day). */
+	/** Autosave reps/times while a workout is in progress (one row per session). */
 	async saveWorkoutProgress(
 		template: Template,
 		performanceSnapshot: PerformanceSnapshot,
 		elapsedSeconds: number,
 		startedAtMs: number,
-		workoutDate?: string,
+		key: string = todayDateString(),
 	): Promise<WorkoutHistory> {
 		const elapsed = Math.max(0, Math.round(elapsedSeconds));
 		const perfMaps: PerformanceSnapshot = stripNullishJson({
@@ -2438,22 +2400,27 @@ export const db = {
 			revision: performanceSnapshot.revision,
 			duration_seconds: elapsed,
 		});
+		const { date, session } = readKey(key), sessions = (await this.getSchemaVersion()) >= SESSION_SCHEMA;
+		const start = performanceSnapshot.detail?.start;
+		if (sessions && start) perfMaps.start = start;
 
-		const date = workoutDate ?? todayDateString();
 		const { data, error } = await supabase.rpc("save_workout_progress", {
 			p_workout_date: date,
 			p_template_id: template.id,
 			p_template_name: template.name,
 			p_performance_snapshot: perfMaps,
-		});
+			...(sessions ? { p_session: session } : {}),
+			// The draft went up a moment ago. Two numbers of it come back as proof, not the whole of it.
+		}).select(`workout_date, template_id, template_name_snapshot, workout_status, is_skipped, duration_seconds, is_perfect_day, workout_snapshot, created_at, began:performance_snapshot->started_at, saved:performance_snapshot->revision${sessions ? ", session_no, planned_minute, started_minute, plan_id" : ""}` as "*").single();
 		if (error) throw error;
-		if (data?.workout_date !== date || ![0,1,2,3].includes(data.workout_status) ||
-			(data.workout_status === 3 && (data.template_id !== template.id ||
-				data.performance_snapshot?.started_at !== startedAtMs ||
-				data.performance_snapshot?.revision !== perfMaps.revision))) {
+		const { began, saved, performance_snapshot, ...row } = (data ?? {}) as WorkoutHistory & { began?: number; saved?: number };
+		if (!data || logKey(row) !== key || ![0,1,2,3].includes(row.workout_status) ||
+			(row.workout_status === 3 && (row.template_id !== template.id ||
+				(began ?? performance_snapshot?.started_at) !== startedAtMs ||
+				(saved ?? performance_snapshot?.revision) !== perfMaps.revision))) {
 			throw new Error('Unexpected workout acknowledgement.');
 		}
-		return data as WorkoutHistory;
+		return { ...row, performance_snapshot: row.workout_status === 3 ? perfMaps : performance_snapshot ?? { started_at: began } } as WorkoutHistory;
 	},
 
 	/**
@@ -2490,28 +2457,45 @@ export const db = {
 
 	/** Correct a finished workout. Records are rebuilt from the corrected sets. */
 	async amendWorkoutLog(
-		date: string,
+		key: string,
 		exercises: Record<string, { sets: WorkoutSetInput[]; note?: string }>,
 		notes: string,
 	): Promise<WorkoutHistory> {
+		const { date, session } = readKey(key);
 		const { data, error } = await supabase.rpc("amend_workout_log", {
-			p_workout_date: date, p_exercises: exercises, p_notes: notes,
+			p_workout_date: date, p_exercises: exercises, p_notes: notes, ...(await this.sessionArg(session)),
 		});
 		if (error) throw error;
-		if (data?.workout_date !== date) throw new Error("Unexpected confirmation. Reload before editing again.");
+		if (!data || logKey(data) !== key) throw new Error("Unexpected confirmation. Reload before editing again.");
 		return data as WorkoutHistory;
 	},
 
-	/** Logs of every status, newest first. `before` and `since` bound the window. */
+	/** An older server knows one session a day and refuses the argument. */
+	async sessionArg(session: number): Promise<{ p_session?: number }> {
+		return (await this.getSchemaVersion()) >= SESSION_SCHEMA ? { p_session: session } : {};
+	},
+
+	/** Logs of every status, newest first. `since` is a day; `before` is a day or a session such as `2026-12-29.2`. */
 	async getTrainingLogs(opts: { since?: string; before?: string; limit?: number } = {}): Promise<WorkoutHistory[]> {
+		const sessions = (await this.getSchemaVersion()) >= SESSION_SCHEMA;
 		let query = supabase.from("workout_history")
-			.select("workout_date, template_id, template_name_snapshot, workout_status, is_skipped, duration_seconds, is_perfect_day, workout_snapshot")
+			// The draft inside performance_snapshot is as big as the log itself, so only two numbers of it travel.
+			.select(`workout_date, template_id, template_name_snapshot, workout_status, is_skipped, duration_seconds, is_perfect_day, workout_snapshot, created_at, total_sets:performance_snapshot->total_sets, began:performance_snapshot->started_at${sessions ? ", session_no, planned_minute, started_minute, plan_id, effort" : ""}` as "*")
 			.order("workout_date", { ascending: false }).limit(opts.limit ?? 200);
+		if (sessions) query = query.order("session_no", { ascending: false });
 		if (opts.since) query = query.gte("workout_date", opts.since);
-		if (opts.before) query = query.lt("workout_date", opts.before);
+		if (opts.before) query = sessions ? query.or(earlierThan(opts.before)) : query.lt("workout_date", opts.before);
 		const { data, error } = await query;
 		if (error) throw error;
-		return (data ?? []) as unknown as WorkoutHistory[];
+		return ((data ?? []) as unknown as (WorkoutHistory & { total_sets?: number; began?: number })[]).map(({ total_sets, began, ...row }) => ({ ...row, performance_snapshot: { total_sets: total_sets ?? undefined, started_at: began ?? undefined } }));
+	},
+
+	/** Null on a server that cannot send it yet. `since` is the `at` of an earlier answer. */
+	async getPackedLogs(opts: { since?: string | null; before?: string; limit?: number } = {}): Promise<PackedLog | null> {
+		if ((await this.getSchemaVersion()) < SMART_SCHEMA) return null;
+		const { data, error } = await supabase.rpc("training_log", { p_since: opts.since ?? null, p_before: opts.before ?? null, p_limit: opts.limit ?? 500 });
+		if (error) throw error;
+		return data as PackedLog;
 	},
 
 	async countLogsBefore(date: string): Promise<number> {
@@ -2524,8 +2508,15 @@ export const db = {
 	/** Days that already have a log are left alone. Returns the dates that were added. */
 	async importLogs(rows: Record<string, unknown>[]): Promise<string[]> {
 		const uid = await requireUserId();
+		const sessions = (await this.getSchemaVersion()) >= SESSION_SCHEMA;
+		// Bulk inserts share one column list. An omitted session number can
+		// otherwise become NULL when another row in the batch supplies one.
+		const batch = rows.map(({ session_no, started_minute, ...row }) => {
+			if (!sessions && Number(session_no) > 1) throw new Error('Reconnect to a database with multiple sessions before importing this workout.');
+			return { ...row, user_id: uid, ...(sessions ? { session_no: session_no ?? 1, started_minute: started_minute ?? null } : {}) };
+		});
 		const { data, error } = await supabase.from("workout_history")
-			.upsert(rows.map((row) => ({ ...row, user_id: uid })), { onConflict: "user_id,workout_date", ignoreDuplicates: true })
+			.upsert(batch, { onConflict: sessions ? "user_id,workout_date,session_no" : "user_id,workout_date", ignoreDuplicates: true })
 			.select("workout_date");
 		if (error) throw error;
 		return (data ?? []).map((row) => row.workout_date as string);
@@ -2533,8 +2524,13 @@ export const db = {
 
 	async createExercises(rows: Record<string, unknown>[]): Promise<Exercise[]> {
 		const uid = await requireUserId();
+		// An older server has no columns for the catalog and refuses a weight on timed exercises.
+		const withCatalog = (await this.getSchemaVersion()) >= CATALOG_SCHEMA;
 		const { data, error } = await supabase.from("exercises")
-			.insert(rows.map((row) => ({ ...row, user_id: uid }))).select("*");
+			.insert(rows.map(({ catalog_key, setup_label, ...row }) => ({
+				...row, user_id: uid,
+				...(withCatalog ? { catalog_key: catalog_key ?? null, setup_label: setup_label ?? null } : row.exercise_type === "time" ? { current_weight: null } : {}),
+			}))).select("*");
 		if (error) throw error;
 		return ((data ?? []) as Exercise[]).map(normalizeExerciseFromDb);
 	},
@@ -2545,16 +2541,18 @@ export const db = {
 		if (error) throw error;
 	},
 
-	async cancelWorkoutDraft(date: string, startedAt: number) {
+	async cancelWorkoutDraft(key: string, startedAt: number) {
+		const { date, session } = readKey(key);
 		const { error } = await supabase.rpc('cancel_workout_draft', {
-			p_workout_date: date, p_started_at: startedAt
+			p_workout_date: date, p_started_at: startedAt, ...(await this.sessionArg(session))
 		});
 		if (error) throw error;
 	},
 
-	async deleteWorkoutLog(dateStr?: string) {
+	async deleteWorkoutLog(key: string = todayDateString()) {
+		const { date, session } = readKey(key);
 		const { error } = await supabase.rpc("delete_workout_log", {
-			p_workout_date: dateStr ?? todayDateString(),
+			p_workout_date: date, ...(await this.sessionArg(session)),
 		});
 		if (error) throw error;
 	},
@@ -2578,10 +2576,7 @@ export const db = {
 	},
 
 	async deleteLogForDate(dateStr: string) {
-		const { error } = await supabase.rpc("delete_workout_log", {
-			p_workout_date: dateStr,
-		});
-		if (error) throw error;
+		await this.deleteWorkoutLog(dateStr);
 	},
 
 	async getLogForDate(dateStr: string): Promise<WorkoutHistory | null> {
@@ -2589,7 +2584,14 @@ export const db = {
 		return logs[dateStr] ?? null;
 	},
 
-	/** Fetch multiple day logs in a single query. */
+	/** Every session of a day, in order. */
+	async getDayLogs(date: string): Promise<WorkoutHistory[]> {
+		const { data, error } = await supabase.from("workout_history").select("*").eq("workout_date", date);
+		if (error) throw error;
+		return ((data ?? []) as WorkoutHistory[]).sort((a, b) => logKey(a).localeCompare(logKey(b)));
+	},
+
+	/** Several days in a single query, each with the log that stands for it. */
 	async getLogsForDates(
 		dateStrs: string[],
 	): Promise<Record<string, WorkoutHistory | null>> {
@@ -2604,12 +2606,8 @@ export const db = {
 
 		if (error) throw error;
 
-		for (const date of uniqueDates) {
-			out[date] = null;
-		}
-		for (const row of (data ?? []) as WorkoutHistory[]) {
-			out[row.workout_date] = row;
-		}
+		const rows = (data ?? []) as WorkoutHistory[];
+		for (const date of uniqueDates) out[date] = dayLog(rows.filter((row) => row.workout_date === date));
 		return out;
 	},
 
@@ -2650,117 +2648,18 @@ export const db = {
 	},
 
 	/** Newest-first page of workout history, for the full archive view. */
-	async getHistoryPage(beforeDate?: string | null, limit = 40): Promise<WorkoutHistory[]> {
-		const safeLimit = Math.max(1, Math.min(100, Math.round(limit)));
+	async getHistoryPage(before?: string | null, limit = 40): Promise<WorkoutHistory[]> {
+		const safeLimit = Math.max(1, Math.min(100, Math.round(limit))), sessions = (await this.getSchemaVersion()) >= SESSION_SCHEMA;
 		let query = supabase
 			.from("workout_history")
 			.select("*")
 			.order("workout_date", { ascending: false })
 			.limit(safeLimit);
-		if (beforeDate) query = query.lt("workout_date", beforeDate);
+		if (sessions) query = query.order("session_no", { ascending: false });
+		if (before) query = sessions ? query.or(earlierThan(before)) : query.lt("workout_date", before);
 		const { data, error } = await query;
 		if (error) throw error;
 		return (data as WorkoutHistory[]) ?? [];
-	},
-
-	/* ==================================================
-		 EXERCISE CATALOG (wger; public read-only)
-		 ================================================== */
-
-	async getCatalogFilters(): Promise<{
-		categories: CatalogCategory[];
-		equipment: CatalogEquipment[];
-		muscles: CatalogMuscle[];
-	}> {
-		try {
-			const { count, error } = await supabase.from("wger_exercises").select("id", { count: "exact", head: true });
-			serverCatalog = !error && (count ?? 0) > LIBRARY.length;
-		} catch { serverCatalog = false; }
-		// The built-in library covers an empty catalog and a phone with no signal.
-		if (!serverCatalog) return LIBRARY_FILTERS;
-		const [categoriesRes, equipmentRes, musclesRes] = await Promise.all([
-			supabase.from("wger_categories").select("id, name").order("name"),
-			supabase.from("wger_equipment").select("id, name").order("name"),
-			supabase.from("wger_muscles").select("id, name, name_en, is_front").order("name"),
-		]);
-		if (categoriesRes.error) throw categoriesRes.error;
-		if (equipmentRes.error) throw equipmentRes.error;
-		if (musclesRes.error) throw musclesRes.error;
-		return {
-			categories: (categoriesRes.data ?? []) as CatalogCategory[],
-			equipment: (equipmentRes.data ?? []) as CatalogEquipment[],
-			muscles: (musclesRes.data ?? []) as CatalogMuscle[],
-		};
-	},
-
-	async searchCatalog(
-		filters: CatalogFilters = {},
-	): Promise<{ exercises: CatalogExerciseSummary[]; total: number }> {
-		if (!serverCatalog) {
-			const { rows, total } = searchLibrary(filters);
-			return { exercises: rows.map(movementSummary), total };
-		}
-		const limit = Math.max(1, Math.min(60, filters.limit ?? 30));
-		const offset = Math.max(0, filters.offset ?? 0);
-		const equipmentJoin = filters.equipmentId
-			? "wger_exercise_equipment!inner"
-			: "wger_exercise_equipment";
-		const muscleJoin = filters.muscleId
-			? "wger_exercise_muscles!inner"
-			: "wger_exercise_muscles";
-		const select = [
-			"id, name, category_id, license, license_author",
-			"wger_categories ( name )",
-			`${equipmentJoin} ( equipment_id, wger_equipment ( id, name ) )`,
-			`${muscleJoin} ( muscle_id, is_primary, wger_muscles ( id, name, name_en, is_front ) )`,
-		].join(", ");
-
-		let query = supabase
-			.from("wger_exercises")
-			.select(select, { count: "exact" })
-			.order("name")
-			.range(offset, offset + limit - 1);
-
-		const search = (filters.query ?? "").trim().replace(/[%_\\]/g, " ").slice(0, 80);
-		if (search) query = query.ilike("name", `%${search}%`);
-		if (filters.categoryId) query = query.eq("category_id", filters.categoryId);
-		if (filters.equipmentId) {
-			query = query.eq("wger_exercise_equipment.equipment_id", filters.equipmentId);
-		}
-		if (filters.muscleId) {
-			query = query.eq("wger_exercise_muscles.muscle_id", filters.muscleId);
-		}
-
-		const { data, error, count } = await query;
-		if (error) throw error;
-
-		const exercises = ((data ?? []) as any[]).map((row) =>
-			catalogSummaryFromRow(row),
-		);
-		return { exercises, total: count ?? exercises.length };
-	},
-
-	async getCatalogExercise(id: number): Promise<CatalogExerciseDetail | null> {
-		if (id < 0) {
-			const movement = LIBRARY.find((item) => item.id === id);
-			return movement ? { ...movementSummary(movement), uuid: null, description: movement.cue, license_url: null } : null;
-		}
-		const { data, error } = await supabase
-			.from("wger_exercises")
-			.select(
-				"id, uuid, name, description, category_id, license, license_author, license_url, wger_categories ( name ), wger_exercise_equipment ( equipment_id, wger_equipment ( id, name ) ), wger_exercise_muscles ( muscle_id, is_primary, wger_muscles ( id, name, name_en, is_front ) )",
-			)
-			.eq("id", id)
-			.maybeSingle();
-		if (error) throw error;
-		if (!data) return null;
-		const summary = catalogSummaryFromRow(data as any);
-		return {
-			...summary,
-			uuid: ((data as any).uuid as string | null) ?? null,
-			description: ((data as any).description as string | null) ?? "",
-			license_url: ((data as any).license_url as string | null) ?? null,
-		};
 	},
 
 	/* ==================================================
@@ -2794,13 +2693,22 @@ export const db = {
 			}));
 	},
 
+	/** Names and pictures of these accounts only, however many others there are. */
+	async peopleOf(ids: string[]): Promise<Map<string, UserProfileRow>> {
+		const wanted = [...new Set(ids)];
+		if (!wanted.length) return new Map();
+		const { data, error } = await supabase.from("usernames").select("username, user_id, avatar_seed").in("user_id", wanted);
+		if (error) throw error;
+		return new Map(((data ?? []) as UserProfileRow[]).map((u) => [u.user_id, u]));
+	},
+
 	/**
 	 * Full user list: owned routines + bookmarked (read-only) routines.
 	 * Bookmarks live-update from the source owner's routine.
 	 */
 	async getUserRoutineList(): Promise<UserRoutineListItem[]> {
 		const uid = await requireUserId();
-		const [owned, bmRes, usersRes] = await Promise.all([
+		const [owned, bmRes] = await Promise.all([
 			this.getMyRoutines(),
 			supabase
 				.from("routine_bookmarks")
@@ -2808,15 +2716,17 @@ export const db = {
 				.eq("user_id", uid)
 				.order("display_order")
 				.order("created_at"),
-			supabase.from("usernames").select("username, user_id, avatar_seed"),
 		]);
 		if (bmRes.error) throw bmRes.error;
-		if (usersRes.error) throw usersRes.error;
 
 		const bookmarks = (bmRes.data ?? []) as RoutineBookmark[];
-		const userMap = new Map(
-			((usersRes.data ?? []) as UserProfileRow[]).map((u) => [u.user_id, u]),
-		);
+		const ids = bookmarks.map((b) => b.routine_id);
+		const { data: remoteRoutines, error: rrErr } = ids.length ? await supabase
+			.from("routines")
+			.select("id, user_id, name, created_at, display_order, schedule_mode, cycle_length, cycle_anchor_date, cycle_slots, templates ( id, exercise_ids )")
+			.in("id", ids) : { data: [], error: null };
+		if (rrErr) throw rrErr;
+		const userMap = await this.peopleOf([uid, ...((remoteRoutines ?? []) as any[]).map((r) => r.user_id)]);
 
 		const ownedItems: UserRoutineListItem[] = owned.map((r) => ({
 			...r,
@@ -2828,12 +2738,6 @@ export const db = {
 
 		let bookmarkedItems: UserRoutineListItem[] = [];
 		if (bookmarks.length > 0) {
-			const ids = bookmarks.map((b) => b.routine_id);
-			const { data: remoteRoutines, error: rrErr } = await supabase
-				.from("routines")
-				.select("id, user_id, name, created_at, display_order, schedule_mode, cycle_length, cycle_anchor_date, cycle_slots, templates ( id, exercise_ids )")
-				.in("id", ids);
-			if (rrErr) throw rrErr;
 			const rMap = new Map(((remoteRoutines ?? []) as any[]).map((r) => [r.id, r]));
 
 			const items: UserRoutineListItem[] = [];
@@ -3032,6 +2936,7 @@ export const db = {
 			const numeric = [
 				"target_sets",
 				"target_reps",
+				"target_reps_max",
 				"target_minutes",
 				"target_seconds",
 				"rest_minutes",
@@ -3115,19 +3020,14 @@ export const db = {
 
 	/** List all users and their routines (for discovery browsing). */
 	async getAllUsersAndRoutines(): Promise<RoutineWithOwner[]> {
-		const [routinesRes, usersRes] = await Promise.all([
-			supabase
-				.from("routines")
-				.select("id, user_id, name, created_at, display_order, schedule_mode, cycle_length, cycle_anchor_date, cycle_slots, templates ( id, exercise_ids ), routine_schedules ( day_of_week, template_id )")
-				.order("created_at"),
-			supabase.from("usernames").select("username, user_id, avatar_seed"),
-		]);
+		const routinesRes = await supabase
+			.from("routines")
+			.select("id, user_id, name, created_at, display_order, schedule_mode, cycle_length, cycle_anchor_date, cycle_slots, templates ( id, exercise_ids ), routine_schedules ( day_of_week, template_id )")
+			.order("created_at", { ascending: false }).limit(300);
 		if (routinesRes.error) throw routinesRes.error;
-		if (usersRes.error) throw usersRes.error;
-
-		const userMap = new Map(
-			((usersRes.data ?? []) as UserProfileRow[]).map((u) => [u.user_id, u]),
-		);
+		// The newest 300, shown oldest first as before.
+		routinesRes.data.reverse();
+		const userMap = await this.peopleOf((routinesRes.data as any[]).map((r) => r.user_id));
 
 		return ((routinesRes.data ?? []) as any[])
 			.filter((row) => {
@@ -3194,25 +3094,19 @@ export const db = {
 		Array<RoutineBookmark & { routine_name: string; routine_owner_id: string; owner_username: string; owner_avatar_seed: string | null }>
 	> {
 		const uid = await requireUserId();
-		const [bmRes, routinesRes, usersRes] = await Promise.all([
-			supabase
-				.from("routine_bookmarks")
-				.select("id, user_id, routine_id, created_at, display_order")
-				.eq("user_id", uid)
-				.order("display_order"),
-			supabase.from("routines").select("id, name, user_id"),
-			supabase.from("usernames").select("username, user_id, avatar_seed"),
-		]);
+		const bmRes = await supabase
+			.from("routine_bookmarks")
+			.select("id, user_id, routine_id, created_at, display_order")
+			.eq("user_id", uid)
+			.order("display_order");
 		if (bmRes.error) throw bmRes.error;
+		const routinesRes = await supabase.from("routines").select("id, name, user_id").in("id", (bmRes.data ?? []).map((b) => b.routine_id));
 		if (routinesRes.error) throw routinesRes.error;
-		if (usersRes.error) throw usersRes.error;
 
 		const routineMap = new Map(
 			((routinesRes.data ?? []) as Routine[]).map((r) => [r.id, r]),
 		);
-		const userMap = new Map(
-			((usersRes.data ?? []) as UserProfileRow[]).map((u) => [u.user_id, u]),
-		);
+		const userMap = await this.peopleOf([...routineMap.values()].map((r) => r.user_id));
 
 		return ((bmRes.data ?? []) as RoutineBookmark[]).map((bm) => {
 			const routine = routineMap.get(bm.routine_id);
@@ -3289,6 +3183,8 @@ export const db = {
 			increment: number;
 			current_weight: number | null;
 			display_order: number;
+			catalog_key?: string | null;
+			setup_label?: string | null;
 			catalog_exercise_id?: number | null;
 			catalog_muscle_ids?: number[];
 			notes?: string | null;
@@ -3373,6 +3269,8 @@ export const db = {
 					increment: e.increment ?? 0,
 					current_weight: e.current_weight ?? null,
 					display_order: e.display_order ?? i,
+					catalog_key: e.catalog_key ?? null,
+					setup_label: e.setup_label ?? null,
 					catalog_exercise_id: e.catalog_exercise_id ?? null,
 					catalog_muscle_ids: e.catalog_muscle_ids ?? [],
 					notes: e.notes ?? null,
@@ -3480,8 +3378,9 @@ export const db = {
 	/**
 	 * Import a routine file (JSON v2 preferred; legacy CSV still accepted).
 	 * Batch-inserts templates + exercises like copyRoutine.
+	 * Trying the same routine again after a lost answer keeps its id, so the server never stores it twice.
 	 */
-	async importRoutineFromText(fileText: string, requestId: string = crypto.randomUUID()): Promise<Routine> {
+	async importRoutineFromText(fileText: string): Promise<Routine> {
 		const uid = await requireUserId();
 		const text = String(fileText ?? "").replace(/^\uFEFF/, "").trim();
 		if (!text) throw new Error("File is empty.");
@@ -3495,7 +3394,11 @@ export const db = {
 			throw new Error("Could not parse routine file — no templates found.");
 		}
 
-		return createOwnedRoutineFromParsed(uid, parsed, requestId);
+		const attempt = `${uid}\n${text}`;
+		if (unanswered?.attempt !== attempt) unanswered = { attempt, id: crypto.randomUUID() };
+		const routine = await createOwnedRoutineFromParsed(uid, parsed, unanswered.id);
+		unanswered = null;
+		return routine;
 	},
 
 	/** @deprecated Use importRoutineFromText — kept as alias for older call sites. */
@@ -3503,6 +3406,9 @@ export const db = {
 		return this.importRoutineFromText(csvText);
 	},
 };
+
+/** The last routine sent without an answer. */
+let unanswered: { attempt: string; id: string } | null = null;
 
 const LIFT_ROUTINE_FORMAT = "lift-tracker-routine" as const;
 const LIFT_ROUTINE_SCHEMA_VERSION = 3;
@@ -3551,12 +3457,15 @@ function exerciseToJsonExport(ex: {
 	exercise_type: "reps" | "time";
 	target_sets: number;
 	target_reps: number | null;
+	target_reps_max?: number | null;
 	target_minutes: number | null;
 	target_seconds: number | null;
 	rest_minutes: number;
 	rest_seconds: number;
 	increment: number;
 	current_weight: number | null;
+	catalog_key?: string | null;
+	setup_label?: string | null;
 	catalog_exercise_id?: number | null;
 	catalog_muscle_ids?: number[];
 	notes?: string | null;
@@ -3565,6 +3474,8 @@ function exerciseToJsonExport(ex: {
 		Math.max(0, Math.floor(ex.rest_minutes ?? 0)) * 60 +
 		Math.max(0, Math.floor(ex.rest_seconds ?? 0));
 	const provenance: Record<string, unknown> = {};
+	if (ex.catalog_key) provenance.catalogKey = ex.catalog_key;
+	if (ex.setup_label) provenance.setup = ex.setup_label;
 	if (typeof ex.catalog_exercise_id === "number") provenance.catalogId = ex.catalog_exercise_id;
 	if (Array.isArray(ex.catalog_muscle_ids) && ex.catalog_muscle_ids.length > 0) {
 		provenance.muscleIds = ex.catalog_muscle_ids;
@@ -3580,6 +3491,7 @@ function exerciseToJsonExport(ex: {
 			sets: ex.target_sets ?? 0,
 			durationSec,
 			progressSec: ex.increment ?? 0,
+			...(ex.current_weight ? { loadKg: ex.current_weight } : {}),
 			restSec,
 			...provenance,
 		};
@@ -3589,6 +3501,7 @@ function exerciseToJsonExport(ex: {
 		type: "reps",
 		sets: ex.target_sets ?? 0,
 		reps: ex.target_reps ?? 0,
+		...(ex.target_reps_max ? { repsMax: ex.target_reps_max } : {}),
 		loadKg: ex.current_weight,
 		progressKg: ex.increment ?? 0,
 		restSec,
@@ -3601,6 +3514,7 @@ function exerciseOverrideToJsonExport(override: ExerciseOverride): Record<string
 	const out: Record<string, unknown> = {};
 	if (typeof override.target_sets === "number") out.sets = override.target_sets;
 	if (typeof override.target_reps === "number") out.reps = override.target_reps;
+	if (typeof override.target_reps_max === "number") out.repsMax = override.target_reps_max;
 	if (typeof override.target_minutes === "number" || typeof override.target_seconds === "number") {
 		out.durationSec =
 			Math.max(0, Math.floor(override.target_minutes ?? 0)) * 60 +
@@ -3627,6 +3541,7 @@ async function createOwnedRoutineFromParsed(
 	parsed: ParsedRoutineExport,
 	requestId: string,
 ): Promise<Routine> {
+	const withCatalog = (await db.getSchemaVersion()) >= CATALOG_SCHEMA;
 	const nameToId = new Map<string, string>();
 	const keyToId = new Map<string, string>();
 	const registerName = (raw: string, id: string) => {
@@ -3691,15 +3606,17 @@ async function createOwnedRoutineFromParsed(
 				rest_seconds: safe.rest_seconds ?? 0,
 				catalog_exercise_id: ex.catalog_exercise_id ?? null,
 				catalog_muscle_ids: ex.catalog_muscle_ids ?? [],
+				...(withCatalog ? { catalog_key: ex.catalog_key ?? null, setup_label: ex.setup_label ?? null } : {}),
 				notes: ex.notes ?? null,
 			};
 			if (safe.exercise_type === "reps") {
 				row.target_reps = safe.target_reps ?? DEFAULT_TARGET_REPS;
 				row.current_weight = safe.current_weight ?? null;
+				if (ex.target_reps_max && ex.target_reps_max > (safe.target_reps ?? DEFAULT_TARGET_REPS) && ex.target_reps_max <= 999) row.target_reps_max = ex.target_reps_max;
 			} else {
 				row.target_minutes = safe.target_minutes ?? 0;
 				row.target_seconds = safe.target_seconds ?? DEFAULT_TARGET_SECONDS;
-				row.current_weight = null;
+				row.current_weight = withCatalog ? safe.current_weight ?? null : null;
 			}
 			if (ex.override) overrides[newEid] = { ...ex.override };
 			if (ex.superset_with_next && exIds.length + 1 < tpl.exercises.length) supersetIds.push(newEid);
@@ -3761,7 +3678,7 @@ function coerceImportedExercise(ex: {
 			rest_minutes: Number(ex.rest_minutes) || 0,
 			rest_seconds: Number(ex.rest_seconds) || 0,
 			increment: Number(ex.increment) || 0,
-			current_weight: null,
+			current_weight: ex.current_weight || null,
 		};
 	}
 	let reps = Number(ex.target_reps) || 0;
@@ -3803,12 +3720,15 @@ type ParsedRoutineExport = {
 			exercise_type: "reps" | "time";
 			target_sets: number;
 			target_reps: number | null;
+			target_reps_max?: number | null;
 			target_minutes: number | null;
 			target_seconds: number | null;
 			rest_minutes: number;
 			rest_seconds: number;
 			increment: number;
 			current_weight: number | null;
+			catalog_key?: string | null;
+			setup_label?: string | null;
 			catalog_exercise_id?: number | null;
 			catalog_muscle_ids?: number[];
 			notes?: string | null;
@@ -4002,6 +3922,7 @@ function parseRoutineExportJson(jsonText: string): ParsedRoutineExport {
 	};
 }
 
+const CATALOG_KEY = /^[a-z0-9-]+(\|[a-z]+=[a-z0-9]+)*$/;
 function jsonExerciseToParsed(
 	er: Record<string, unknown>,
 ): ParsedRoutineExport["templates"][0]["exercises"][0] | null {
@@ -4014,6 +3935,10 @@ function jsonExerciseToParsed(
 	const catalogRaw = Number(er.catalogId ?? er.catalog_exercise_id);
 	const catalogId =
 		Number.isFinite(catalogRaw) && catalogRaw > 0 ? Math.round(catalogRaw) : null;
+	const keyRaw = er.catalogKey ?? er.catalog_key;
+	const catalogKey = typeof keyRaw === "string" && CATALOG_KEY.test(keyRaw) && keyRaw.length <= 200 ? keyRaw : null;
+	const setupRaw = er.setup ?? er.setup_label;
+	const setupLabel = typeof setupRaw === "string" ? setupRaw.trim().slice(0, 40) || null : null;
 	const muscleRaw = er.muscleIds ?? er.catalog_muscle_ids;
 	const muscleIds = Array.isArray(muscleRaw)
 		? [
@@ -4060,7 +3985,9 @@ function jsonExerciseToParsed(
 			rest_minutes: restMin,
 			rest_seconds: restSec,
 			increment: progress,
-			current_weight: null,
+			current_weight: Number(er.loadKg ?? er.current_weight) || null,
+			catalog_key: catalogKey,
+			setup_label: setupLabel,
 			catalog_exercise_id: catalogId,
 			catalog_muscle_ids: muscleIds,
 			notes,
@@ -4074,17 +4001,21 @@ function jsonExerciseToParsed(
 	const load =
 		loadRaw == null || loadRaw === "" ? null : Number(loadRaw);
 	const progress = Number(er.progressKg ?? er.progress_kg ?? er.increment) || 0;
+	const top = Math.floor(Number(er.repsMax ?? er.target_reps_max) || 0);
 	return {
 		name: sanitizeExerciseName(name) || name,
 		exercise_type: "reps",
 		target_sets: sets,
 		target_reps: reps,
+		target_reps_max: top > reps ? top : null,
 		target_minutes: null,
 		target_seconds: null,
 		rest_minutes: restMin,
 		rest_seconds: restSec,
 		increment: progress,
 		current_weight: load != null && !Number.isNaN(load) ? load : null,
+		catalog_key: catalogKey,
+		setup_label: setupLabel,
 		catalog_exercise_id: catalogId,
 		catalog_muscle_ids: muscleIds,
 		notes,
@@ -4114,6 +4045,8 @@ function jsonOverrideToParsed(raw: unknown, isTime: boolean): ExerciseOverride |
 	} else {
 		const reps = Number(r.reps ?? r.target_reps);
 		if (Number.isFinite(reps) && reps >= 0) out.target_reps = Math.floor(reps);
+		const top = Number(r.repsMax ?? r.target_reps_max);
+		if (Number.isFinite(top) && top > 0) out.target_reps_max = Math.floor(top);
 	}
 
 	if ("loadKg" in r || "load_kg" in r || "current_weight" in r) {

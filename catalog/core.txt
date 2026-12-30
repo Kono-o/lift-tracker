@@ -1,0 +1,279 @@
+@ plank brace strength t
+Plank | bodyweight plate* | uab9 dpc9 lab6 obl5 ser4 gmx3 rfe2 | 1 2 2 3 0 9 0 | low1 sho1 | gs! ca yo ru re cb bb- ff
+ l wt
+ o shape full knees; sides both one
+ n front plank; forearm plank; elbow plank; prancha; cat plank; plank hold; planche abdominale; high plank; straight-arm plank
+ v weighted plank=equipment=plate; plank with alternating leg lift=sides=one; one-leg plank=sides=one; bear plank=shape=knees
+ c Glutes tight, ribs down.
+ h Rest on your forearms, elbows under shoulders. Make one line from head to heels. Breathe behind the brace.
+ ! Sagging or piking the hips.
+Side plank | bodyweight plate* dumbbell* | obl10 gmd6 dpc7 les3 ser3 | 2 4 2 3 0 8 0 | sho2 | gs! re ru yo cb ca
+ l wt
+ u
+ o shape full knees; style hold explosive
+ n side bridge; dynamic side hold; oblique plank
+ v side plank dip=style=explosive; dynamic side plank=style=explosive; side plank hip dip=style=explosive
+ as style=explosive: Side plank dip
+ c Hips stacked and high.
+ h Prop yourself on one forearm. Lift your hips into a straight line. Hold without rolling.
+ ! Letting the hips drop.
+Hollow hold | bodyweight | uab10 lab9 dpc7 hfl5 | 3 3 2 4 0 6 0 | low2 | gy! ca! ff yo-
+ o shape full tuck
+ n hollow body hold; hollow body
+ v hollow rock=shape=full
+ c Your lower back stays on the floor.
+ h Lie down and press your back flat. Lift your shoulders and legs. Reach long and hold.
+ ! Arching as you tire.
+Reverse plank | bodyweight | gmx8 les7 hml5 tlt3 rd4 mtr3 | 2 3 2 2 0 3 0 | sho3 wri3 | gy yo ca-
+ n reverse plank hold; purvottanasana; reverse tabletop
+ c Chest up, hips high, hands under shoulders.
+ h Sit with your hands behind you. Lift your hips to a straight line. Hold and breathe.
+ ! Dropping the hips.
+Body saw | slider straps ball | uab10 dpc9 lab7 ser5 lat3 | 4 6 3 7 1 3 0 | low3 sho2 | gs fs-
+ l r
+ n ab saw; plank saw
+ v stir the pot=equipment=ball
+ as equipment=ball: Stir the pot
+ c Rock back and forth in a plank, hips level.
+ h Set your feet on sliders. Push back with your forearms. Pull forward without sagging.
+ ! Going further than you can brace.
+Plank shoulder tap | bodyweight | dpc9 obl8 uab7 ser5 fd3 | 2 4 2 3 0 5 0 | wri2 | gs ff cb ca
+ l r
+ o sides alternating
+ n shoulder taps; plank reach; plank tap; incline plank with alternate floor touch; plank shoulder taps
+ c Touch the opposite shoulder without rocking.
+ h Hold a high plank with wide feet. Tap one shoulder. Switch slowly.
+ ! Swaying the hips.
+Bear hold | bodyweight | dpc9 uab7 vas5 ser6 lab5 | 2 3 2 3 0 4 0 | wri2 | yo gs cb re
+ n bear plank hold; bear crawl hold; tabletop hover; beast hold; bear crawl pull-through
+ c Knees one inch off the floor, back flat.
+ h Start on hands and knees. Lift your knees slightly. Breathe without moving.
+ ! Lifting the hips.
+Bird dog | bodyweight band dumbbell* | les7 dpc8 gmx7 obl4 ltr3 rd2 | 1 3 1 2 0 7 0 | low1 | re! gs yo ru
+ l r
+ o sides alternating one
+ n quadruped arm and leg raise; quadruped opposite arm leg; pointer
+ c Reach long, hips level.
+ h Kneel on all fours. Reach one arm and the opposite leg. Pause, return and switch.
+ ! Arching to lift higher.
+Dead bug | bodyweight dumbbell band ball | dpc10 uab7 lab7 hfl4 | 2 2 1 3 0 7 0 | low1 | re! gs ru yo pl- cb
+ l r
+ o sides alternating both
+ n deadbug; dying bug; dead bugs; double-leg abdominal press; abdominal stabilization; levitation crunch
+ c Your lower back stays on the floor.
+ h Lie on your back with arms and knees up. Lower the opposite arm and leg. Return and switch.
+ ! Letting your back arch.
+Pallof press | cable band | obl10 dpc9 uab3 | 2 3 1 3 2 7 1 | - | gs! re fs cb pl-
+ l r
+ u
+ o position standing halfkneeling kneeling seated; style normal hold
+ n anti-rotation press; pallof hold; belly press; paloff press
+ c Resist the turn.
+ h Stand side-on to the cable. Press the handle straight out. Pause and bring it back.
+ ! Letting your hips rotate.
+Stomach vacuum | bodyweight | dpc10 | 3 0 0 0 0 4 0 | - | bb re yo
+ o position standing kneeling lying seated
+ n abdominal draw-in; ab vacuum; vacuum; stomach vacuums; drawing-in
+ c Breathe out fully, then pull your navel in.
+ h Empty your lungs. Draw your belly in and up. Hold, then breathe normally.
+ ! Holding your breath too long.
+@ ab flex strength
+Crunch | bodyweight plate* machine cable ball dumbbell* | uab10 lab5 obl3 | 1 1 1 4 0 9 0 | low1 nck1 | bb gs cb
+ o position lying kneeling standing seated; sides both alternating
+ no equipment=bodyweight,plate,ball,dumbbell&position=kneeling,standing,seated; equipment=machine&position=lying,kneeling,standing; equipment=cable&position=lying
+ n crunches; abdominal crunch; ab crunch; sit-up crunch; crunches with legs up; legs-up crunch; 3008 abdominal crunch; roman chair crunch; upper abs; standing side crunch; incline crunch
+ v cable crunch=equipment=cable&position=kneeling; kneeling cable crunch=equipment=cable&position=kneeling; crunches with cable=equipment=cable&position=kneeling; machine crunch=equipment=machine&position=seated; ab crunch machine=equipment=machine&position=seated; weighted crunch=equipment=plate; dumbbell crunch=equipment=dumbbell; swiss ball crunch=equipment=ball; ball crunches=equipment=ball; medicine ball crunch=equipment=plate
+ a equipment=cable: fatigue+1 stretch+2; equipment=ball: stretch+3; equipment=machine: stretch+1
+ as equipment=cable&position=kneeling: Cable crunch; equipment=machine&position=seated: Machine crunch; equipment=plate: Weighted crunch
+ c Bring your ribs to your hips.
+ h Lie down with knees bent. Curl your shoulders off the floor. Lower slowly.
+ ! Pulling on your neck.
+Reverse crunch | bodyweight cable band | lab10 uab6 obl3 hfl4 | 2 2 1 4 0 6 0 | low1 | bb gs
+ o support none incline
+ n negative crunch; hip raise crunch; hip lift; lying knee tuck; reverse crunches; double leg hip raise; legs up hip thrust
+ c Roll your hips off the floor, no swing.
+ h Lie down with knees bent. Curl your knees toward your chest. Lower your hips slowly.
+ ! Using momentum.
+Sit-up | bodyweight plate* medball | uab10 lab7 hfl7 obl3 | 1 2 2 5 0 8 0 | low3 | ff! cb! gs
+ o support none incline; sides both alternating
+ n sit ups; full sit-up; situps; elbow thrust sit-up; splinter sit-up; butterfly sit-up; medicine ball sit-up; abmat sit-up; toe touch crunch
+ v ghd sit-up=support=incline; decline sit-up=support=incline; weighted sit-up=equipment=plate
+ as support=incline: Decline sit-up
+ c Controlled both ways.
+ h Lie down with knees bent. Curl up until your chest nears your thighs. Lower one section at a time.
+ ! Throwing your arms to get up.
+V-up | bodyweight medball | uab10 lab9 hfl7 | 4 4 3 5 0 5 0 | low3 | gy ff ca
+ o sides both alternating; shape full tuck
+ n jackknife; jackknife sit-up; roll-over into v-sit; v-sit up; vups; pike crunch
+ v tuck-up=shape=tuck; seated knee tuck=shape=tuck
+ as shape=tuck: Tuck-up
+ c Hands and feet meet over your hips.
+ h Lie flat with arms overhead. Fold up in one motion. Lower without touching your heels down.
+ ! Bending the knees to swing up.
+Bicycle crunch | bodyweight | obl10 uab8 lab7 hfl4 | 2 2 2 3 0 7 0 | nck1 low1 | cb gs bb-
+ l r
+ o sides alternating
+ n bicycle crunches; elbow to knee crunch; cross-body crunch; air bike crunch; bicycles; side crunch
+ c Slow turns, shoulder toward the opposite knee.
+ h Lie down with your hands by your ears. Bring one knee in and rotate. Switch without rushing.
+ ! Flapping the elbows.
+Heel touch | bodyweight | obl10 uab6 | 1 1 1 2 0 4 0 | nck1 | gs-
+ l r
+ o sides alternating
+ n heel touches; ankle taps; lying oblique reach; upper external oblique; penguin crunch
+ c Shoulders up, reach side to side.
+ h Lie with knees bent. Lift your shoulders. Tap each heel in turn.
+ ! Pulling the neck forward.
+Hanging leg raise | bodyweight | lab10 uab8 hfl9 obl4 grp5 lat2 | 4 4 3 5 1 8 6 | sho2 low1 | ca! gy bb ff cb cl
+ g pullupbar
+ o shape full tuck; support none pad
+ no support=pad&shape=none
+ n leg raise pull-up bar; hanging straight-leg raise; leg raises pull up bar; hanging leg lift; ab straps leg raise; toes to bar strict
+ v hanging knee raise=shape=tuck; knee raise=shape=tuck; vertical knee raise=shape=tuck&support=pad; captain's chair knee raise=shape=tuck&support=pad; captain's chair leg raise=support=pad
+ a shape=tuck: skill-2 hfl-1 fatigue-1; support=pad: grip-5
+ as shape=tuck&support=pad: Captain's chair knee raise; shape=tuck: Hanging knee raise; support=pad: Captain's chair leg raise
+ c Curl your pelvis up, no swing.
+ h Hang from a bar. Raise your legs by tilting your hips. Lower slowly to a still hang.
+ ! Swinging to start each rep.
+Toes-to-bar | bodyweight | lab10 uab9 hfl9 lat5 grp6 | 6 5 5 5 1 5 7 | sho3 | ff! gy ca
+ g pullupbar
+ o style normal explosive
+ n toes to bar; t2b; ttb; kipping toes-to-bar
+ c Bring your toes all the way to the bar.
+ h Hang with shoulders active. Fold at the hips and push down on the bar. Touch and lower.
+ ! Bending the knees.
+Lying leg raise | bodyweight dumbbell* cable | lab10 uab6 hfl9 | 2 2 2 4 0 7 0 | low3 | gs bb cb
+ o support none flat incline; sides both alternating
+ n leg raise; lying leg lift; leg raises lying; decline bench leg raise; bench leg raise; leg wheel; straight leg raise; straight-leg raise
+ c Your lower back stays down.
+ h Lie flat with your legs up. Lower them as far as your back stays flat. Raise them again.
+ ! Letting the back arch.
+Flutter kick | bodyweight | lab10 hfl8 uab6 | 1 2 2 3 0 5 0 | low3 | cb sw gs-
+ l t
+ n flutter kicks; scissor kick; scissors; scissor kicks; leg scissors
+ c Legs low, small fast kicks.
+ h Lie on your back and press it flat. Lift your legs. Kick without touching the floor.
+ ! Arching the back.
+Ab wheel rollout | wheel barbell straps ball slider | uab10 lab8 dpc9 ser5 lat5 obl4 | 5 5 4 9 0 7 1 | low4 sho3 | bb gs! ca fs-
+ o shape knees full
+ n ab rollout; ab wheel; barbell ab rollout; rollout; trx rollout; suspension rollout; kneeling rollout; swiss ball rollout; black widow knee slides
+ v standing ab wheel rollout=shape=full; barbell rollout=equipment=barbell; trx roll out=equipment=straps
+ a shape=full: skill+3 fatigue+2
+ as shape=full: Standing ab rollout
+ c Hips and ribs move together.
+ h Kneel and brace. Roll out until your back wants to arch. Pull back with your abs.
+ ! Sagging at the bottom.
+Dragon flag | bodyweight | uab10 lab10 dpc8 lat5 gmx4 hfl4 | 8 6 5 7 1 4 2 | low4 sho3 | ca! bb-
+ g bench
+ o shape full tuck oneleg straddle
+ n dragon-flag; bruce lee raise
+ c Lower your whole body as one plank.
+ h Hold a bench behind your head. Lift onto your shoulders. Lower slowly without bending your hips.
+ ! Breaking at the hips.
+L-sit | bodyweight straps | hfl10 lab9 uab8 rfe6 tlt4 ltr4 lcp2 | 6 5 3 2 1 6 1 | wri3 sho2 | gy! ca! ff
+ l t
+ g parallettes
+ o shape full tuck oneleg straddle
+ n l sit hold; l hold; pike hold floor; parallette l-sit; chair l-sit
+ v tuck l-sit=shape=tuck; straddle l-sit=shape=straddle; pike hold=shape=full; ring l-sit=equipment=straps; foot supported l-sit=shape=oneleg
+ c Push the floor away, legs straight out.
+ h Sit between parallettes and press up. Lift your legs level. Lock your knees and hold.
+ ! Shrugging the shoulders.
+V-sit | bodyweight | hfl10 lab10 uab9 rfe6 tlt4 ltr4 | 9 7 4 2 1 3 1 | wri4 low2 | gy! ca!
+ l t
+ g parallettes
+ n v-sit hold; manna progression
+ c An L-sit with your legs above your hips.
+ h Start in a solid L-sit. Lean back slightly. Raise your legs as high as you can.
+ ! Trying it with tight hamstrings.
+@ twist rotate strength
+Russian twist | bodyweight plate* medball dumbbell* kettlebell* landmine | obl10 uab7 hfl4 lab4 | 2 3 2 4 0 7 0 | low3 | cb gs fs-
+ l r
+ o sides alternating
+ n medicine ball twist; seated twist; torso twist; russian twists; seated russian twist; ice cream maker; trunk rotation; standing torso twist
+ c Turn your ribs, not just your arms.
+ h Sit and lean back. Rotate your shoulders to one side. Pass through the middle and switch.
+ ! Rounding the lower back.
+Cable woodchop | cable band medball dumbbell* | obl10 dpc6 uab4 gmx3 ser3 | 3 4 2 4 2 6 1 | low2 | fs! cb gs re- sw
+ l r
+ u
+ o height high low mid; position standing halfkneeling
+ n woodchopper; wood chop; cable woodchoppers; front wood chop; reverse wood chop; trunk rotation with cable; cable rotation; core rotation; cable twist; lift and chop
+ v reverse woodchop=height=low; low-to-high woodchop=height=low; high-to-low woodchop=height=high; horizontal woodchop=height=mid; dumbbell woodchop=equipment=dumbbell
+ c Rotate through your hips.
+ h Stand side-on to the cable. Pull across your body. Return slowly.
+ ! Twisting only the lower back.
+Landmine rotation | landmine | obl10 dpc7 uab5 fd4 ser4 | 4 5 3 4 3 5 2 | low3 sho2 | fs cb gs
+ l wr
+ o sides alternating
+ n landmine 180; landmine twist; landmine rainbow
+ c Swing the bar end from hip to hip.
+ h Hold the bar end with both hands. Lower it to one hip. Bring it over and across.
+ ! Bending the arms to lift.
+Rotary torso machine | machine | obl10 dpc4 | 1 1 1 6 1 4 0 | low3 | bb- gs-
+ l wr
+ u
+ n torso rotation machine; seated corkscrew; oblique machine; trunk twist machine
+ c Hips still, rotate your ribs.
+ h Set a comfortable starting angle. Rotate smoothly. Return without letting the stack drop.
+ ! Loading heavy at end range.
+Side bend | dumbbell* cable* plate* barbell kettlebell* machine | obl10 les4 grp3 | 1 2 1 6 1 6 3 | low2 | gs bb- sm-
+ l wr
+ u
+ n dumbbell side bend; side bends on machine; side dumbbell trunk flexion; cable side bend; oblique side bend; suitcase side bend
+ c One weight, straight sideways.
+ h Hold a weight on one side. Bend toward it. Stand up using the other side.
+ ! Holding a weight in both hands.
+Side back extension | bodyweight plate* dumbbell* | obl10 gmd4 les5 | 3 3 2 5 2 3 0 | low3 | gs pl- fs
+ l wr
+ u
+ g ghd
+ n roman chair side bend; ghd side raise; oblique back extension; side hyperextension
+ c Side-on in the back extension, lift sideways.
+ h Set your hip on the pad. Lower sideways. Lift to a straight line.
+ ! Rotating forward.
+Windshield wiper | bodyweight | obl10 lab8 uab7 hfl6 grp5 lat4 | 7 6 4 6 1 4 6 | low4 sho3 | ca! gy cb
+ l r
+ o position lying standing; sides alternating
+ n windshield wipers; isometric wipers; lying windshield wiper
+ v hanging windshield wiper=position=standing
+ a position=lying: grip-0
+ as position=standing: Hanging windshield wiper
+ c Sweep your legs side to side under control.
+ h Lift your legs over your hips. Lower them to one side. Return and switch.
+ ! Dropping fast.
+Standing oblique crunch | bodyweight dumbbell* | obl10 hfl5 uab4 | 1 2 1 2 0 2 0 | - | gs-
+ l r
+ o sides alternating one
+ n trx obliques; standing knee to elbow; standing crossbody crunch
+ c Bring your knee and elbow together at your side.
+ h Stand tall with one arm up. Lift your knee and crunch sideways. Return slowly.
+ ! Leaning forward.
+Mountain climber | bodyweight slider | uab8 lab8 hfl8 dpc7 ser4 vas4 fd3 | 2 3 4 3 0 7 0 | wri3 | ff! cb gs ru-
+ l t
+ o sides alternating
+ n mountain climbers; running plank; spider climber; plank jacks; cross-body mountain climber
+ c Hips low, quick feet.
+ h Start in a high plank. Drive one knee forward. Switch quickly without bouncing your hips.
+ ! Piking the hips.
+Turkish get-up | kettlebell* dumbbell* sandbag barbell | obl8 dpc8 fd7 ser7 gmd6 gmx6 vas5 ext5 uab6 tlt3 | 8 8 6 5 1 6 5 | sho4 wri3 | ks! gs ff cb re
+ l wr
+ u
+ n tgu; turkish getup; get-up; kettlebell get-up
+ c Eyes on the bell until you are standing.
+ h Press the bell up lying down. Roll to your elbow, then hand. Sweep your leg, kneel and stand.
+ ! Rushing between positions.
+Kettlebell windmill | kettlebell* dumbbell* | obl10 gmd6 hml6 sd4 ext5 dpc5 | 6 7 3 8 1 4 3 | sho4 low3 | ks gs yo
+ l wr
+ u
+ n windmill; dumbbell windmill
+ c Hips push to the side, arm stays vertical.
+ h Press the bell overhead. Turn your feet away. Hinge sideways and reach for your foot.
+ ! Bending the loaded knee.
+Sit-out | bodyweight | obl9 dpc8 uab6 fd4 vas4 | 5 5 5 3 0 3 0 | wri2 | cb!
+ l r
+ o sides alternating
+ n sit outs; full sit outs; sit through; wrestler sit-out; kick through
+ c Turn from all fours and kick one leg through.
+ h Start in a bear position. Rotate and slide one leg under. Return and switch.
+ ! Landing hard on the hip.

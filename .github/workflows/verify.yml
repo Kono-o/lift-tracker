@@ -1,0 +1,39 @@
+name: Verify application
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PUBLIC_SUPABASE_URL: http://127.0.0.1:5199
+      PUBLIC_SUPABASE_ANON_KEY: fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test -- --maxWorkers=2
+        env:
+          TZ: America/New_York
+      - run: npm run test:db
+      - run: npm run test:scale
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run build
+      - run: node scripts/test-offline.mjs
+        env:
+          CHROME_PATH: /usr/bin/google-chrome

@@ -273,6 +273,73 @@ try {
 		assert.equal(median([]), null);
 	});
 
+	check('weight samples at the decimal tolerance boundary agree across a rolling window', () => {
+		const signal = new StableSignal(WEIGHT_RULE);
+		for (let i = 0; i < 20; i++) signal.push(i % 2 ? 75.15 : 75.10);
+		assert.equal(signal.seen, 20);
+		assert.equal(signal.agreeing.length, WEIGHT_RULE.window);
+		assert.equal(signal.locked, true);
+	});
+
+	check('a corrupt weight suspends weightless composition frames until a valid weight returns', () => {
+		const session = new ScaleSession();
+		for (let i = 0; i < 3; i++) session.handle(cfFrame(75));
+		session.handle(cfFrame(90, { corrupt: true }));
+		for (let i = 0; i < 4; i++) session.handle(beFrame(4800));
+		assert.equal(session.impedanceLocked, false);
+		session.handle(cfFrame(75));
+		for (let i = 0; i < 4; i++) session.handle(beFrame(4550));
+		assert.equal(session.peek().impedance.value, 455);
+	});
+
+	check('other weights cannot supply pulse or impedance to a locked weigh-in', () => {
+		const session = new ScaleSession();
+		for (let i = 0; i < 3; i++) session.handle(cfFrame(75));
+		for (let i = 0; i < 6; i++) {
+			session.handle(cfFrame(89, { heartRate: 90, impedanceRaw: 600 }));
+			session.handle(beFrame(4550));
+		}
+		assert.equal(session.completed, false);
+		assert.equal(session.peek().impedance.value, null);
+		const events = [];
+		for (let i = 0; i < 4; i++) events.push(...session.handle(cfFrame(75, { heartRate: 62, impedanceRaw: 500 })));
+		const reading = events.find((e) => e.kind === 'complete').reading;
+		assert.deepEqual([reading.weightKg, reading.heartRate, reading.impedanceOhms], [75, 62, 500]);
+	});
+
+	check('segment-only, truncated and ambiguous impedance never become whole-body values', () => {
+		assert.equal(protocol.parseScaleFrame(beFrame(4550).slice(0,11)),null);
+		assert.deepEqual(protocol.parseScaleFrame(beFrame(0,455)).impedance,[]);
+		const session = new ScaleSession();
+		for (let i=0;i<9;i++) session.handle(cfFrame(75,{impedanceRaw:6000}));
+		assert.equal(session.impedanceLocked,false);
+		assert.equal(protocol.parseScaleFrame(cfFrame(75,{heartRate:60,status:1})).heartRate,null);
+	});
+
+	check('a settling plateau must be confirmed by an agreeing final frame', () => {
+		const session = new ScaleSession();
+		for(let i=0;i<5;i++) session.handle(cfFrame(74, {status:1}));
+		assert.equal(session.weightLocked,false);
+		session.handle(cfFrame(75));
+		assert.equal(session.weightLocked,false);
+		for(let i=0;i<6;i++) session.handle(cfFrame(75));
+		assert.equal(session.peek().weightKg,75);
+		assert.equal(session.weightLocked,true);
+	});
+
+	check('weight locks cannot span a step-off or a long gap', () => {
+		const session = new ScaleSession();
+		for (const kg of [70,70,0,70,70]) session.handle(cfFrame(kg),100);
+		assert.equal(session.weightLocked,false);
+		session.handle(cfFrame(70),9000);
+		assert.equal(session.weightLocked,false);
+		session.handle(cfFrame(70),9100);
+		session.handle(cfFrame(70),9200);
+		const end = session.handle(beFrame(4900),20000).find(e=>e.kind==='complete');
+		assert.equal(end.reading.weightKg,70);
+		assert.equal(end.reading.impedanceOhms,null);
+	});
+
 	check('the weight locks before pulse or resistance are collected', () => {
 		const session = new ScaleSession();
 		const first = session.handle(cfFrame(80, { status: 1 }));
@@ -421,6 +488,24 @@ try {
 		client.dispose();
 		assert.equal(error, null);
 		assert.equal(reading.weightKg, 74.25);
+	});
+
+	await checkAsync('a BLE stack reusing the same notification buffer cannot rewrite prior samples', async () => {
+		const transport = new FakeTransport(async handlers => {
+			const bytes = cfFrame(71.25);
+			for (let i=0;i<3;i++) handlers.onFrame(new DataView(bytes.buffer));
+			handlers.onDisconnected();
+			bytes.set(cfFrame(99));
+			handlers.onFrame(bytes);
+			return fakeConnection();
+		});
+		const client = new BodyScaleClient(transport,FAST);
+		const seen = watch(client);
+		await client.start();
+		assert.equal(seen.readings.length,1);
+		assert.equal(seen.readings[0].weightKg,71.25);
+		assert.equal(seen.readings[0].finishedBy,'disconnect');
+		client.dispose();
 	});
 
 	await checkAsync('frames delivered during connect are buffered, saved once, and disconnected', async () => {
@@ -838,13 +923,12 @@ try {
 			subcutaneous_fat_pct: 14.6,
 			protein_pct: 16.6,
 			bmr_kcal: 1661,
-			body_age: 29,
 		};
 		for (const [key, value] of Object.entries(expected)) {
 			assert.equal(metricValueOf(derived, key), value, `${key}`);
 		}
 		// Every one of them came off the measured resistance.
-		for (const key of ['body_fat_pct', 'ffm_kg', 'body_water_pct', 'bone_mass_kg', 'muscle_mass_kg', 'protein_pct', 'bmr_kcal', 'body_age']) {
+		for (const key of ['body_fat_pct', 'ffm_kg', 'body_water_pct', 'bone_mass_kg', 'muscle_mass_kg', 'protein_pct', 'bmr_kcal']) {
 			assert.equal(metricTier(derived, key), 'bia', `${key} tier`);
 		}
 		// Visceral level never sees the resistance, so it cannot claim the tier.
@@ -870,7 +954,6 @@ try {
 		const bia = deriveReading({ ...base, resistanceOhms: 500 });
 		assert.equal(formatMetric('body_fat_pct', bia.bodyFatPct, 'metric'), '20.3%');
 		assert.equal(formatMetric('visceral_fat_level', bia.visceralFatLevel, 'metric'), '10');
-		assert.equal(formatMetric('body_age', bia.bodyAge, 'metric'), '29 yr');
 		assert.equal(formatMetric('tbw_l', bia.tbwL, 'metric'), '41.0 L');
 		assert.equal(formatMetric('impedance_ohms', 500, 'metric'), '500 Ω');
 		assert.equal(formatMetric('bmr_kcal', bia.bmrKcal, 'metric'), '1661 kcal');
@@ -906,14 +989,17 @@ try {
 		const client = readFileSync('src/lib/db.ts', 'utf8');
 
 		const tableColumns = (name) => {
-			const m = new RegExp(`create table ${name} \\(([\\s\\S]*?)\\n\\);`).exec(sql);
+			const m = new RegExp(`create table (?:if not exists )?${name} \\(([\\s\\S]*?)\\n\\);`).exec(sql);
 			if (!m) return null;
-			return new Set(
-				m[1]
+			// Newer columns are added further down, in the text of the migration that brought them.
+			const later = [...sql.matchAll(new RegExp(`alter table ${name} add column (?:if not exists )?(\\w+)`, 'g'))].map((found) => found[1]);
+			return new Set([
+				...m[1]
 					.split('\n')
 					.map((line) => line.trim().split(/\s+/)[0])
 					.filter((word) => /^\w+$/.test(word)),
-			);
+				...later,
+			]);
 		};
 
 		// A client keyword that the deployed function does not declare is a Postgres

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { siteOrigin } from '$lib/site';
+
   type Json = Record<string, any>;
   type Endpoint = { id: string; method: string; path: string; group: string; summary: string; about?: string; params: Json[]; body?: Json; returns?: Json; csv: boolean };
   const base = siteOrigin() + '/api/v2';
@@ -10,6 +11,7 @@
   let key = $state('');
   let language = $state<'curl' | 'JavaScript' | 'Python'>('curl');
   let copied = $state('');
+  let failedCopy = $state('');
   let output = $state<Record<string, { status: number; text: string }>>({});
   let running = $state('');
   let inputs = $state<Record<string, string>>({});
@@ -32,7 +34,7 @@
   onMount(load);
 
   /** The path with sensible values filled in, so an example runs as it stands. */
-  const SAMPLE: Record<string, string> = { date: 'latest', exercise: 'Bench press', routine: 'active', metric: 'Sleep', id: 'ID' };
+  const SAMPLE: Record<string, string> = { date: 'latest', exercise: 'Bench press', routine: 'active', metric: 'Sleep', id: 'ID', muscle: 'Chest', year: 'this' };
   const fill = (item: Endpoint) => item.path.replace(/\{(\w+)\}/g, (_, name) => encodeURIComponent(inputs[`${item.id}.${name}`]?.trim() || (name === 'date' && item.method !== 'GET' ? 'today' : SAMPLE[name] ?? name)));
   const query = (item: Endpoint) => {
     const search = new URLSearchParams(item.params.filter((param) => param.in === 'query').flatMap((param) => inputs[`${item.id}.${param.name}`]?.trim() ? [[param.name, inputs[`${item.id}.${param.name}`].trim()]] : []));
@@ -54,7 +56,7 @@
     } catch { output[item.id] = { status: 0, text: 'The request did not get through. Check your connection.' }; } finally { running = ''; }
   }
   async function copy(id: string, text: string) {
-    try { await navigator.clipboard.writeText(text); copied = id; } catch { copied = ''; }
+    try { await navigator.clipboard.writeText(text); copied = id; } catch { copied = ''; failedCopy = id; }
   }
   /** A schema as the JSON someone will actually see. */
   function outline(schema: Json | undefined, depth = 0): string {
@@ -85,29 +87,31 @@
 
 <svelte:head><title>API · Lift Tracker</title><meta name="description" content="Read and log your training from anywhere." /></svelte:head>
 {#snippet block(id: string, text: string)}
-  <div class="block"><pre>{text}</pre><button type="button" onclick={() => copy(id, text)}>{copied === id ? 'Copied' : 'Copy'}</button></div>
+  <div class="block"><pre>{text}</pre><button class="btn" type="button" onclick={() => copy(id, text)}>{copied === id ? 'Copied' : failedCopy === id ? 'Select it to copy' : 'Copy'}</button></div>
 {/snippet}
-<main><article>
-  <a href="/">← Lift Tracker</a>
+<main><article class="stack">
+  <a class="link" href="/">← Lift Tracker</a>
   <h1>Your training, anywhere</h1>
-  <p class="lead">One key gives a script, spreadsheet, calendar or assistant your workouts, and lets it log new ones. Exercises go by name, weights in kg or lb, dates as <code>today</code> or <code>-30d</code>.</p>
+  <p>One key gives a script, spreadsheet, calendar or assistant your workouts, and lets it log new ones. Exercises go by name, weights in kg or lb, dates as <code>today</code> or <code>-30d</code>.</p>
 
   <ol class="steps">
-    <li>In the app, open Settings, then API access, and create a key.</li>
+    <li>In the app, open <a href="/#/you/api">You, then API keys</a>, and create a key.</li>
     <li>Paste it here to fill in every example below. It stays in this tab.
       <input type="password" bind:value={key} placeholder="lt_…" aria-label="API key" autocomplete="off" spellcheck="false" /></li>
     <li>Make a request.</li>
   </ol>
-  <div class="tabs" role="group" aria-label="Example language">{#each ['curl', 'JavaScript', 'Python'] as const as item}<button type="button" aria-pressed={language === item} onclick={() => language = item}>{item}</button>{/each}</div>
+  <div class="join" role="group" aria-label="Example language">{#each ['curl', 'JavaScript', 'Python'] as const as item}<button class="btn" type="button" aria-pressed={language === item} onclick={() => language = item}>{item}</button>{/each}</div>
   {@render block('first', code({ method: 'GET' }, base + '/today'))}
   {@render block('log', code({ method: 'POST', body: { example: { exercises: [{ exercise: 'Bench press', sets: '3x8@60' }, { exercise: 'Plank', sets: '3x45s' }] } } }, base + '/workouts'))}
 
-  <h2>Ready to paste</h2>
-  {#each recipes as recipe (recipe.title)}
-    <details><summary>{recipe.title}</summary><p>{recipe.text}</p>{@render block(recipe.title, recipe.code)}</details>
-  {/each}
+  <nav class="row wrap" aria-label="On this page"><a class="link" href="#recipes">Ready to paste</a><a class="link" href="#behaviour">How it behaves</a><a class="link" href="#endpoints">Endpoints</a></nav>
 
-  <h2>How it behaves</h2>
+  <h2 id="recipes">Ready to paste</h2>
+  <div class="list">{#each recipes as recipe (recipe.title)}
+    <details><summary>{recipe.title}</summary><p>{recipe.text}</p>{@render block(recipe.title, recipe.code)}</details>
+  {/each}</div>
+
+  <h2 id="behaviour">How it behaves</h2>
   <dl>
     <div><dt>Answers</dt><dd>Always <code>{'{"data": …, "units": "kg"}'}</code>. Lists add <code>next</code>, the full address of the next page, or null. <code>limit=all</code> returns everything.</dd></div>
     <div><dt>Weights</dt><dd>Kilograms unless you add <code>?units=lb</code>, which covers what you send and what you get. <code>"135 lb"</code> also works as a value, and <code>weight_lb</code> as a field.</dd></div>
@@ -124,13 +128,13 @@
     <div><dt>Tools</dt><dd><a href={base + '/openapi.json'} target="_blank" rel="noreferrer">OpenAPI 3.1 file</a> for Postman, code generators and custom GPTs. Browser requests are allowed from any site.</dd></div>
   </dl>
 
-  <h2>Endpoints</h2>
+  <h2 id="endpoints">Endpoints</h2>
   <p>Addresses start with <code>{base}</code>. With a key above, the GET ones run right here.</p>
-  {#if failed}<p role="alert">The endpoint list could not be loaded. <button type="button" onclick={load}>Try again</button></p>
+  {#if failed}<p class="error" role="alert">The endpoint list could not be loaded. <button class="btn" type="button" onclick={load}>Try again</button></p>
   {:else if !spec}<p role="status">Loading endpoints…</p>{/if}
   {#each groups as group (group.name)}
     <h3>{group.name}</h3>
-    {#each group.items as item (item.id)}
+    <div class="list">{#each group.items as item (item.id)}
       <details class="endpoint">
         <summary><b class={item.method}>{item.method}</b><code>{item.path}</code><span>{item.summary}</span></summary>
         {#if item.about}<p>{item.about}</p>{/if}
@@ -142,24 +146,41 @@
           {/each}</div>
         {/if}
         {@render block(item.id, code(item, base + fill(item) + query(item)))}
-        {#if item.method === 'GET'}<button type="button" class="run" disabled={shown === 'YOUR_KEY' || !!running} onclick={() => run(item)}>{running === item.id ? 'Running…' : shown === 'YOUR_KEY' ? 'Add a key above to run this' : 'Run'}</button>{/if}
+        {#if item.method === 'GET'}<button type="button" class="btn solid run" disabled={shown === 'YOUR_KEY' || !!running} onclick={() => run(item)}>{running === item.id ? 'Running…' : shown === 'YOUR_KEY' ? 'Add a key above to run this' : 'Run'}</button>{/if}
         {#if output[item.id]}<p role="status">{output[item.id].status ? `Status ${output[item.id].status}` : 'No answer'}</p><pre class="output">{output[item.id].text.slice(0, 20000)}</pre>{/if}
         {#if item.returns?.properties?.data}<details class="returns"><summary>What comes back</summary><pre>{outline(item.returns.properties.data)}</pre></details>{/if}
       </details>
-    {/each}
+    {/each}</div>
   {/each}
-  <p class="old">The first version at <code>/api/v1</code> still answers signed-in sessions and will not change.</p>
+  <p class="small">The first version at <code>/api/v1</code> still answers signed-in sessions and will not change.</p>
 </article></main>
 
 <style>
-  main{height:100dvh;overflow:auto;background:var(--app-canvas);color:var(--app-fg-secondary-strong);line-height:1.6;font-size:15px;user-select:text}article{max-width:50rem;margin:auto;padding:clamp(20px,6vw,64px) 20px 100px}
-  a{color:var(--app-fg-primary);text-decoration:underline;text-underline-offset:3px}h1,h2,h3{color:var(--app-fg-primary);letter-spacing:-.025em;font-weight:600;line-height:1.15;text-wrap:balance}h1{font-size:clamp(2rem,6vw,3.2rem);margin:2rem 0 .75rem}h2{font-size:1.5rem;margin:3.25rem 0 .75rem}h3{font-size:1.05rem;margin:2rem 0 .5rem}
-  p{margin:.75rem 0;overflow-wrap:anywhere}.lead{font-size:1.1rem;max-width:42rem}code,pre{font-family:var(--font-mono);font-size:.87em}code{color:var(--app-fg-primary);overflow-wrap:anywhere}
-  .steps{margin:1.5rem 0;padding-left:1.3rem;list-style:decimal;display:grid;gap:.6rem}input,select{display:block;width:100%;min-height:44px;margin-top:6px;padding:0 12px;border:1px solid var(--app-outline-strong);border-radius:var(--app-radius-control);background:var(--app-surface-1);color:var(--app-fg-primary);font-size:16px}
-  button{min-height:44px;padding:0 14px;border:1px solid var(--app-outline-strong);border-radius:var(--app-radius-control);font-size:14px;font-weight:550;color:var(--app-fg-primary)}button:hover:enabled{background:var(--app-surface-3)}button:disabled{opacity:.6}.tabs{display:flex;gap:6px;flex-wrap:wrap}[aria-pressed=true]{background:var(--app-fg-primary);color:var(--app-canvas)}[aria-pressed=true]:hover{background:var(--app-fg-secondary-strong)}
-  .block{position:relative;margin:10px 0}pre{padding:16px;background:var(--app-surface-1);border:1px solid var(--app-outline);border-radius:var(--app-radius-card);overflow:auto;line-height:1.6;font-size:13px;color:var(--app-fg-primary)}.block pre{padding-right:92px;white-space:pre-wrap;overflow-wrap:anywhere}.block button{position:absolute;top:8px;right:8px;min-height:36px;padding:0 12px;font-size:13px;background:var(--app-surface-2)}.output{max-height:26rem}
-  details{border-top:1px solid var(--app-outline)}details:last-of-type{border-bottom:1px solid var(--app-outline)}summary{display:flex;align-items:center;min-height:52px;gap:12px;cursor:pointer;color:var(--app-fg-primary);font-weight:550}summary:hover{background:var(--app-surface-1)}summary::-webkit-details-marker{display:none}details[open]{padding-bottom:16px}
-  .endpoint>summary{flex-wrap:wrap;gap:2px 12px;padding:8px 0}.endpoint summary b{width:58px;font:700 12px var(--font-mono);color:var(--app-fg-secondary)}.endpoint summary span{flex:1 1 15rem;font-weight:400;color:var(--app-fg-secondary-strong)}.endpoint b.GET{color:#71dca5}.returns{border:0!important}.returns summary{min-height:44px;font-size:14px;color:var(--app-fg-secondary-strong)}
-  .params{display:grid;gap:12px;margin:12px 0}.params label{font-size:14px}dl div{display:grid;grid-template-columns:7rem 1fr;gap:4px 16px;padding:.8rem 0;border-top:1px solid var(--app-outline)}dt{color:var(--app-fg-primary);font-weight:550}.old{margin-top:3rem;color:var(--app-fg-secondary)}
-  @media(max-width:560px){dl div{grid-template-columns:1fr}.endpoint summary span{flex-basis:100%}}
+  article { max-width: 832px; margin: auto; padding: 24px 16px 80px; }
+  @media (min-width: 900px) { article { padding: 40px 32px 96px; } }
+  h2 { font-size: 1.3rem; margin-top: 28px; scroll-margin-top: 16px; }
+  h3 { margin-top: 16px; }
+  nav { gap: 0 20px; }
+  .steps input { margin-top: 6px; }
+  .block { position: relative; }
+  pre { padding: 12px; border: var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .block pre { padding-bottom: 56px; }
+  .block .btn { position: absolute; right: 0; bottom: 0; }
+  .output { max-height: 416px; margin-top: 8px; }
+  code { overflow-wrap: anywhere; }
+  summary { display: flex; align-items: center; gap: 4px 12px; min-height: 52px; padding: 8px 0; font-weight: 600; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: '+'; flex: none; width: 16px; font-weight: 700; }
+  details[open] > summary::before { content: '−'; }
+  details[open] { padding-bottom: 16px; }
+  details > p { margin-bottom: 8px; }
+  .endpoint > summary { flex-wrap: wrap; }
+  .endpoint > summary > span { flex: 1 1 240px; font-weight: 400; }
+  .endpoint > summary > b { width: 56px; font-size: .8rem; }
+  .params { display: grid; gap: 12px; margin: 12px 0; }
+  .params input, .params select { margin-top: 4px; }
+  .run { margin-top: 8px; }
+  dl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: var(--line); }
+  dl dt { font-weight: 600; }
+  @media (max-width: 560px) { dl > div { grid-template-columns: minmax(0, 1fr); } .endpoint > summary > span { flex-basis: 100%; } }
 </style>

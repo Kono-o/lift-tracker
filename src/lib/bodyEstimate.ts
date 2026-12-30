@@ -6,14 +6,11 @@
  *   OneByoneNewLib.kt   — the foot-to-foot scale family (Cult CS-BF01 is one)
  *   OneByoneLib.kt      — its older sibling, kept for the activity coefficients
  *   Wla25BodyComposition.kt — the 8-electrode vendor library, whose scalar
- *                             relations (bone, subcutaneous, protein, visceral,
- *                             metabolic age) need only fat-free mass, not the
+ *                             relations (bone, subcutaneous, protein, visceral) need only fat-free mass, not the
  *                             ten impedances its fat regression wants.
  *
- * These are the equations the scales' own firmware uses, so the numbers here
- * match what the display on the device says. They are still population
- * regressions over weight/height/age/sex plus one resistance reading: ±4
- * percentage points on body fat is normal. Trends, not truth, not medical advice.
+ * These are estimates. Firmware implementations differ and individual
+ * errors can be substantial, especially with changes in hydration.
  *
  * Everything below is pure arithmetic. Which equation gets used, and what that
  * makes a measurement versus an estimate, is `bodyComp.ts`.
@@ -22,7 +19,6 @@
 import type { Sex } from "./bodyComp";
 
 /** A resting pulse is not enough to run the foot-to-foot equations on a child. */
-const MIN_ADULT_AGE_YEARS = 10;
 
 /** The published validity window for these equations' resistance input. */
 export const BIA_OHMS_MIN = 150;
@@ -182,24 +178,6 @@ export function bmrKatch(ffmKg: number): number {
 	return clamp(370 + 21.6 * ffmKg, 800, 4000);
 }
 
-/**
- * Metabolic ("body") age: chronological age nudged by the body-fat band. The
- * offsets skip zero, and the female band singles out 45–46 % as neutral — both are
- * the vendor library's real behaviour, not transcription slips.
- */
-export function bodyAgeYears(ageYears: number, bodyFatPct: number, sex: Sex): number | null {
-	const age = Math.round(ageYears);
-	if (age < MIN_ADULT_AGE_YEARS) return null;
-	const bands: Array<[number, number]> =
-		sex === "male"
-			? [[14, -3], [19, -2], [24, -1], [27, 1], [30, 2], [33, 3], [36, 4]]
-			: [[24, -3], [28, -2], [32, -1], [35, 1], [38, 2], [42, 3], [45, 4], [46, 0]];
-	for (const [upper, delta] of bands) {
-		if (bodyFatPct < upper) return age + delta;
-	}
-	return age + 5;
-}
-
 /** The equations only hold inside their published inputs. */
 export function isPlausibleBia(
 	weightKg: number,
@@ -215,7 +193,7 @@ export function isPlausibleBia(
 		heightCm >= 80 &&
 		heightCm <= 250 &&
 		Number.isFinite(ageYears) &&
-		ageYears >= MIN_ADULT_AGE_YEARS &&
+		ageYears >= 18 &&
 		ageYears <= 120 &&
 		Number.isFinite(resistanceOhms) &&
 		resistanceOhms >= BIA_OHMS_MIN &&

@@ -39,14 +39,21 @@ export function addDays(dateStr: string, days: number): string {
 	return toDateStr(d);
 }
 
+/** Days since 1970 of a calendar date, kept because the same few hundred dates are compared many thousand times. */
+const numbers = new Map<string, number | null>();
+function dayNumber(value: string): number | null {
+	let n = numbers.get(value);
+	if (n === undefined) {
+		const d = parseDateStr(value);
+		if (numbers.size > 20_000) numbers.clear();
+		numbers.set(value, n = d ? Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000) : null);
+	}
+	return n;
+}
 /** Whole calendar days from `a` to `b` (b - a). */
 export function daysBetween(a: string, b: string): number {
-	const da = parseDateStr(a);
-	const db = parseDateStr(b);
-	if (!da || !db) return 0;
-	const utcA = Date.UTC(da.getFullYear(), da.getMonth(), da.getDate());
-	const utcB = Date.UTC(db.getFullYear(), db.getMonth(), db.getDate());
-	return Math.round((utcB - utcA) / 86_400_000);
+	const from = dayNumber(a), to = dayNumber(b);
+	return from == null || to == null ? 0 : to - from;
 }
 
 /** ISO-8601 week number (1–53) for the given local calendar date. */

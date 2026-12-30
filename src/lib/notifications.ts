@@ -7,6 +7,7 @@ let channelReady = false;
 
 const REST_NOTIFICATION_ID = 4100;
 const REMINDER_ID_BASE = 4200;
+const COACH_ID_BASE = 4310, COACH_MAX = 60;
 
 function isNative(): boolean {
   return Capacitor.isNativePlatform();
@@ -38,6 +39,14 @@ async function ensureChannels(): Promise<LocalNotificationsModule | null> {
       importance: 3,
       visibility: 1,
       vibration: true,
+    });
+    await mod.LocalNotifications.createChannel({
+      id: 'lift-coach',
+      name: 'Coaching',
+      description: 'Missed workouts, weekly review, deloads and goals. At most one a day unless you choose more',
+      importance: 3,
+      visibility: 1,
+      vibration: false,
     });
     channelReady = true;
   } catch {
@@ -201,4 +210,28 @@ async function replaceReminders(schedule: Reminder[]): Promise<boolean> {
 
 export function notificationsAvailable(): boolean {
   return isNative();
+}
+
+let coachQueue = Promise.resolve();
+let coachPlan = '';
+/**
+ * Replace what the coach has scheduled. Android delivers it with the app closed. Never asks for
+ * permission: without it nothing is scheduled.
+ */
+export function syncCoachNudges(plan: { at: string; title: string; body: string }[]): Promise<void> {
+  const rows = plan.slice(0, COACH_MAX), key = JSON.stringify(rows);
+  if (!isNative() || key === coachPlan) return Promise.resolve();
+  coachPlan = key;
+  coachQueue = coachQueue.then(async () => {
+    const mod = await ensureChannels();
+    if (!mod || key !== coachPlan) return;
+    await mod.LocalNotifications.cancel({notifications:Array.from({length:COACH_MAX},(_,i)=>({id:COACH_ID_BASE+i}))});
+    if (!rows.length) return;
+    if ((await mod.LocalNotifications.checkPermissions()).display !== 'granted') { coachPlan = ''; return; }
+    await mod.LocalNotifications.schedule({notifications:rows.flatMap(({at,title,body},i)=>{
+      const date = new Date(at);
+      return date.getTime() > Date.now() ? [{id:COACH_ID_BASE+i,title,body,channelId:'lift-coach',smallIcon:'ic_workout',schedule:{at:date,allowWhileIdle:true}}] : [];
+    })});
+  }).catch(() => { coachPlan = ''; });
+  return coachQueue;
 }

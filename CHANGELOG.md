@@ -2,11 +2,53 @@
 
 All notable changes to Lift Tracker are documented here.
 
-## Unreleased
+## [1.0.18] - 2026-12-30
 
-Apply `20261225000000_set_detail_and_records.sql` and `20261226000000_api_access.sql` to use everything below. Older databases keep working with the new parts hidden.
+Apply `20261225000000_set_detail_and_records.sql`, `20261226000000_api_access.sql`, `20261229000000_exercise_catalog.sql`, `20261230000000_training_intelligence.sql`, `20261231000000_sessions_and_discipline.sql` and `20270101000000_smart_coach.sql` to use everything below. Older databases keep working with the new parts hidden.
 
 ### New
+- A redesigned workout logger with a set counter and one-tap shortcuts to log another lift next.
+- Redesigned Today, Plan, Progress and You screens with an AMOLED palette, blue accents, clearer typography and layouts for phone and desktop.
+- Questions after sign-up lead to a first routine and start times. All of them can be skipped.
+- Screens for everything the coach does: briefing, debrief, questions, check-ins, readiness, sleep, blocks, goals, targets, discipline, forecasts, charts and its rules.
+- A calendar for any month and year, and a history you can search.
+- See which muscles are short of sets on a body map.
+- A coach at your side. Before a workout: loads, warm-ups, last time and bests within reach. Between sets: the next load, how long to rest and when to stop. After: what each lift was worth and the next step. The advice line of an exercise already uses it.
+- One next step at any time, from a first goal to lights out, and at most three questions, the ones whose answers help most.
+- A first routine made from your goal, level, days, time, equipment and sore joints, and a careful first load for lifts you have never done.
+- Estimated strength follows every set, with a range. Bad days, mistyped loads and sets without a rating no longer throw it off.
+- Pull-ups, dips and push-ups count your body weight, so they have a real max, forecasts and planned loads.
+- Muscle recovery in hours, with runs and other sports, unfamiliar work and your own pace counted in. Readiness learns which signals mean something for you.
+- Records the time of every set, and so your rest. Also what hurt, how much you enjoyed a workout, and eleven daily marks such as caffeine, motivation and protein. Each is compared with your strong days.
+- Weight, waist, body fat and strength read together: gaining muscle, gaining fat or losing it.
+- Early signs of too much training, taken from several signals at once.
+- Nine more API endpoints: `/next`, `/questions`, `/brief`, a debrief, the next set, a starting load, a routine designer, `/body/change` and `/marks`. `PATCH /me` takes your gym's equipment.
+- Several sessions a day, up to nine. A planned second workout comes up after the first. Runs and walks the phone notices count for planned ones.
+- Target start times, for every workout, a weekday or one date. Each session knows how late it was, with reminders before and when you are running late.
+- Discipline score from 0 to 100: showing up, starting on time, finishing the plan and daily habits, with what lowered it.
+- Sleep from phone use, for nights nothing measured. Off until you allow usage access. Sleep debt, regularity and a bedtime counted back from your alarm.
+- Readiness uses sleep debt, takes a week of heart rate variability instead of one morning, and says how much a short night usually costs.
+- Your own rep curve per lift, how well you judge reps in reserve, the weekly sets that worked best for you, and what goes with strong days.
+- A check of your own data: what is missing, stuck or left out, with the fix.
+- Lift profiles, habits, comparing two spans of time, a year in review, and percentiles among competitive lifters.
+- 55 coach settings with ranges, explanations and five presets.
+- The rules follow current research, listed with sources in docs/SCIENCE.md.
+- Goals: what you train for, your level, muscles to focus on, joints to protect, target lifts and dates.
+- Routine check: a score against your goal, what to improve and why, and a better version you can apply. Rewrite a routine for a hotel gym or a sore joint.
+- Training blocks: weeks that build up, back off and peak, with sets, reps, loads and effort for every session. Repeat a week, deload early or skip a deload.
+- Readiness, muscle recovery, forecasts, reasons a lift is stuck, insights, a weekly review and data for more than 20 charts.
+- Steps, distance, floors, sleep and pulse from Android with the app closed, sent to your account.
+- Notifications for missed workouts, streaks, deloads, goals and the weekly review, at most one a day by default. Step goal notifications come on top of that.
+- Finished workouts can be written to Health Connect.
+- More than 60 API endpoints for all of this.
+- A new exercise catalog: 413 exercises and 2,943 variations with standard names. Machine and bench preacher curl are now one exercise with a choice, and each choice keeps its own weights and records.
+- Search by any common name, muscle, sport or equipment. Tell it your equipment and it hides what you cannot do. Star exercises to keep them close.
+- Every exercise shows what it trains from 0 to 10, stress on each joint, steps, the common mistake, easier and harder steps, and swaps with the reason.
+- 27 muscles in place of 15. A set counts toward each muscle by its score, so weekly sets per muscle will differ from before.
+- Timed sets can hold a weight and a distance, with records for both.
+- Assisted pull-ups, chin-ups and dips count the right way round: less help is the record and the next step.
+- Label a setup, such as a hotel gym, to keep its weights apart.
+- API: `/movements` filters by muscle, equipment and sport, and exercises carry `catalog_key`, `setup` and `distance`.
 - Log a load, reps in reserve and a type for each set. Add sets, notes and rep ranges.
 - Swap a movement, shorten a session or add an exercise for today only.
 - Progress by week, muscle and lift, with estimated 1RM, separate records for weight, reps and volume, and a plate calculator.
@@ -15,15 +57,27 @@ Apply `20261225000000_set_detail_and_records.sql` and `20261226000000_api_access
 - API v2 with personal keys: workouts by exercise name, CSV and calendar links, webhooks, a change feed, an endpoint for AI assistants, and a guide at `/api` that runs requests.
 
 ### Reliability
+- Creating or importing a routine again after a lost connection no longer makes a second copy.
+- When the coach cannot load, the screen says why and offers to try again.
+- Opening the app reads your history in about a seventh of the size, then only what changed. Old detail is tidied every night, and unused indexes are gone.
 - Finishing a workout works without a connection. It is stored first and sent once.
-- The app opens on saved data after 1.5 seconds on a slow connection and at once with none. It used to wait for every retry.
+- With a workout running, the app opens after 1.5 seconds on a slow connection and at once with none. It used to wait for every retry.
 - An expired sign-in no longer shows the sign-in screen when there is no connection.
 - Requests that lost their token are stopped, so an account can no longer look empty.
 - The website opens offline after the first visit.
 - A drawing error shows a recovery screen instead of a blank page.
 - Deleting an account that owns routines works directly in the database too.
 
+### Changed
+- Light or dark follows your device.
+- Dates follow your device's language.
+- Everything lives in your account. Copies on the device are gone, except for a workout that is running or not sent yet. Without one, opening the app needs a connection.
+- API: a workout with another name on the same day becomes the next session instead of answering 409.
+- Exercise names keep the capitals you type.
+
 ### Removed
+- Program lab, including the draft without an account. **Plan** does the same work.
+- The OLED theme, animations, and holding or swiping to log and erase. Everything has a visible button.
 - The paper and dot-matrix redesign.
 
 ## [0.0.1] - 2026-12-19

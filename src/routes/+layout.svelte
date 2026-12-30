@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import './layout.css';
-	import Failure from '$lib/components/Failure.svelte';
+	import '../app.css';
+	import Failure from '$lib/ui/Failure.svelte';
 	import { initNativeShell, isNativeApp } from '$lib/native';
 	import { installTapHaptics } from '$lib/haptics';
 
@@ -20,7 +20,7 @@
 	<title>Lift Tracker</title>
 	<meta name="description" content="Track workouts, routines, and logs" />
 </svelte:head>
-<svelte:boundary onerror={(error) => console.error('[app]', error)}>
+<svelte:boundary onerror={(error: unknown) => console.error('[app]', error)}>
 	{@render children()}
 	{#snippet failed()}<Failure message="Something went wrong." />{/snippet}
 </svelte:boundary>

@@ -1,0 +1,330 @@
+@ clean olympic power wr
+Clean | barbell dumbbell@.38 | gmx10 hml7 vas9 utr9 les7 ues7 mtr5 rfe5 dpc5 brc3 fd4 | 9 8 9 5 3 5 6 | low5 kne4 wri5 | wl! ff! fs
+ o range full raised
+ n squat clean; full clean; clean lift
+ v hang clean=range=raised; hang squat clean=range=raised
+ as range=raised: Hang clean
+ c Pull tall, then drop under the bar with high elbows.
+ h Lift the bar smoothly past your knees. Extend hard and shrug. Pull yourself into a front squat.
+ ! Pulling with the arms too early.
+Power clean | barbell dumbbell@.38 axle sandbag | gmx10 hml7 vas7 utr9 les7 ues6 mtr5 fd4 brc3 | 8 7 8 4 2 7 6 | low5 wri5 kne3 | wl fs! ff! gs cb sm-
+ o range full raised
+ n dumbbell power clean; power cleans
+ v hang power clean=range=raised; dumbbell hang power clean=equipment=dumbbell&range=raised
+ as range=raised: Hang power clean
+ c Jump and shrug, catch with high elbows.
+ h Pull the bar past your knees. Jump and shrug. Catch it standing tall with bent knees.
+ ! Swinging the bar away from your body.
+Snatch | barbell | gmx10 hml7 vas9 utr9 mtr6 les7 ues7 ser5 sd4 ext4 dpc6 add5 | 10 9 9 6 3 4 7 | sho6 low5 kne4 wri4 | wl! ff!
+ o range full raised
+ n squat snatch; full snatch; olympic snatch
+ v hang snatch=range=raised
+ as range=raised: Hang snatch
+ c Wide grip, one pull to overhead.
+ h Keep the bar close as you stand. Extend hard. Pull under and catch it overhead in a squat.
+ ! Letting the bar loop forward.
+Power snatch | barbell dumbbell* kettlebell* | gmx10 hml7 vas7 utr9 mtr6 les7 ues6 sd5 fd4 ext3 | 8 8 8 4 2 6 6 | sho5 low5 | wl ff! fs ks-
+ o range full raised; sides both one alternating
+ n one-arm dumbbell snatch; muscle snatch
+ v dumbbell snatch=equipment=dumbbell&sides=alternating; hang power snatch=range=raised
+ no equipment=dumbbell,kettlebell&sides=both
+ as equipment=dumbbell&sides=alternating: Dumbbell snatch; range=raised: Hang power snatch
+ c Pull it overhead and catch it standing.
+ h Drive through your legs. Keep the weight close. Punch up and catch with soft knees.
+ ! Pressing it out at the top.
+Kettlebell snatch | kettlebell* | gmx10 hml8 les6 utr7 sd6 fd5 ues5 grp7 ext4 dpc5 | 7 6 8 5 0 5 8 | sho4 low4 | ks! ff gs
+ u
+ n kb snatch; kettlebell snatches
+ c One motion from swing to lockout.
+ h Swing the bell back. Snap your hips and pull it close. Punch through at the top.
+ ! Letting the bell flip onto your forearm.
+Kettlebell clean | kettlebell* | gmx10 hml7 les5 utr6 brc4 grp6 ues4 dpc4 | 5 5 6 4 0 6 6 | low3 wri3 | ks! ff gs cb
+ o sides one both alternating
+ n kb clean; double kettlebell clean
+ c Zip the bell up your body.
+ h Swing the bell back. Drive your hips and keep your elbow close. Catch it softly at your shoulder.
+ ! Curling the bell up.
+Clean and jerk | barbell kettlebell dumbbell | gmx10 vas9 hml7 utr9 fd8 les7 ues7 tlt6 rfe5 dpc6 mtr5 | 10 9 10 5 3 5 6 | sho6 low5 kne5 wri5 | wl! ks! ff!
+ n clean & jerk; long cycle; kettlebell long cycle; c&j
+ c Two lifts. Reset between them.
+ h Clean the bar to your shoulders. Settle and dip. Drive it overhead and stand tall.
+ ! Rushing the jerk before you are steady.
+Clean and press | barbell dumbbell@.38 kettlebell@.36 log axle sandbag keg | fd9 gmx8 hml6 utr8 vas6 tlt7 sd6 les6 ues6 dpc5 mtr4 | 7 7 9 4 2 6 6 | sho5 low5 wri4 | sm! ks! ff gs cb
+ o sides both one alternating
+ n barbell clean and press; double kettlebell clean and press; log clean and press; kettlebell clean and press; continental and press
+ c Clean it, set your feet, press it.
+ h Bring the weight to your shoulders. Brace. Press overhead and lower in two steps.
+ ! Leaning back on the press.
+Push jerk | barbell dumbbell@.38 kettlebell@.36 | fd10 vas8 tlt7 sd6 utr6 gmx6 ser5 dpc5 rfe4 | 8 8 8 3 3 4 3 | sho6 wri4 kne3 | wl! ff! ks!
+ o sides both one
+ n power jerk; jerk; jerk ol; kettlebell jerk
+ c Dip, drive, and drop under with locked arms.
+ h Dip straight down. Drive hard. Push yourself under and catch with bent knees.
+ ! Pressing it out slowly.
+Split jerk | barbell | fd10 vas8 tlt7 sd6 utr6 gmx7 ser5 dpc6 rfe4 gmd4 | 9 9 8 4 3 4 3 | sho6 wri4 kne4 | wl! ff
+ n split jerks
+ c Dip, drive, and split your feet.
+ h Dip and drive. Land with one foot forward and one back. Recover front foot first.
+ ! Splitting too narrow.
+Clean pull | barbell | gmx10 hml7 vas8 utr9 les7 ues7 mtr5 grp6 lat4 | 7 6 8 5 3 4 7 | low6 | wl! gs fs
+ o range full raised deficit
+ n clean high pull; clean deadlift; clean pulls
+ c The start of a clean with a hard finish.
+ h Lift smoothly to your knees. Accelerate and extend. Shrug with straight arms.
+ ! Bending the arms early.
+Snatch pull | barbell | gmx10 hml7 vas8 utr9 mtr7 les7 ues7 grp7 lat5 rd3 | 7 6 8 6 3 3 8 | low6 | wl!
+ o range full raised deficit
+ n snatch high pull; snatch pulls; snatch deadlift
+ c Snatch grip, extend hard, arms stay long.
+ h Set your wide grip and chest. Lift smoothly past the knees. Extend and shrug.
+ ! Letting the bar drift forward.
+High pull | barbell kettlebell* dumbbell | utr10 gmx8 sd7 hml5 mtr6 vas5 brc4 les4 rd4 | 6 6 7 4 2 5 6 | sho5 low4 | wl ff ks- cb
+ o range raised full; sides both one
+ n kettlebell sumo high pull; sumo deadlift high pull; sdhp; dumbbell high pull; hang high pull; explosive high pull
+ c Drive with your hips, elbows high.
+ h Start at mid-thigh. Jump the bar up. Pull your elbows high and outside.
+ ! Lifting with the arms only.
+Snatch balance | barbell | vas9 gmx7 ser6 sd6 utr6 dpc7 add6 fd5 | 9 9 6 6 3 2 3 | sho6 kne4 | wl!
+ n drop snatch; heaving snatch balance; pressing snatch balance
+ c Drop fast and push up into the bar.
+ h Hold the bar on your back with a snatch grip. Dip slightly. Drop into an overhead squat.
+ ! Pressing the bar up instead of dropping under.
+Thruster | barbell dumbbell@.38 kettlebell@.36 sandbag landmine | vas10 fd9 gmx7 tlt7 rfe5 sd5 utr4 dpc5 add4 ues4 | 6 6 9 5 2 6 3 | kne4 sho4 wri4 | ff! gs cb
+ o sides both one
+ n dumbbell thruster; squat to press; landmine squat to press; front squat to press; wall ball thruster; cluster
+ c Front squat straight into a press.
+ h Hold the weight at your shoulders. Squat deep. Drive up and press in one motion.
+ ! Pausing between the squat and press.
+Devil's press | dumbbell kettlebell | fd8 gmx9 hml6 mcp6 vas6 utr6 tlt6 uab5 les5 sd5 | 6 6 10 4 0 4 4 | low4 sho4 | ff!
+ n devils press; burpee dumbbell snatch; man maker
+ c Burpee on the dumbbells, then swing them overhead.
+ h Drop to the floor over the weights. Jump your feet in. Swing them between your legs and overhead.
+ ! Rounding your back on the swing.
+Landmine clean and press | landmine | fd8 gmx8 vas6 obl5 tlt5 ucp5 hml4 dpc5 | 5 6 7 4 3 3 3 | sho3 low3 | fs cb ff
+ o sides one both alternating
+ n landmine power clean; landmine clean; single-arm landmine clean and jerk
+ c Drive from your hips, finish with a press.
+ h Start with the bar end by your knees. Pull it to your shoulder. Press up and forward.
+ ! Twisting under load.
+@ carry carry strength wdt
+Farmer carry | dumbbell kettlebell trapbar axle | grp10 utr8 dpc7 obl6 ues4 gmd5 gas4 | 2 4 6 3 1 8 10 | low2 | sm! gs ff! cl cb fs bb-
+ n farmers walk; farmer's walk; farmers carry; dumbbell farmer's carry; loaded carry; farmer walk
+ c Tall posture, short quick steps.
+ h Pick up the weights with a flat back. Walk tall. Set them down with control.
+ ! Leaning or shrugging.
+Suitcase carry | dumbbell* kettlebell* barbell | obl10 dpc8 grp9 utr5 gmd6 | 3 5 4 3 1 6 9 | low2 | gs! re sm cb fs
+ u
+ n one-arm farmer carry; single-arm carry; suitcase walk
+ c Do not lean to the loaded side.
+ h Hold one weight at your side. Walk without tipping. Switch hands each length.
+ ! Leaning away to balance.
+Overhead carry | dumbbell kettlebell barbell plate* | sd7 fd7 ser8 utr7 dpc7 obl6 ext4 tlt4 | 5 7 5 3 2 4 3 | sho4 | gs ff ks sm-
+ o sides both one
+ n waiter walk; waiter carry; overhead walk; overhead lunge carry
+ c Arms locked, ribs down.
+ h Press the weight up. Walk slowly with a tall body. Lower it under control.
+ ! Arching the lower back.
+Front rack carry | kettlebell dumbbell barbell sandbag | dpc8 ues7 uab6 utr5 brc4 obl6 gmd4 | 3 5 6 3 2 4 4 | low2 wri3 | ff gs ks cb sm
+ o sides both one
+ n kettlebell rack carry; rack walk; front carry
+ c Weights at your shoulders, elbows close.
+ h Clean the weights up. Stand tall and brace. Walk with short steps.
+ ! Leaning back.
+Yoke walk | yoke barbell | vas7 gmx7 dpc9 ues7 utr6 obl7 gmd7 gas6 | 5 7 9 2 5 3 1 | low5 kne3 ank3 | sm!
+ n yoke carry; super yoke; yoke
+ c Brace hard, fast short steps.
+ h Set the crossbar on your upper back. Stand up and settle. Walk without letting it swing.
+ ! Taking long steps.
+Sandbag carry | sandbag keg stone | dpc8 ues8 uab6 brc7 gmx6 vas5 utr6 grp6 les5 | 3 5 8 3 1 5 6 | low4 | sm! cb ff gs
+ n bear hug carry; husafell carry; stone carry; zercher sandbag carry
+ v husafell stone carry=equipment=stone; keg carry=equipment=keg
+ c Hug it tight and keep breathing.
+ h Lap the bag, then hug it high. Lean back slightly. Walk with short steps.
+ ! Letting it slide to your hips.
+Sled push | sled | vas10 gmx9 gas7 rfe4 dpc5 sol5 hml3 fd3 | 1 2 8 4 2 7 1 | kne2 | ff! fs! sm gs ru cb
+ n prowler push; prowler; sled drive
+ c Low body, full steps.
+ h Lean into the posts with straight arms. Drive one leg at a time. Keep your hips low.
+ ! Rounding your back.
+Sled pull | sled | gmx8 hml7 lat7 mtr7 vas6 grp6 gas5 brc5 | 2 2 8 4 2 5 5 | low2 | sm! ff! fs gs
+ n sled drag; arm-over-arm pull; hand-over-hand sled pull; forward sled drag
+ v truck pull=equipment=sled
+ c Lean away and take steady steps.
+ h Attach a strap or harness. Lean against the load. Keep the sled moving.
+ ! Jerking the strap.
+Backward sled drag | sled treadmill | vas10 rfe6 tib4 gas3 | 1 2 5 4 2 5 2 | kne1 | re! fs ru gs bb-
+ n reverse sled drag; backwards sled pull; retro treadmill walking; backward walking; reverse sled pull
+ v retro walking=equipment=treadmill
+ as equipment=treadmill: Backward treadmill walk
+ c Walk backward, push through your toes.
+ h Face the sled with straight arms. Sit back slightly. Take small steps, toe to heel.
+ ! Standing too upright.
+@ strongman hinge power wr
+Atlas stone lift | stone sandbag | gmx10 hml7 les9 ues8 brc6 bsh5 vas6 utr6 mcp4 add5 grp5 | 7 6 10 7 4 3 6 | low8 elb5 | sm!
+ n atlas stone; stone load; stone lift; stone over bar; stone loading; stone to shoulder; sandbag over bar
+ v sandbag to shoulder=equipment=sandbag; sandbag load=equipment=sandbag
+ as equipment=sandbag: Sandbag to shoulder
+ c Lap it, hug it, stand up tall.
+ h Straddle the stone and pull it to your lap. Hug it high. Drive your hips through.
+ ! Pulling with bent arms from the floor.
+Tire flip | tire | gmx10 hml6 vas8 les8 ues6 fd5 mcp5 brc5 utr5 tlt4 | 6 5 10 4 3 4 5 | low7 elb5 | sm! ff cb
+ n tyre flip; tire flips
+ c Drive forward into the tire, not straight up.
+ h Get low with your chest on the tire. Push with your legs. Switch your hands and push it over.
+ ! Curling it with your biceps.
+Keg toss | keg sandbag medball | gmx10 hml7 utr7 fd6 les6 sd5 vas5 | 7 6 8 5 2 2 4 | low5 sho4 | sm!
+ n keg throw; sandbag throw; weight over bar; weight over bar throw
+ c Swing back, then throw up and behind you.
+ h Stand facing away from the bar. Hinge and swing the keg. Extend hard and release.
+ ! Releasing too early.
+@ jump jump power r
+Box jump | bodyweight dumbbell | vas9 gmx9 gas7 rfe5 hml4 | 4 5 5 4 1 8 0 | kne3 ank3 | ff! fs! wl cb ca- gs
+ g box
+ n box jumps; plyo box jump; seated box jump
+ c Land soft, step down.
+ h Dip and swing your arms. Jump and land with your whole feet on the box. Stand up, then step down.
+ ! Picking a box that forces a deep tucked landing.
+Squat jump | bodyweight dumbbell barbell trapbar | vas10 gmx8 gas7 rfe5 hml3 | 3 4 5 5 0 7 0 | kne4 ank3 | fs! ff gs cb
+ l wr
+ o style normal paused
+ n jump squat; squat jumps; countermovement jump; vertical jump; jumping squat; weighted jump squat; high knee jump
+ v trap bar jump=equipment=trapbar; loaded jump squat=equipment=barbell
+ c Jump tall, land quiet.
+ h Sit into a quarter to half squat. Jump as high as you can. Land softly and reset.
+ ! Landing with stiff legs.
+Broad jump | bodyweight | gmx10 vas8 hml6 gas7 | 4 5 5 5 0 6 0 | kne4 ank3 | fs! ff
+ n standing long jump; long jump
+ c Swing your arms, throw your hips forward.
+ h Hinge and swing back. Jump forward. Stick the landing with bent knees.
+ ! Letting the knees fall in on landing.
+Depth jump | bodyweight | vas10 gmx8 gas9 sol6 rfe5 | 7 6 7 3 2 4 0 | kne6 ank5 | fs!
+ g box
+ n drop jump; altitude jump; shock jump
+ c Step off, spend as little time on the ground as you can.
+ h Step off a low box. Land and jump up at once. Rest fully between reps.
+ ! Using a high box or doing many reps.
+Split jump | bodyweight dumbbell | vas10 gmx9 gas6 rfe5 hml4 add4 | 4 6 6 5 0 5 0 | kne5 | fs! ff cb ru-
+ o sides alternating one
+ n jumping lunge; jump lunge; plyo lunge; split squat jump; explosive lunge; lunge jump
+ c Switch legs in the air.
+ h Start in a lunge. Jump and swap your feet. Land softly into the next rep.
+ ! Crashing the back knee down.
+Lateral bound | bodyweight | gmd8 gmx9 vas8 add6 gas6 | 4 7 5 5 0 5 0 | kne4 ank4 | fs! ru cb
+ o sides alternating one
+ n skater jump; skater hop; lateral jump; heiden; speed skater; lateral push-off; ice skater
+ c Push off sideways and stick the landing.
+ h Stand on one leg. Leap to the side. Hold the landing for a moment.
+ ! Letting the knee cave in.
+Tuck jump | bodyweight | vas9 gas8 gmx7 hfl6 lab4 | 4 4 6 3 0 5 0 | kne4 ank3 | ff fs cb
+ n knee tuck jump; high knee tuck jump; tuck jumps
+ c Knees to your chest, quick contacts.
+ h Jump straight up. Pull your knees high. Land softly and go again.
+ ! Folding your chest down.
+Pogo hop | bodyweight | gas10 sol8 tib3 | 2 3 3 2 0 5 0 | ank3 | ru! fs!
+ o sides both one alternating
+ n pogo jump; pogos; ankle hops; calf hops; stiff-leg hop; hopping
+ c Stiff ankles, barely bend your knees.
+ h Stand tall. Bounce on the balls of your feet. Keep contacts short.
+ ! Sinking into the heels.
+Hurdle hop | bodyweight | gas9 vas8 gmx7 sol6 hfl4 | 5 5 6 3 3 3 0 | ank4 kne4 | fs!
+ o sides both one
+ n hurdle jump; bunny hop; cone hop
+ c Bounce over low hurdles without stopping.
+ h Set low hurdles in a row. Jump over each with both feet. Keep your chest up.
+ ! Setting them too high.
+Single-leg landing | bodyweight | gmd8 vas8 gmx7 sol5 gas5 | 3 7 2 4 0 3 0 | kne3 ank3 | re! fs ru
+ u
+ n single-leg soft-landing hold; stick landing; drop landing; landing mechanics
+ c Hop forward and freeze.
+ h Hop a short distance. Land softly on one leg. Hold for three seconds.
+ ! Letting the knee dive inward.
+Snap-down | bodyweight | vas8 gmx7 hml5 gas4 | 2 4 1 3 0 5 0 | kne2 ank1 | fs! ru re
+ n snapdown; landing drill; altitude landing
+ c Drop fast, land quiet, freeze.
+ h Rise onto your toes with your arms overhead. Snap down into a quarter squat. Hold for a second.
+ ! Landing on stiff legs.
+@ throw throw power wr
+Medicine ball slam | medball sandbag | lat9 uab9 llt6 gmx5 lab5 tlg4 ser4 | 2 3 6 5 0 7 1 | low2 | ff! cb! fs gs
+ o sides both alternating
+ n ball slam; ball slams; med ball slam; slam ball; rotational slam
+ c Reach tall, then throw it through the floor.
+ h Lift the ball overhead. Slam it down with your whole body. Pick it up with a flat back.
+ ! Bending only at the back.
+Wall ball | medball | vas10 fd8 gmx7 tlt6 rfe5 sd4 dpc3 | 4 4 7 5 1 6 1 | kne3 sho3 | ff!
+ g wall
+ n wall balls; wall ball shot; medicine ball squat throw
+ c Squat, drive, throw to the target.
+ h Hold the ball at your chest. Squat to depth. Drive up and throw, then catch into the next rep.
+ ! Catching with stiff legs.
+Chest pass throw | medball | mcp9 tlt8 fd7 ucp5 lcp5 dpc3 | 2 3 4 5 1 5 1 | sho2 | fs! cb!
+ o position standing kneeling lying seated; sides both one
+ n medicine ball chest pass; med ball chest throw; medicine ball chest throw; ballistic chest press; supine chest throw
+ c Push it away as fast as you can.
+ h Hold the ball at your chest. Explode it into a wall or to a partner. Reset each rep.
+ ! Using a ball that is too heavy to throw fast.
+Rotational throw | medball | obl10 gmx7 dpc6 fd4 add4 lat4 | 4 5 4 5 1 5 1 | low2 | fs! cb!
+ u
+ n medicine ball rotational throw; side toss; scoop toss; med ball side throw; rotational medicine ball throw
+ c Turn your hips first, then let the ball go.
+ h Stand side-on to a wall. Load your back hip. Rotate and throw hard.
+ ! Throwing with only the arms.
+Overhead throw | medball | gmx10 hml6 les5 fd6 sd5 utr6 vas6 gas5 | 4 5 5 5 1 4 1 | low3 | fs! sm-
+ n overhead backward throw; medicine ball overhead throw; granny toss; scoop throw; reverse overhead toss; soccer throw-in
+ c Jump and throw it up and back.
+ h Swing the ball between your legs. Extend your whole body. Release overhead.
+ ! Rounding your back at the bottom.
+@ conditioning move cardio r
+Burpee | bodyweight dumbbell medball | mcp7 vas8 fd6 tlt6 gmx6 uab6 gas5 hfl4 | 3 4 9 4 0 8 0 | wri3 kne3 low2 | ff! cb! gs
+ l r
+ n burpees; no push-up burpee; 4-count burpee; squat thrust; sprawl; burpee box jump; bastards; burpee pull-up; half burpee; bronco
+ c Chest to the floor, then jump.
+ h Drop your hands and jump your feet back. Lower to the floor. Jump in and up.
+ ! Sagging as you land in the plank.
+Jumping jack | bodyweight | gas8 sd6 gmd5 add4 vas4 | 1 2 4 2 0 7 0 | ank2 | gs ru- cb
+ l t
+ n jumping jacks; star jump; step jack; side straddle hop; claps over the head; star jumps
+ c Light feet, full arm swing.
+ h Jump your feet apart as your arms go up. Return in one bounce. Keep a steady rhythm.
+ ! Landing flat-footed.
+High knees | bodyweight | hfl9 gas8 vas6 lab4 gmx4 | 2 3 6 2 0 6 0 | kne2 ank2 | ru! fs! cb ff
+ l t
+ n high knee run; marching high knees; march in place; jog in place; high knee skips; a-skip; running in place
+ c Knees to hip height, quick arms.
+ h Run in place on the balls of your feet. Drive your knees up. Stay tall.
+ ! Leaning back.
+Butt kick | bodyweight | hms9 hml6 gas8 vas3 | 1 3 5 2 0 4 0 | kne1 ank2 | ru! fs
+ l t
+ n butt kicks; heel kicks; talons fesses; hamstring kicks running
+ c Heels to your glutes, thighs down.
+ h Jog in place. Flick your heels up behind you. Keep your steps light.
+ ! Leaning forward.
+Skipping drill | bodyweight | gas9 hfl7 gmx5 sol5 | 3 4 4 2 0 4 0 | ank2 | ru! fs!
+ l dt
+ n skipping standard; b-skip; power skip; bounding; a skip drill
+ c Drive one knee, spring off the other foot.
+ h Skip forward with tall posture. Swing the opposite arm. Bounce lightly.
+ ! Reaching with the foot.
+Bear crawl | bodyweight | dpc8 fd7 vas7 ser7 uab6 obl5 tlt4 | 3 4 6 3 0 5 0 | wri3 | ff cb! ca gs
+ l dt
+ n bear walk; bear crawls; quadruped crawl; bear walk 2
+ c Knees low, opposite hand and foot.
+ h Lift your knees off the floor. Crawl with small steps. Keep your back flat.
+ ! Lifting the hips high.
+Crab walk | bodyweight | gmx7 tlt6 rd5 hml5 dpc4 | 3 4 4 3 0 2 0 | wri4 sho3 | cb gs-
+ l dt
+ n crab crawl
+ c Hips up, walk on hands and feet.
+ h Sit with your hands behind you. Lift your hips. Move the opposite hand and foot.
+ ! Letting the hips drop.
+Inchworm | bodyweight | uab7 fd6 dpc6 hml5 ser5 mcp3 | 2 3 3 7 0 5 0 | wri3 | gs yo ff ca
+ n walkout; hand walkout; plank walkout; inch worm
+ c Walk your hands out, then your feet in.
+ h Bend and place your hands down. Walk out to a plank. Walk your feet toward your hands.
+ ! Bending the knees a lot.
+Battle ropes | rope | fd9 sd7 utr6 grp6 dpc6 lat5 brc4 vas4 | 2 3 7 2 2 6 6 | sho3 | ff! cb! gs
+ l t
+ o sides alternating both; position standing kneeling seated
+ n battle rope waves; heavy ropes; rope slams; battling ropes
+ c Waves reach the anchor.
+ h Sit into a quarter squat. Whip the ropes up and down. Keep breathing.
+ ! Standing upright and using only the arms.

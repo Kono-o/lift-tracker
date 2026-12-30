@@ -14,7 +14,7 @@ import { nativeTransport } from "./transport-native";
 import { webTransport } from "./transport-web";
 
 export function pickScaleTransport(): ScaleTransport {
-	if (simTransport.isSupported()) return simTransport;
+	if (import.meta.env.DEV && simTransport.isSupported()) return simTransport;
 	if (nativeTransport.isSupported()) return nativeTransport;
 	return webTransport;
 }

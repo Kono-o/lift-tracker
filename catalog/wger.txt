@@ -1,0 +1,933 @@
+# Every exercise from the old wger import, and where it went.
+1948 1 Leg Box Squat => pistol-squat|range=raised
+1470 1-Arm Half-Kneeling Lat Pulldown => lat-pulldown|attachment=handle|position=halfkneeling|sides=one
+1966 1/2 Kneeling Thoracic Rotation => thoracic-rotation|position=halfkneeling
+9 2 Handed Kettlebell Swing => kettlebell-swing
+1924 3008 Abdominal Crunch => crunch
+1115 3D lunge warmup => lunge
+997 4-count burpees => burpee
+1754 45° lateral raises => lateral-raise
+2564 90/90 Breathing => 90-90-breathing
+2648 90/90 Hamstring / Barre-Style Stretch => hamstring-stretch
+2613 90/90 Hip Switches => 90-90-hip-switch
+1573 Ab wheel => ab-wheel-rollout
+1933 Abdominal Crunch => crunch
+1828 Abdominal Draw-In => stomach-vacuum
+56 Abdominal Stabilization => dead-bug
+1096 Abduction while standing => hip-abduction|equipment=bodyweight|position=standing
+2690 Active Hang => dead-hang
+2614 Adductor Rock Backs => frog-stretch
+1102 Alternate back lunges => reverse-lunge|equipment=bodyweight
+2670 Alternate Walking => walk
+1012 Alternating bicep curls => curl|sides=alternating
+1192 Alternating Biceps Curls With Dumbbell => curl|sides=alternating
+2659 Alternating Dumbbell Curl => curl|sides=alternating
+1567 Alternating dumbbell hammer curl => hammer-curl|sides=alternating
+1486 Alternating High Cable Row => high-row|sides=alternating
+1501 Alternative DB Gorilla rows => bent-over-row|equipment=dumbbell|sides=alternating
+1804 ankle dorsiflexion rocks => ankle-rock
+1864 Ankle Roll => ankle-circle
+1141 Arabesque => glute-kickback|equipment=bodyweight
+2533 Arch Hang => dead-hang
+1545 Archer Pull Up => archer-pull-up
+1590 Arm and neck stretch => triceps-stretch
+1606 Arm Raises (T/Y/I) => ytwl-raise
+20 Arnold Shoulder Press => arnold-press
+1737 Assisted chin-ups => chin-up|equipment=machine
+1929 Assisted Pull-Up => pull-up|equipment=band
+1219 Australian pull-ups => inverted-row
+31 Axe Hold => front-hold|equipment=dumbbell
+1263 Back bridge => bridge
+1143 Back extensión => back-extension
+1742 Back Lever => back-lever
+1010 Back neck stretch => neck-stretch
+995 Backward arm circles => arm-circle
+1005 Backward shoulder rotation => arm-circle
+1092 Bag training => heavy-bag
+165 Ball crunches => crunch|equipment=ball
+1525 Ball Slams => medicine-ball-slam
+1826 Band pull-apart with external rotation => band-pull-apart
+1380 Band pull-aparts => band-pull-apart
+2494 Band Terminal Knee extension => leg-extension|equipment=band
+1865 Banded Ankle Mobility => ankle-rock
+1842 Banded Clamshell => clamshell
+2622 Banded Front Raise => front-raise|equipment=band
+2665 Banded Monster Walk => band-lateral-walk
+1877 Banded Scapular Retraction => band-pull-apart
+1838 Banded Shoulder Drills => dropped: only a link to a video
+41 Barbell Ab Rollout => ab-wheel-rollout|equipment=barbell
+1638 Barbell Clean and press => clean-and-press
+1801 Barbell Full Squat => back-squat
+43 Barbell Hack Squats => hack-squat|equipment=barbell
+46 Barbell Lunges Standing => split-squat|equipment=barbell
+802 Barbell Lunges Walking => lunge|equipment=barbell
+48 Barbell Reverse Wrist Curl => reverse-wrist-curl|equipment=barbell
+1700 Barbell Romanian Deadlift (RDL) => romanian-deadlift
+1698 Barbell Row (Overhand) => bent-over-row
+1699 Barbell Row (Underhand) => bent-over-row|grip=underhand
+1925 Barbell Silverback Shrug => kelso-shrug|equipment=barbell
+1830 Barbell Step Back Lunge => reverse-lunge|equipment=barbell
+50 Barbell Triceps Extension => skull-crusher|equipment=barbell
+51 Barbell Wrist Curl => wrist-curl|equipment=barbell
+1524 Battle Ropes => battle-ropes
+1493 Bayesian Curl => bayesian-curl
+1687 Bear crawl pull through => bear-hold
+57 Bear Walk 2 => bear-crawl
+1807 Behind the Back Cable Lateral Raise => lateral-raise|equipment=cable|sides=one
+1935 Belt Squat => belt-squat
+1320 Bench Dips On Floor HD => bench-dip
+73 Bench Press => bench-press
+2536 Bench Press Isometric => bench-press|style=hold
+76 Bench Press Narrow Grip => close-grip-bench-press
+75 Benchpress Dumbbells => bench-press|equipment=dumbbell
+79 Bent High Pulls => rear-delt-row
+1469 Bent over Cable Flye => rear-delt-fly|equipment=cable
+81 Bent Over Dumbbell Rows (Single Arm) => one-arm-dumbbell-row
+2669 Bent Over Dumbbell Rows (Two Arms) => bent-over-row|equipment=dumbbell
+1082 Bent over row to external rotation => row-to-external-rotation
+83 Bent Over Rowing => bent-over-row
+84 Bent Over Rowing Reverse => bent-over-row|grip=underhand
+1953 Bent-knee Iron Cross => lying-spinal-twist
+1840 Bent-Leg Hamstring Stretch => hamstring-stretch
+2660 Bent-Over Dumbbell Triceps Extension => triceps-kickback
+82 Bent-over Lateral Raises => rear-delt-fly
+1280 Biceps Close Grip Pull Down => lat-pulldown|grip=underhand|width=narrow
+1424 Biceps Curl Machine => curl|equipment=machine
+95 Biceps Curl With Cable => curl|equipment=cable
+91 Biceps Curls With Barbell => curl|equipment=barbell
+92 Biceps Curls With Dumbbell => curl
+94 Biceps Curls With SZ-bar => curl|equipment=ezbar
+958 Biceps with TRX => curl|equipment=straps
+1412 bicycle crunches => bicycle-crunch
+1572 Bird Dog => bird-dog
+1483 Bizeps Curls Trifecta => dropped: three curls in one entry
+1475 Black Widow Knee Slides => mountain-climber|equipment=slider
+1363 Blackroll => foam-roll-back
+1630 Blaze => dropped: a branded class, not an exercise
+2482 Bobbing Exhale Drill => swimming-breath-drill
+112 Body-Ups => triceps-plank-press
+1608 Bodyweight Biceps Curl => curl
+1324 Bodyweight lunge HD => lunge|equipment=bodyweight
+1312 Bodyweight Squat HD => bodyweight-squat
+2621 Box Handstand Push-up => handstand-push-up
+1373 box jumps => box-jump
+977 Box squat => box-squat
+2542 Boxing => heavy-bag
+124 Braced Squat => goblet-squat|equipment=plate
+1577 Bretzel stretch => thoracic-rotation
+1579 Bronco => burpee
+988 Bulgarian split squats left => bulgarian-split-squat|equipment=bodyweight
+989 Bulgarian split squats right => bulgarian-split-squat|equipment=bodyweight
+1706 Bulgarian Squat with Dumbbells => bulgarian-split-squat
+132 Burpees => burpee
+915 Bus Drivers => front-raise|equipment=plate
+1710 Butchers Block Stretch => lat-stretch|position=kneeling|sides=both
+135 Butterfly => chest-fly|equipment=machine|position=seated
+137 Butterfly Narrow Grip => chest-fly|equipment=machine|position=seated
+139 Butterfly Reverse => rear-delt-fly|equipment=machine|position=seated
+1476 Butterfly Sit Up => sit-up
+1843 Butterfly Stretch => butterfly-stretch
+1908 Butterfly Superman => superman
+1656 Cable Chest Press - Decline => decline-chest-press|equipment=cable
+1660 Cable Chest Press - Incline => incline-chest-press|equipment=cable
+1109 Cable Concentration Curl => concentration-curl|equipment=cable
+323 Cable Cross-over => chest-fly|equipment=cable|position=standing
+1531 Cable Curls => curl|equipment=cable
+142 Cable External Rotation => shoulder-external-rotation
+1691 Cable Fly Lower Chest => high-cable-fly
+1689 Cable Fly Middle Chest => chest-fly|equipment=cable|position=standing
+1690 Cable Fly Upper Chest => low-cable-fly
+1745 Cable Front Raise with a small bar => front-raise|equipment=cable
+1131 Cable glute extension => glute-kickback
+1378 Cable Lateral Raises (Single Arm) => lateral-raise|equipment=cable|sides=one
+1457 Cable Press Around => high-cable-fly|sides=one
+1751 Cable pull through => cable-pull-through
+822 Cable Rear Delt Fly => rear-delt-fly|equipment=cable
+1936 Cable Rear-Delt Fly (single arm) => rear-delt-fly|equipment=cable|sides=one
+1472 Cable Shrug-In => shrug|equipment=cable
+1662 Cable Tri Extension - Internal Rotation => cross-body-triceps-extension
+1509 Cable Tricep Kickback => triceps-kickback|equipment=cable
+1661 Cable Triceps Press => triceps-pushdown
+145 Cable Woodchoppers => cable-woodchop
+146 Calf Press Using Leg Press Machine => leg-press-calf-raise
+1466 Calf Raise using Hack Squat Machine => standing-calf-raise
+148 Calf Raises on Hackenschmitt Machine => standing-calf-raise
+1203 Calf raises, left leg => standing-calf-raise|equipment=bodyweight|sides=one
+702 Calf raises, one legged => standing-calf-raise|equipment=bodyweight|sides=one
+1021 Calf raises, right leg => standing-calf-raise|equipment=bodyweight|sides=one
+1854 Calves foam roller => foam-roll-calves
+1911 Cat Plank => plank
+1938 Cat-Cow => cat-cow
+1774 Chair dips => bench-dip
+129 Chest Press => chest-press
+1825 Chest-Supported Rear Delt Raise => rear-delt-fly|support=pad
+1002 Child's pose => childs-pose
+1006 Chin tuck => chin-tuck
+152 Chin Up => chin-up
+1823 Clamshell => clamshell|equipment=bodyweight
+2449 Clamshell to Reverse Clamshell => clamshell|equipment=bodyweight
+1554 Clap Push-UP => clap-push-up
+1223 Claps over the head => jumping-jack
+1438 Clean => clean
+1446 Clean and Jerk OL => clean-and-jerk
+1901 Clean and Press => clean-and-press
+1449 ClimbMill => stair-climb
+1015 Clockwise neck circles => neck-circle
+158 Close-grip Lat Pull Down => lat-pulldown|width=narrow
+1086 Close-grip Press-ups => diamond-push-up
+1127 Close-grip supinated lat pulldown => lat-pulldown|grip=underhand|width=narrow
+1450 Cobra Stretch => cobra-stretch
+980 commando pull-ups => commando-pull-up
+2629 Controlled Kegels => pelvic-floor-contraction
+2487 Cool-Down Swim => swim
+1605 Copenhagen Adduction Exercise => copenhagen-plank
+1912 Core Rotation => russian-twist
+1407 Cossack squat => cossack-squat
+2525 Couch Stretch => couch-stretch
+1016 Counterclockwise neck circles => neck-circle
+161 Cross-Bench Dumbbell Pullovers => pullover
+1458 Cross-Body Cable Y-Raise => y-raise|equipment=cable|support=none
+2685 Cross-Body Stretch => shoulder-stretch
+1400 Crossbody Hamstring Stretch => hamstring-stretch
+1395 Crossbody Leg Swings => leg-swing
+167 Crunches => crunch
+172 Crunches on Machine => crunch|equipment=machine|position=seated
+173 Crunches With Cable => crunch|equipment=cable|position=kneeling
+174 Crunches With Legs Up => crunch
+1666 Curl - With Shoulder Elevated => spider-curl
+2452 Curl De Muñeca Con Barra => wrist-curl|equipment=barbell
+974 Curl with kettlebell two hands => curl|equipment=kettlebell
+177 Cycling => cycling
+1204 Cycling cardio session => cycling
+1502 DB Cross Body Hammer Curls => cross-body-hammer-curl
+1497 DB Underhand bench press => reverse-grip-bench-press|equipment=dumbbell
+1496 DB Upper Chest Variation => low-cable-fly|equipment=dumbbell
+1881 DB Wrist Extension => reverse-wrist-curl
+178 Deadbug => dead-bug
+182 Deadhang => dead-hang
+184 Deadlifts => deadlift
+1889 Decline Bench Leg Raise => lying-leg-raise
+185 Decline Bench Press Barbell => decline-bench-press
+186 Decline Bench Press Dumbbell => decline-bench-press|equipment=dumbbell
+1591 Deep breathing (standing or seated) => diaphragmatic-breathing|position=seated
+189 Deficit Deadlift => deadlift|range=deficit
+1777 Deficit Push ups => push-up|range=deficit
+1536 Delt Stretch => shoulder-stretch
+1556 Devil’s Press => devils-press
+193 Diagonal Shoulder Press => incline-bench-press|angle=a60
+386 Diamond push ups => diamond-push-up
+1940 Diaphragmatic Breathing => diaphragmatic-breathing
+194 Dips => dip
+197 Dips Between Two Benches => bench-dip
+1713 Doorway Pectoral Stretch => chest-stretch
+1360 Double Kettlebell Clean and Press => clean-and-press|equipment=kettlebell
+1361 Double Kettlebell Front Squat => front-squat|equipment=kettlebell
+1243 Double Leg Calf Raise => standing-calf-raise|equipment=bodyweight
+1827 Double-Leg Abdominal Press => dead-bug
+1481 Drag Pushdown => triceps-pushdown
+1201 Dragon squat => shrimp-squat
+1409 Dragon-flag => dragon-flag
+1512 Drop Curl => curl
+1639 Dumbbell Bent Over Face Pull => face-pull
+2643 Dumbbell Bent-Over Reverse Fly => rear-delt-fly
+1226 Dumbbell bicep curl to press => curl-to-press
+1504 Dumbbell Bradford press => behind-the-neck-press
+2661 Dumbbell Calf Raise => standing-calf-raise|equipment=dumbbell
+1482 Dumbbell Cheat Curl => curl|style=explosive
+1228 Dumbbell close grip bench press => close-grip-bench-press|equipment=dumbbell
+202 Dumbbell Concentration Curl => concentration-curl
+1415 Dumbbell Crunches => crunch|equipment=dumbbell
+1931 Dumbbell Curl => curl
+2682 Dumbbell cyclist squat => cyclist-squat
+1370 Dumbbell Deadlift => deadlift|equipment=dumbbell
+1616 Dumbbell donkey kick => glute-kickback|equipment=bodyweight|position=kneeling
+1224 Dumbbell drag curls => drag-curl|equipment=dumbbell
+1116 Dumbbell farmer's carry => farmer-carry
+1084 Dumbbell Floor Press => floor-press|equipment=dumbbell
+1503 Dumbbell Frog Press => glute-bridge|equipment=dumbbell
+1640 Dumbbell Front Squat => front-squat|equipment=dumbbell
+203 Dumbbell Goblet Squat => goblet-squat
+1087 Dumbbell Hang Power Cleans => power-clean|equipment=dumbbell|range=raised
+1353 Dumbbell Hex Press => close-grip-bench-press|equipment=dumbbell
+1642 Dumbbell Hip Thrust => hip-thrust|equipment=dumbbell
+204 Dumbbell Incline Curl => incline-curl
+2658 Dumbbell Lateral Raise => lateral-raise
+205 Dumbbell Lunges Standing => split-squat
+206 Dumbbell Lunges Walking => lunge
+2644 Dumbbell or Machine Calf Raise => standing-calf-raise|equipment=dumbbell
+801 Dumbbell Push-Up => push-up
+1227 Dumbbell rear delt row => rear-delt-row
+1651 Dumbbell Rear Lunge => reverse-lunge
+1652 Dumbbell Romanian Deadlift => romanian-deadlift|equipment=dumbbell
+1602 Dumbbell Scaption => y-raise
+1429 Dumbbell Shoulder Rotations => shoulder-external-rotation|equipment=dumbbell
+1650 Dumbbell Side Bend => side-bend
+1653 Dumbbell Side Squat => side-lunge
+2683 Dumbbell single arm row => one-arm-dumbbell-row
+1234 Dumbbell Single-leg Hip Thrust => hip-thrust|equipment=dumbbell|sides=one
+1947 dumbbell snatch => power-snatch|equipment=dumbbell|sides=alternating
+1366 Dumbbell Split Squat => split-squat
+1088 Dumbbell sumo deadlift => sumo-deadlift|equipment=dumbbell
+1684 Dumbbell Thruster => thruster|equipment=dumbbell
+211 Dumbbell Triceps Extension => overhead-triceps-extension|equipment=dumbbell
+1463 Dumbbell Underhand Dead Row => bent-over-row|equipment=dumbbell|grip=underhand|style=deadstop
+1225 Dumbbell wide bicep curls => curl|width=wide
+208 Dumbbells on Scott Machine => preacher-curl|equipment=dumbbell
+1824 Dumbell Tate Press => tate-press
+1286 Dynamic Planche => mountain-climber
+1099 Dynamic side hold => side-plank
+1288 Dynamic side plank => side-plank|style=explosive
+2480 Easy Continuous Swim (Freestyle) => swim
+2531 elbow lever => elbow-lever
+1498 Elbows Tucked DB Bench Press => close-grip-bench-press|equipment=dumbbell
+1391 Elephant Walks => hamstring-stretch
+1707 Elevación lateral polea => lateral-raise|equipment=cable
+2615 Elevated Hamstring Stretch => hamstring-stretch
+1027 Elevated prayer stretch => childs-pose
+962 Elliptical => elliptical
+1241 Exercise Band Dorsiflexion => tibialis-raise|equipment=band
+1242 Exercise Band Plantarflexion => standing-calf-raise|equipment=band
+2529 explosive push ups => push-up|style=explosive
+2652 Extended Arm Child's Pose => childs-pose
+1835 External Rotation Stretch => shoulder-extension-stretch
+1921 Extreme Lat Stretch => lat-stretch
+1919 Extreme Pec Stretch => chest-stretch
+1920 Extreme Shoulder Stretch => shoulder-stretch
+1732 Face pulls with yellow/green band => face-pull|equipment=band
+222 Facepull => face-pull
+1217 Finger Pushup => finger-push-up
+820 Fingerboard 20 mm edge => fingerboard-hang
+1956 Fire Hydrant Circles => fire-hydrant
+1694 Flat Machine Press => chest-press
+2638 FlexBar Tyler Twist => eccentric-wrist-twist
+2636 FlexBar Wrist Extension => reverse-wrist-curl
+2637 FlexBar Wrist Flexion => wrist-curl
+1000 Floor dips => bench-dip
+1833 Floor Glider Hamstring Curls => sliding-leg-curl
+1468 Floor Skull Crusher => skull-crusher|support=none
+235 Flutter Kicks => flutter-kick
+237 Fly With Cable => chest-fly|equipment=cable|position=standing
+238 Fly With Dumbbells => chest-fly
+239 Fly With Dumbbells, Decline Bench => decline-fly
+1950 Foam Roll IT Band => foam-roll-outer-thigh
+1860 Foam Roller Adductors => foam-roll-adductors
+1856 Foam Roller Anterior tibialis => foam-roll-shins
+1859 Foam Roller Gluteus => foam-roll-glutes
+1857 Foam Roller Iliotibial band => foam-roll-outer-thigh
+1858 Foam Roller quadriceps => foam-roll-quads
+1333 Forearm Curls (underhand grip) => wrist-curl
+994 Forward arm circles => arm-circle
+1004 Forward shoulder rotation => arm-circle
+1238 Frog stand => crow-pose
+1844 Frog Stretch => frog-stretch
+1245 Front Lever => front-lever
+1252 Front lever pull-up => front-lever-pull-up
+1214 Front lever tuck => front-lever
+1011 Front neck stretch => neck-stretch
+1307 Front Plank => plank
+259 Front Pull narrow => pull-up|width=narrow
+258 Front pull wide => pull-up|width=wide
+1731 Front Raise (Cable) => front-raise|equipment=cable
+256 Front Raises => front-raise
+254 Front Raises with Plates => front-raise|equipment=plate
+2527 Front Split Stretch => front-split
+257 Front Squats => front-squat
+516 Front Wood Chop => cable-woodchop
+260 Full Sit Outs => sit-out
+2655 Gentle Reverse Kegels => pelvic-floor-release
+2653 Gentle Thoracic Rotation => thoracic-rotation
+2654 Gentle Upward-Facing Dog / Cobra => cobra-stretch
+265 Glute Bridge => glute-bridge
+1686 Glute Bridge Single-Arm Press => floor-press|equipment=dumbbell|sides=one
+1528 Glute Drive => hip-thrust
+1723 Glute Kickback (Machine) => glute-kickback|equipment=machine
+2649 Glute Stretch => pigeon-stretch
+2478 Glute-Ham Raise => glute-ham-raise
+1392 Good Morning => good-morning
+1592 Guided or free meditation => meditation
+1414 Hack Squats => hack-squat
+272 Hammer Curls => hammer-curl
+275 Hammercurls on Cable => hammer-curl|equipment=cable
+1831 Hammerstrength Decline Chest Press => decline-chest-press
+1398 Hamstring Chokes => hamstring-stretch|position=lying|sides=one
+1855 Hamstring Foam roller => foam-roll-hamstrings
+1387 Hamstring Kicks => leg-swing
+2688 Hamstring Stretch => hamstring-stretch
+279 Hand Grip => hand-gripper
+1516 Handstand => handstand
+282 Handstand Pushup => handstand-push-up
+283 Hanging Leg Raises => hanging-leg-raise
+2656 Happy Baby => butterfly-stretch
+1018 Head tilts => neck-circle
+1007 Head turns => neck-circle
+1411 Heel Touches => heel-touch
+1303 Helms Row => chest-supported-row
+284 Hercules Pillars => hercules-hold
+285 High Knee Jumps => squat-jump
+1318 High Knee Skips HD => high-knees
+983 High knees => high-knees
+1001 High plank => plank
+289 High Pull => high-pull
+1492 High Row => high-row
+1298 High-Cable Cross Tricep Extention - NB => cross-body-triceps-extension
+1882 High-Cable Lateral Raise => lateral-raise|equipment=cable|height=mid
+1508 High-Incline Smith Machine Press => overhead-press|equipment=smith|position=seated
+1137 High-pulley pullover => straight-arm-pulldown
+1080 Hindu Pushups => hindu-push-up
+291 Hindu Squats => bodyweight-squat
+2447 Hip Airplane => hip-airplane
+1906 Hip Bridge => glute-bridge
+1862 Hip Circles => hip-circle
+1863 Hip Crossover => band-lateral-walk
+1867 Hip Flexor Stretch => hip-flexor-stretch
+1578 Hip hinge => good-morning
+292 Hip Raise, Lying => glute-bridge
+294 Hip Thrust => hip-thrust
+2618 Hip-Out and Hip-In Lateral Steps => band-lateral-walk
+297 Hollow Hold => hollow-hold
+1712 Horizontal Shoulder Flexion Stretch => shoulder-stretch
+1101 Horizontal traction isometry => pull-up|style=hold
+1846 Horse Stance (Side Splits) => horse-stance
+1487 Hyper Y W Combo => w-raise
+301 Hyperextensions => back-extension
+1248 Ice cream maker => russian-twist
+538 Incline Bench Press - Barbell => incline-bench-press
+537 Incline Bench Press - Dumbbell => incline-bench-press|equipment=dumbbell
+539 Incline Bench Press - MP => incline-bench-press|equipment=smith
+1138 Incline bench pulldown => lat-pulldown
+828 Incline Bench Reverse Fly => rear-delt-fly|support=pad
+1283 Incline Chest-Supported Dumbbell Row => chest-supported-row
+1467 Incline Close Grip Barbell Bench Press => incline-bench-press|width=narrow
+171 Incline Crunches => crunch
+1879 Incline DB Y-Raise => y-raise
+308 Incline Dumbbell Fly => incline-fly
+310 Incline Dumbbell Row => chest-supported-row
+1441 Incline OHP DB => overhead-press|equipment=dumbbell|position=seated
+312 Incline Plank With Alternate Floor Touch => plank-shoulder-tap
+2678 Incline Row - Rings => inverted-row|equipment=straps
+1716 Incline Shoulder Press Up => pike-push-up
+911 Incline Skull Crush => skull-crusher|equipment=dumbbell|support=incline
+1693 Incline Static Hold => incline-bench-press|equipment=dumbbell|style=hold
+1927 Inverted Lat Pull Down => lat-pulldown|grip=underhand
+1198 Inverted Rows => inverted-row
+1914 Isometria alle parallele => dip|style=hold
+1282 Isometria trazioni impugnatura inversa => chin-up|style=hold
+1733 Isometric Squat to Failure => bodyweight-squat|style=hold
+314 Isometric Wipers => windshield-wiper|style=hold
+1702 Jalón al pecho con agarre ancho => lat-pulldown|width=wide
+1719 Jalon caballero unialteral => cross-body-pulldown
+1445 Jerk OL => split-jerk
+1302 JM Press => jm-press
+319 Jogging => run
+993 Jump rope: basic jumps => jump-rope
+1314 Jumping Jack HD => jumping-jack
+320 Jumping Jacks => jumping-jack
+2555 Kegel Exercise => pelvic-floor-contraction
+2672 kelso shrugs => kelso-shrug|equipment=barbell
+1003 Kettlebell deadlifts => deadlift|equipment=kettlebell
+1641 Kettlebell One Legged Deadlift => romanian-deadlift|equipment=kettlebell|sides=one
+1612 kettlebell sumo deadlift => sumo-deadlift|equipment=kettlebell
+1970 Kettlebell sumo high pull => high-pull|equipment=kettlebell
+960 Kettlebell Swing => kettlebell-swing
+331 Kettlebell Swings => kettlebell-swing
+2481 Kick with Board => kickboard-drill
+1688 Kickstand RDL => kickstand-rdl|equipment=barbell
+1218 knee push-ups => knee-push-up
+978 Knee Raises => hanging-leg-raise|shape=tuck
+1452 Knee to Chest Stretch => knee-to-chest-stretch
+990 Kneeling kickbacks => glute-kickback|equipment=bodyweight|position=kneeling
+1910 Kneeling Superman => superman
+2674 Knieheben Beinhebemaschine => hanging-leg-raise|shape=tuck|support=pad
+2675 Knieheben Beinhebemaschine seitlich => hanging-leg-raise|shape=tuck|support=pad
+1511 Kong Curl => preacher-curl|equipment=dumbbell
+1442 Kreis Press DB => arnold-press
+1471 Kroc Row => one-arm-dumbbell-row
+382 L Hold => l-sit
+1852 L-sit => l-sit
+1853 L-Sit (Foot Supported) => l-sit|shape=oneleg
+1741 L-Sit Pull-ups => l-sit-pull-up
+346 Landmine press => landmine-press
+1779 Landmine Rotation => landmine-rotation
+1829 Landmine Squat to Press => thruster|equipment=landmine
+1546 Larsen Press => larsen-press
+1434 Lat Pull DB => bent-over-row|equipment=dumbbell
+354 Lat Pull Down (Leaning Back) => lat-pulldown
+355 Lat Pull Down (Straight Back) => lat-pulldown
+1659 Lat Pulldown - Cross Body Single Arm => cross-body-pulldown
+2540 Lat Pulldown Isometric => lat-pulldown|style=hold
+1325 Lateral Push Off => lateral-bound
+2538 Lateral Raise Isometric => crucifix-hold
+348 Lateral Raises => lateral-raise
+349 Lateral Rows on Cable, One Armed => seated-cable-row|attachment=handle|sides=one
+1514 Lateral Walk => band-lateral-walk
+351 Lateral-to-Front Raises => lateral-to-front-raise
+2624 Lean-Away Cable Lateral Raise => lateral-raise|equipment=cable|sides=one
+1013 Left levator scapulae stretch => neck-stretch
+1008 Left neck stretch => neck-stretch
+1589 Leg and hip stretch => hip-flexor-stretch
+364 Leg Curl => lying-leg-curl
+1603 Leg curl with elastic => lying-leg-curl|equipment=band
+365 Leg Curls (laying) => lying-leg-curl
+366 Leg Curls (sitting) => seated-leg-curl
+367 Leg Curls (standing) => standing-leg-curl
+369 Leg Extension => leg-extension
+2535 Leg Extension Isometric => leg-extension|style=hold
+371 Leg Press => leg-press
+375 Leg Press on Hackenschmidt Machine => leg-press
+1515 Leg Press Toe Press => leg-press-calf-raise
+373 Leg Presses (narrow) => leg-press|stance=narrow
+374 Leg Presses (wide) => leg-press|stance=wide
+376 Leg Raise => lying-leg-raise
+979 Leg raises pull up bar => hanging-leg-raise
+377 Leg Raises, Lying => lying-leg-raise
+378 Leg Raises, Standing => hip-flexion
+1670 Leg Swings (Front–Back) => leg-swing
+1909 Leg Wheel => lying-leg-raise
+1918 Legend Chest Press => chest-press
+1773 Legend Incline Bench Press => incline-chest-press
+1967 lento avanti seduto => overhead-press|equipment=dumbbell|position=seated
+379 Leverage Machine Chest Press => chest-press
+380 Leverage Machine Iso Row => machine-row
+1478 Levitation Crunch => crunch
+1949 Limber 11 => worlds-greatest-stretch
+2526 Long Lunge Pulse Stretch => hip-flexor-stretch
+394 Long-Pulley (low Row) => seated-cable-row
+395 Long-Pulley, Narrow => seated-cable-row
+397 Low Box Squat - Wide Stance => box-squat
+1270 Low Pulley Cable Fly => low-cable-fly
+1296 Low-Cable Cross-Over - NB => low-cable-fly
+1348 Lower Back Extensions => back-extension
+1868 Lunge with Twist Stretch => hip-flexor-stretch
+984 Lunges => lunge|equipment=bodyweight
+1530 Lying Dumbbell Curls => curl|position=lying
+923 Lying Dumbbell Row SS Seated Shrug => dropped: two exercises in one entry
+1869 Lying Figure Four Stretch => pigeon-stretch|position=lying
+1870 Lying Hamstring Stretch with Band => hamstring-stretch|equipment=band|position=lying|sides=one
+406 Lying Rotator Cuff Exercise => shoulder-external-rotation|equipment=dumbbell|position=lying
+1480 Lying Triceps Extensions => skull-crusher
+1490 Lying Triceps Kickback => triceps-kickback|support=pad
+926 Machine chest fly => chest-fly|equipment=machine|position=seated
+2627 Machine Chest Press => chest-press
+2634 Machine Dip or Triceps Extension => machine-dip
+1132 Machine glute extension => glute-kickback|equipment=machine
+1748 Machine Hip Abduction => hip-abduction
+2632 Machine Incline Chest Press => incline-chest-press
+2631 Machine Lat Pulldown => lat-pulldown|equipment=machine
+1654 Machine Lateral Raise => lateral-raise|equipment=machine
+2628 Machine Seated Calf Raise => seated-calf-raise
+2626 Machine Seated Leg Curl => seated-leg-curl
+1744 Machine Side Lateral Raises => lateral-raise|equipment=machine
+1584 March or jog in place => high-knees
+1965 Marching High Knees => high-knees
+1304 Meadows Row => meadows-row
+976 Medicine ball booklet crunch => crunch|equipment=plate
+1089 Medicine ball twist => russian-twist|equipment=medball
+1971 Mentzer Pulldown => lat-pulldown
+418 Military Press mit SZ-Bar => overhead-press|equipment=ezbar
+1635 Modified pulldown => lat-pulldown
+996 Mountain climbers => mountain-climber
+423 Muscle up => muscle-up
+1939 Neck CARs => neck-circle
+1717 Neck extension => neck-extension
+1017 Neck half circles => neck-circle
+427 Negative Crunches => reverse-crunch
+1510 Neutral Grip Lat Pulldown => lat-pulldown|grip=neutral
+1136 Neutral-grip chest pulldown => lat-pulldown|grip=neutral
+1738 Neutral-grip pull-ups or TRX rows => dropped: two exercises in one entry
+1461 No Leg Drive Dumbbell Chest Press => larsen-press|equipment=dumbbell
+998 No push-up burpees => burpee
+910 Nordic Curl => nordic-curl
+1484 Omni Cable Cross-over => chest-fly|equipment=cable|position=standing
+1186 One Arm Bent Row => bent-over-row|equipment=cable|sides=one
+1668 One Arm Overhead Cable Tricep Extension => overhead-triceps-extension|sides=one
+803 One Arm Triceps Extensions on Cable => triceps-pushdown|attachment=handle|sides=one
+1293 One armed push-ups => one-arm-push-up
+2642 One-Arm Dumbbell Row => one-arm-dumbbell-row
+1701 One-Arm Heavy Row => one-arm-dumbbell-row
+975 one-handed kettlebell curls => curl|equipment=kettlebell|sides=one
+1822 Open Book => thoracic-rotation|position=lying
+439 Overhand Cable Curl => reverse-curl|equipment=cable
+1893 Overhead Barbell Press => overhead-press
+1513 Overhead Cable Tricep Extension => overhead-triceps-extension
+687 Overhead Press => overhead-press
+2537 Overhead Press Isometric => overhead-press|style=hold
+441 Overhead Squat => overhead-squat
+1519 Overhead Triceps Extension => overhead-triceps-extension|equipment=ezbar
+1194 Pallof Press => pallof-press
+1808 Parallel Bar Hold => dip|style=hold
+1703 Patadas traseras => triceps-kickback
+445 Pause Bench => bench-press|style=paused
+1464 Pause Hack Squats => hack-squat|style=paused
+2662 Paused Squats => back-squat|style=paused
+1904 Pec Deck => chest-fly|equipment=machine|position=seated
+1775 Pec deck rear delt fly => rear-delt-fly|equipment=machine|position=seated
+2630 Pelvic Endurance Hold => pelvic-floor-contraction|style=hold
+2647 Pelvic Tilts => pelvic-tilt
+2641 Pelvic Wave => pelvic-tilt
+448 Pendelay Rows => pendlay-row
+1521 Pendular hack => hack-squat
+1527 Pendulum Squat => pendulum-squat
+1580 Perpendicular Unilateral Landmine Row => meadows-row
+1872 Pigeon Stretch => pigeon-stretch
+2691 Pike Hold (Floor) => l-sit
+454 Pike Push Ups => pike-push-up
+1436 Pin Bench Press BB => bench-press|style=deadstop
+1439 Pin OHP => overhead-press|style=deadstop
+1437 Pin Squat => back-squat|style=deadstop
+456 Pistol Squat => pistol-squat
+1020 Pistol squats right => pistol-squat
+2532 Planche Lean Hold => planche-lean
+458 Plank => plank
+1489 Plank Jacks => mountain-climber
+1766 Plank Reach => plank-shoulder-tap
+1091 Plank Shoulder Taps => plank-shoulder-tap
+1410 Plank with Alternating Leg Lift => plank|sides=one
+1406 Plank-to-Elbow Extension => triceps-plank-press
+1275 Plantarflexion Stretch with Band => calf-stretch|equipment=band
+1430 Plate Pinch Hold => plate-pinch
+2623 Plate-Loaded Lat Pulldown => lat-pulldown
+2488 Posterior Pelvic Tilt => pelvic-tilt
+683 Power Clean => power-clean
+1658 Preacher Curl - Externally Rotated => preacher-curl|equipment=dumbbell|width=wide
+1657 Preacher Curl - Internally Rotated => preacher-curl|equipment=dumbbell|width=narrow
+2539 Preacher Curl Isometric => preacher-curl|style=hold
+2633 Preacher Curl Machine => preacher-curl|equipment=machine
+465 Preacher Curls => preacher-curl
+1208 Prisoner Squat => bodyweight-squat
+468 Prone Scapular Retraction - Arms at Side => ytwl-raise
+1284 Pseudo Planche Push-up => pseudo-planche-push-up
+477 Pull Ups on Machine => pull-up|equipment=machine
+1537 Pull-up Isometric Hold => pull-up|style=hold
+475 Pull-ups => pull-up
+1696 Pull-Ups (Neutral Grip) => pull-up|grip=neutral
+1695 Pull-Ups (Wide Grip) => pull-up|width=wide
+1905 Pullback => dropped: unclear, no setup or muscles given
+1273 Pullover => pullover
+1384 Pullover Machine => pullover|equipment=machine
+821 Pullup on fingerboard => fingerboard-pull-up
+1462 punches => shadow-boxing
+1440 Push OHP => overhead-press
+478 Push Press => push-press
+1551 Push-Up => push-up
+985 Push-up rotations => push-up
+1112 Push-Ups | Decline => decline-push-up
+1111 Push-Ups | Incline => incline-push-up
+1113 Push-Ups | Parallettes => push-up|range=deficit
+2617 Quad Sets => quad-set
+1873 Quad Stretch => quad-stretch
+2687 Quadriceps Stretch => quad-stretch
+957 Quadriped Arm and Leg Raise => bird-dog
+1915 Quadruped Hip Abduction => fire-hydrant|equipment=band
+1028 Quadruped thoracic rotation left => thoracic-rotation
+1029 Quadruped thoracic rotation right => thoracic-rotation
+2640 Quick Kegels => pelvic-floor-contraction|style=explosive
+484 Rack Deadlift => deadlift|range=raised
+2671 Radio Taiso => dynamic-warm-up
+1287 Reach ups => crunch
+487 Rear Delt Raises => rear-delt-fly
+1960 Rear-foot-elevated Hip Flexor Stretch => couch-stretch
+2486 Recovery Bobbing => swimming-breath-drill
+1216 Recruitment Pulls => fingerboard-hang
+1376 Recumbent Bike => cycling
+2657 Relaxed Diaphragmatic Breathing => diaphragmatic-breathing
+1718 Remo alto polea alta => high-row
+1119 Remo maquina agarre estrecho => machine-row|width=narrow
+1120 Remo maquina agarre estrecho supino => machine-row|grip=underhand|width=narrow
+490 Renegade Row => renegade-row
+1114 Rest (for timed workouts) => dropped: a rest timer, not an exercise
+2549 Retro Treadmill Walking => backward-sled-drag|equipment=treadmill
+493 Reverse Bar Curl => reverse-curl
+1473 Reverse Cable Flye => rear-delt-fly|equipment=cable
+2448 Reverse Clamshell => clamshell|equipment=bodyweight
+1772 Reverse crunch => reverse-crunch
+495 Reverse Curl => reverse-curl
+914 Reverse EZ Bar Cable Curls => reverse-curl|equipment=cable
+1709 Reverse Fly Standing => rear-delt-fly|equipment=cable
+1290 Reverse Grip Barbell Curls => reverse-curl|equipment=barbell
+498 Reverse Grip Bench Press => reverse-grip-bench-press
+1809 Reverse Hyperextension => reverse-hyperextension
+999 Reverse lunges => reverse-lunge|equipment=bodyweight
+909 Reverse Nordic Curl => reverse-nordic-curl
+500 Reverse Plank => reverse-plank
+913 Reverse Preacher Curl (Close Grip) => reverse-curl|support=preacher|width=narrow
+1215 Reverse Snow Angel => wall-slide
+2620 Reverse V-Squat => hack-squat
+1433 Reverse Wood Chops => cable-woodchop
+1292 Reverse-grip pull-ups => chin-up
+1014 Right levator scapulae stretch => neck-stretch
+1009 Right neck stretch => neck-stretch
+501 Ring Dips => dip|equipment=straps
+1832 Ring Support Hold => ring-support-hold
+1485 Rocking Triceps Pushdown => triceps-pushdown
+1399 Roll Down => jefferson-curl
+1954 Roll-overs into V-sits => v-up
+505 Roman Chair Crunch => sit-up|support=incline
+2639 roman chair RDLS => romanian-deadlift|equipment=dumbbell
+507 Romanian Deadlift => romanian-deadlift
+1634 Rope Pullover/row => straight-arm-pulldown|attachment=rope
+1374 Rotary Torso Machine => rotary-torso-machine
+508 Row => bent-over-row
+1093 Rowing Machine => rowing
+512 Rowing seated, narrow grip => seated-cable-row
+674 Rowing with TRX band => inverted-row|equipment=straps
+510 Rowing, Lying on Bench => chest-supported-row
+513 Rowing, T-bar => t-bar-row
+1613 rubber band glute kickback => glute-kickback|equipment=band
+527 Run => run|equipment=bodyweight
+529 Run - Interval Training => run|equipment=bodyweight|style=explosive
+530 Run - Treadmill => run
+1874 Runners Lunge Stretch => hip-flexor-stretch
+2530 Russian Push Ups => triceps-plank-press
+1193 Russian Twist => russian-twist|equipment=dumbbell
+1435 Scapula Pulls => scapular-pull-up
+2681 Scapular Pushups => scapular-push-up
+1574 Schwimmen => swim
+545 Scissors => flutter-kick
+1207 Scorpion Kick => glute-kickback|equipment=bodyweight
+2635 Seated Band Row => seated-cable-row|equipment=band
+1094 Seated Bench Press => chest-press
+1922 Seated Cable chest fly => chest-fly|equipment=cable|position=seated
+922 Seated Cable Mid Trap Shrug => kelso-shrug|equipment=cable
+1117 Seated Cable Row => seated-cable-row
+1477 Seated Corkscrew => russian-twist
+1620 Seated Dumbbell Calf Raise => seated-calf-raise|equipment=dumbbell
+1289 Seated Dumbbell Curls => curl|position=seated
+918 Seated Dumbbell Side Lateral => lateral-raise|position=seated
+1680 seated figure four => pigeon-stretch|position=seated
+1672 Seated Hip Abduction => hip-abduction|equipment=bodyweight
+12 Seated Hip Adduction => hip-adduction
+2664 Seated Knee Extension with Overpressure => hamstring-stretch|position=seated
+1105 Seated Knee Tuck => v-up|shape=tuck
+1845 Seated Pancake Good Morning => pancake-good-morning
+1959 Seated Piriformis Stretch => pigeon-stretch|position=seated
+1098 Seated rear delt rise => rear-delt-fly|position=seated
+1725 Seated Row (Machine) => machine-row
+1841 Seated Shoulder Extension Stretch => shoulder-extension-stretch
+549 Seated Triceps Press => overhead-triceps-extension|equipment=dumbbell|position=seated
+1928 Seated V-Grip Row => seated-cable-row
+1448 Seated W Curl => incline-curl
+2523 Serratus Wall Slide Stretch => wall-slide
+1884 Shinbox IR Stretch => 90-90-hip-switch
+562 Shotgun Row => seated-cable-row|attachment=handle|sides=one
+1081 Shoulder dislocates => shoulder-pass-through
+1714 Shoulder Dumbbell Pendular Exercise => shoulder-pendulum|equipment=dumbbell
+1729 Shoulder External Rotation (Cable) => shoulder-external-rotation
+1715 Shoulder External Rotation with Dumbbell => shoulder-external-rotation|equipment=dumbbell
+1728 Shoulder Internal Rotation (Cable) => shoulder-internal-rotation
+566 Shoulder Press, Barbell => overhead-press
+567 Shoulder Press, Dumbbells => overhead-press|equipment=dumbbell|position=seated
+543 Shoulder Press, on Machine => machine-shoulder-press
+569 Shoulder Press, on Multi Press => overhead-press|equipment=smith|position=seated
+1338 Shoulder Raise (Dumbbell) => lateral-raise
+1443 Shoulder Raise Side and Front DB => lateral-to-front-raise
+570 Shoulder Shrug => shrug
+1209 Shoulder width three-point push-up => push-up
+1755 Shoulder Y-pull cable => y-raise|equipment=cable|support=none
+1739 Shrimp Squat => shrimp-squat
+575 Shrugs on Multipress => shrug|equipment=smith
+571 Shrugs, Barbells => shrug
+572 Shrugs, Dumbbells => shrug|equipment=dumbbell
+1188 Side bend => side-bend
+556 Side Bends on Machine => side-bend|equipment=machine
+576 Side Crunch => side-bend
+577 Side Dumbbell Trunk Flexion => side-bend
+1753 Side lateral raise - Back (Cable) => lateral-raise|equipment=cable
+1752 Side lateral raise - Front (Cable) => lateral-raise|equipment=cable
+1730 Side Lateral Raise (Cable) => lateral-raise|equipment=cable
+1202 Side Lying Hip Abduction => hip-abduction|equipment=bodyweight|position=lying|sides=one
+580 Side Plank => side-plank
+1019 Side plank right => side-plank
+1195 Side Slides + Squats => side-lunge|equipment=bodyweight
+986 Side split squats left => side-lunge|equipment=bodyweight|sides=one
+987 Side split squats right => side-lunge|equipment=bodyweight|sides=one
+1727 Side Straight-Arm Pulldown (Cable) => straight-arm-pulldown
+1861 Side stretch => side-stretch
+583 Side to Side Push Ups => archer-push-up
+2484 Side-Kick Breathing (Kickboard) => kickboard-drill
+1582 Side-laying interior rotation => shoulder-internal-rotation|equipment=dumbbell|position=lying
+578 Side-lying External Rotation => shoulder-external-rotation|equipment=dumbbell|position=lying
+1022 Single Arm Plank to Row => renegade-row|equipment=kettlebell|sides=one
+1637 Single arm row => lat-pulldown|attachment=handle|sides=one
+71 Single Leg Extension => leg-extension|sides=one
+1740 Single Leg Glute Bridge => glute-bridge|sides=one
+1393 Single Leg Hamstring Stretch => hamstring-stretch|sides=one
+2677 Single leg press => leg-press|sides=one
+1388 Single Leg RDL => romanian-deadlift|equipment=dumbbell|sides=one
+1969 Single-arm cable pushdown => triceps-pushdown|attachment=handle|sides=one
+2663 Single-Arm Cable Row /w Rotation (floor) => seated-cable-row|sides=one
+1968 Single-arm dumbbell shoulder press => overhead-press|equipment=dumbbell|position=seated|sides=one
+1972 Single-Arm Lat Pulldown => lat-pulldown|sides=one
+584 Single-arm Preacher Curl => preacher-curl|equipment=dumbbell|sides=one
+2667 Single-Leg Balance with Eyes Closed => single-leg-balance
+2668 Single-Leg Balance with Kettlebell Circles => single-leg-balance|equipment=kettlebell
+2616 Single-leg BOSU balance => single-leg-balance
+1736 Single-Leg Deadlift with Dumbbell => romanian-deadlift|equipment=dumbbell|sides=one
+1294 Single-leg hamstring curl => sliding-leg-curl|sides=one
+1734 Single-Leg Lunge with Kettlebell: => lunge|equipment=kettlebell|sides=one
+1735 Single-leg side glute press => leg-press|sides=one
+2619 Single-Leg Soft-Landing Holds => single-leg-landing
+1394 Sit & Reach => hamstring-stretch
+1479 Sit Up Elbow Thrust => sit-up
+591 Sit-ups => sit-up
+590 Sitting Calf Raises => seated-calf-raise
+1274 Sitting Calf Stretch (Dorsiflexion) => calf-stretch|position=seated
+1526 Ski Machine => ski-erg
+595 Skipping - Standard => skipping-drill
+245 Skullcrusher Dumbbells => skull-crusher|equipment=dumbbell
+246 Skullcrusher SZ-bar => skull-crusher
+1210 Skydiver with arms in T-position => superman
+1523 Sled Push => sled-push
+1711 Sleeper Stretch => sleeper-stretch
+1604 Sliding Lateral Lunge => side-lunge|equipment=slider
+804 Sloper hanging => fingerboard-hang
+1963 Slow Squat => bodyweight-squat|style=slow
+598 Smith Machine Close-grip Bench Press => close-grip-bench-press|equipment=smith
+925 Smith Machine Slight Incline Press => incline-bench-press|equipment=smith
+1593 Smith Machine Split Squat => split-squat|equipment=smith
+1747 Smith machine squat => back-squat|equipment=smith
+916 Smith Press => overhead-press|equipment=smith|position=seated
+1952 SMR Glutes (lax ball) => foam-roll-glutes|equipment=ball
+1576 Snap Down => snap-down
+599 Snatch => snatch
+1447 Snatch OL => snatch
+2650 Soleus / Achilles Stretch => soleus-stretch
+1839 Solo Hip Flexor Stretch => hip-flexor-stretch
+604 Speed Deadlift => deadlift|style=explosive
+1810 Sphinx => cobra-stretch
+1465 Spider Curl => spider-curl
+607 Splinter Sit-ups => sit-up
+991 Split squats left => split-squat|equipment=bodyweight
+992 Split squats right => split-squat|equipment=bodyweight
+2645 Squat -> Stand Coordination => bodyweight-squat
+614 Squat Jumps => squat-jump
+2528 Squat Sky Reach Stretch => bodyweight-squat
+616 Squat Thrust => burpee
+615 Squats => back-squat
+341 Squats on Multipress => back-squat|equipment=smith
+1548 Stair Master => stair-climb
+1724 Standing Adduction (Cable) => hip-adduction|equipment=cable|position=standing|sides=one
+621 Standing Bicep Curl => curl
+1232 Standing biceps stretch left => biceps-stretch
+1233 Standing biceps stretch right => biceps-stretch
+622 Standing Calf Raises => standing-calf-raise
+1239 Standing Calf Stretch => calf-stretch
+1575 Standing Dowel Shoulder press => overhead-press
+1875 Standing IT Band Stretch => it-band-stretch
+1396 Standing Pancake => pancake-stretch|position=standing
+1397 Standing Pancake Good Morning => pancake-good-morning|position=standing
+623 Standing Rope Forearm => wrist-roller
+1426 Standing Side Crunches => standing-oblique-crunch
+1240 Standing Soleus Stretch => soleus-stretch
+624 Stationary Bike => cycling
+1618 Stationary bike cardio => cycling
+2666 Step Calf Stretch => calf-stretch
+1962 Step Jack => jumping-jack
+981 Step-ups => step-up
+627 Stiff-legged Deadlifts => stiff-leg-deadlift
+2673 Stomach Vacuum => stomach-vacuum
+1847 Straddle L-Sit => l-sit|shape=straddle
+912 Straight Bar Cable Curls => curl|equipment=cable
+917 Straight Bar Cable Front Raise => front-raise|equipment=cable
+628 Straight-arm Pull Down (bar Attachment) => straight-arm-pulldown
+629 Straight-arm Pull Down (rope Attachment) => straight-arm-pulldown|attachment=rope
+1726 Straight-Arm Pulldown (Cable) => straight-arm-pulldown
+2485 Stroke-and-Roll Drill => swim-drill
+1776 Suitcase Carry => suitcase-carry
+630 Sumo Deadlift => sumo-deadlift
+632 Sumo Squats => sumo-squat|equipment=bodyweight
+636 Superman => superman
+1886 Supine Hip Abduction => hip-abduction|equipment=bodyweight|position=lying|sides=one
+1583 Supine press => close-grip-bench-press
+1778 Supino inclinado => incline-bench-press
+1876 Supported Calf Stretch => calf-stretch
+2646 Supported Deep Squat Breathing => deep-squat-hold
+2557 Supported Split Squat => split-squat
+927 Suspended crossess => chest-fly|equipment=straps|position=standing
+961 Swimming 50m sprints => swim
+919 T-Bar row => t-bar-row
+1285 Talons fesses => butt-kick
+650 Thruster => thruster
+1200 Tibialis raises => tibialis-raise
+1425 Toe Taps => dead-bug
+1390 Toe Touch => hamstring-stretch
+1529 Toes to bar => toes-to-bar
+1451 Torso rotation stretch => thoracic-rotation
+1377 Torso Twist => russian-twist
+1455 Towel Superman => superman
+1803 Trap Bar Squat => trap-bar-deadlift
+1581 Trap press => serratus-punch
+1834 Trap-3 Raise => y-raise|equipment=bodyweight
+1615 Treadmill Cardio => run
+655 Tricep Dumbbell Kickback => triceps-kickback
+805 Tricep Pushdown on Cable => triceps-pushdown
+1900 Tricep Rope Pushdowns => triceps-pushdown|attachment=rope
+1372 Triceps Dips (Assisted) => dip|equipment=machine
+659 Triceps Extensions on Cable => triceps-pushdown
+660 Triceps Extensions on Cable With Bar => triceps-pushdown
+661 Triceps on Machine => overhead-triceps-extension|equipment=machine
+1336 Triceps Overhead (Dumbbell) => overhead-triceps-extension|equipment=dumbbell
+2684 Triceps push up => diamond-push-up
+1185 Triceps Pushdown => triceps-pushdown
+2541 Triceps Pushdown Isometric => triceps-pushdown|style=hold
+1230 Triceps stretch left => triceps-stretch
+1231 Triceps stretch right => triceps-stretch
+672 Trunk Rotation With Cable => cable-woodchop
+1269 TRX dips => dip|equipment=straps
+1261 TRX gorilla biceps curl => curl|equipment=straps
+1260 TRX hammer curl => hammer-curl|equipment=straps
+1259 TRX Obliques => standing-oblique-crunch
+1246 TRX roll out => ab-wheel-rollout|equipment=straps
+959 TRX Rows => inverted-row|equipment=straps
+1262 Trx Single Arm Bicep Curl => curl|equipment=straps|sides=one
+1266 TRX Tricep Extension => ring-triceps-extension
+1704 Tuck L-sit => l-sit|shape=tuck
+1916 Tuck planche => planche
+675 Turkish Get-Up => turkish-get-up|equipment=dumbbell
+1607 Typewriter Pull-ups => archer-pull-up
+2679 Tyson push-ups => triceps-plank-press
+684 Underhand Lat Pull Down => lat-pulldown|grip=underhand
+1621 Unilateral Cable row => seated-cable-row|sides=one
+1795 unilateral cross body cable pull down => cross-body-pulldown
+1913 Unilateral Hip Thrust => hip-thrust|equipment=bodyweight|sides=one
+1907 Unilateral Lunges => lunge|equipment=bodyweight|sides=one
+1381 Upper Back => rear-delt-fly|equipment=machine|position=seated
+688 Upper External Oblique => dropped: no description, so nothing says what it is
+694 Upright Row w/ Dumbbells => upright-row|equipment=dumbbell
+691 Upright Row, on Multi Press => upright-row|equipment=smith
+693 Upright Row, SZ-bar => upright-row|equipment=ezbar
+695 V-Bar Pulldown => lat-pulldown|attachment=vhandle|grip=neutral|width=narrow
+2689 V-Up - Mark Lauren => v-up
+1090 Vpushup => pike-push-up
+1474 W-Raise => w-raise|equipment=bodyweight
+1104 Walking => walk
+1103 walking bridge => glute-bridge
+1679 Wall Angels => wall-slide
+2625 Wall Baby Breathing => diaphragmatic-breathing
+1100 Wall balls => wall-ball
+2651 Wall Calf Stretch => calf-stretch
+1196 Wall Drills => wall-ankle-drill
+711 Wall Handstand => handstand
+713 Wall Pushup => incline-push-up|height=high
+716 Wall Slides => wall-slide
+718 Wall Squat => wall-sit
+2483 Wall-Hold Rotation => thoracic-rotation
+1408 Wall-sit => wall-sit
+1648 Weighted Crunch => crunch|equipment=plate
+2676 Weighted neck flexion => neck-flexion
+1902 Weighted push-ups => push-up|equipment=plate
+722 Weighted Step-ups => step-up
+1964 Wide Push-Up => push-up|width=wide
+723 Wide-grip Pulldown => lat-pulldown|width=wide
+1125 Wide-grip supinated lat pulldown => lat-pulldown|grip=underhand|width=wide
+1743 Windshield Wipers => windshield-wiper
+2543 Wrist circles => wrist-circle
+1771 Wrist curl, cable => wrist-curl|equipment=cable
+1205 Wrist curl, dumbbells => wrist-curl
+2680 Wrist rocks => wrist-stretch|position=kneeling
+2686 Wrist Stretch => wrist-stretch
+1244 Yoga exercise: Cow-cat => cat-cow
+2454 YTW Raises => ytwl-raise
+1885 YTWL Exercise => ytwl-raise|equipment=dumbbell
+1083 YWTs => ytwl-raise
+908 Zone 2 Running => run
+1683 Zottman curl => zottman-curl

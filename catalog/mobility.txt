@@ -1,0 +1,413 @@
+@ stretch stretch mobility t
+Hamstring stretch | bodyweight band | hml10 hms6 gas4 | 1 1 0 10 0 9 0 | - | yo! ru! re fs cb gs
+ o position standing seated lying; sides both one
+ n toe touch; toe touch stretch; elephant walk; standing pancake forward fold; forward fold; seated forward fold; sit and reach; lying hamstring stretch; hamstring stretch with band; elevated hamstring stretch; bent-leg hamstring stretch; crossbody hamstring stretch; single leg hamstring stretch; standing forward bend; 90/90 hamstring; barre stretch
+ v lying hamstring stretch with band=equipment=band&position=lying&sides=one
+ c Hinge from your hips with a long back.
+ h Straighten your leg without forcing it. Lean until you feel the back of your thigh. Breathe slowly.
+ ! Rounding to reach the toes.
+Quad stretch | bodyweight | rfe10 vas7 hfl4 | 1 3 0 10 0 8 0 | kne1 | ru! yo cy gs re
+ u
+ o position standing lying kneeling
+ n quadriceps stretch; standing quad stretch; heel to glute stretch; prone quad stretch
+ c Heel to your glutes, knees together.
+ h Hold one foot behind you. Keep your hips forward. Breathe and hold.
+ ! Pulling the knee out to the side.
+Hip flexor stretch | bodyweight | hfl10 rfe7 | 1 3 0 10 0 9 0 | - | yo! ru! cy re gs fs
+ u
+ o position halfkneeling standing lying
+ n kneeling hip flexor stretch; lunge stretch; runner's lunge; runners lunge stretch; solo hip flexor stretch; psoas stretch; low lunge; long lunge pulse stretch; lunge with twist stretch; standing hip flexor stretch; hip flexor lunge
+ c Tuck your hips under before you lean.
+ h Kneel on one knee. Squeeze that glute. Shift forward until you feel the front of your hip.
+ ! Arching the lower back.
+Couch stretch | bodyweight | rfe10 hfl9 vas6 | 2 3 0 10 0 7 0 | kne2 | ff wl ru cy yo gs
+ u
+ g wall
+ n rear-foot-elevated hip flexor stretch; wall quad stretch; bulgarian stretch
+ c Back shin up a wall, glute tight.
+ h Put one knee close to a wall with the shin up. Step the other foot forward. Raise your chest slowly.
+ ! Flaring the ribs.
+Pigeon stretch | bodyweight | gmx10 gmd8 | 2 2 0 10 0 8 0 | kne2 | yo! ru cb re gs
+ u
+ o position kneeling lying seated standing
+ n pigeon pose; piriformis stretch; seated piriformis stretch; seated figure four; glute stretch; elevated pigeon; standing figure four
+ v figure four stretch=position=lying; seated figure four stretch=position=seated
+ as position=lying: Lying figure four stretch; position=seated: Seated figure four stretch
+ c Front shin across, hips square.
+ h Bring one shin in front of you. Extend the other leg back. Lower your chest.
+ ! Letting the hip roll out.
+90/90 hip switch | bodyweight | gmd8 gmx7 add5 hfl3 | 2 2 0 9 0 7 0 | hip1 | yo! cb re gs ff
+ l r
+ o sides alternating
+ n 90/90 stretch; 90 90 hip switches; shinbox; shinbox ir stretch; hip switches; shin box switch; 90/90 internal rotation
+ c Rotate from side to side, sit tall.
+ h Sit with both knees at 90 degrees. Turn your knees to the other side. Move slowly.
+ ! Leaning back on your hands too much.
+Frog stretch | bodyweight | add10 gmd3 | 1 1 0 10 0 7 0 | hip1 | yo! cb gy wl fs
+ n frog pose; adductor stretch; groin stretch; adductor rock back; adductor rock backs; kneeling groin stretch; frog rock
+ c Knees wide, sit your hips back.
+ h Kneel with your knees wide apart. Rest on your forearms. Rock back gently.
+ ! Forcing the knees apart.
+Butterfly stretch | bodyweight | add10 | 1 1 0 9 0 7 0 | - | yo! gy cb gs
+ o position seated lying
+ n butterfly pose; seated groin stretch; bound angle; happy baby; lying butterfly; inner thigh stretch
+ c Soles together, sit tall.
+ h Bring your feet together. Let your knees drop. Lean forward with a long back.
+ ! Bouncing the knees.
+Pancake stretch | bodyweight | add10 hml8 | 3 1 0 10 0 5 0 | - | gy! yo! ca cb
+ o position seated standing
+ n seated straddle; straddle stretch; standing pancake; seated pancake; wide-leg forward fold; pancake fold
+ c Legs wide, chest forward from your hips.
+ h Sit with your legs apart. Tilt your pelvis forward. Walk your hands out.
+ ! Rounding your back.
+Pancake good morning | bodyweight plate* dumbbell* | add10 hml9 les4 hfl4 | 4 2 1 10 0 3 0 | low2 | gy ca yo
+ l r
+ o position seated standing
+ n seated pancake good morning; standing pancake good morning; loaded pancake; weighted pancake
+ c Hinge in a straddle, light weight only.
+ h Set your legs wide. Hinge forward with a flat back. Pull yourself up with your hips.
+ ! Loading it before you own the stretch.
+Front split | bodyweight | hml10 hfl10 rfe5 | 5 3 0 10 0 5 0 | hip2 | gy! yo! cb
+ u
+ n front split stretch; splits; front splits; hanumanasana
+ c Hips square, slide slowly.
+ h Start in a low lunge. Slide your front heel forward. Support yourself with your hands.
+ ! Opening the hips to go lower.
+Side split | bodyweight | add10 hml5 gmd2 | 5 3 0 10 0 4 0 | hip3 | gy! cb! yo
+ n middle split; side splits; straddle split; box split; center split
+ c Toes up or forward, hips in line.
+ h Slide your feet apart. Support your weight with your hands. Ease out before it pinches.
+ ! Pushing into hip pain.
+Calf stretch | bodyweight band | gas10 sol6 | 1 1 0 10 0 9 0 | ank1 | ru! re fs gs yo
+ o position standing seated; sides one both
+ n standing calf stretch; wall calf stretch; step calf stretch; gastrocnemius stretch; supported calf stretch; plantarflexion stretch with band; sitting calf stretch; downward dog calf stretch
+ c Back knee straight, heel down.
+ h Stand facing a wall. Step one leg back. Lean until your calf stretches.
+ ! Turning the back foot out.
+Soleus stretch | bodyweight | sol10 gas3 | 1 1 0 10 0 6 0 | ank1 | ru! re fs
+ u
+ n achilles stretch; bent-knee calf stretch; standing soleus stretch; soleus achilles stretch
+ c Same as a calf stretch with your knee bent.
+ h Stand close to a wall. Bend your back knee. Keep the heel on the floor.
+ ! Lifting the heel.
+Ankle rock | bodyweight band kettlebell* | sol8 tib5 gas4 | 1 2 0 9 0 6 0 | ank1 | re! wl ru fs gs
+ l r
+ u
+ n ankle dorsiflexion rocks; knee to wall; ankle mobilization; banded ankle mobility; ankle mobility; ankle dorsiflexion mobility; wall drill ankle; half-kneeling ankle rock
+ c Drive your knee over your toes, heel down.
+ h Kneel on one knee. Rock your front knee forward. Return and repeat.
+ ! Lifting the heel.
+Ankle circle | bodyweight | tib5 sol4 gas4 | 0 1 0 3 0 4 0 | - | ru re gs
+ l r
+ u
+ n ankle roll; ankle rotation; ankle rolls; ankle cars
+ c Draw slow full circles with your foot.
+ h Lift one foot. Circle it slowly. Change direction.
+ ! Moving the whole leg.
+Shin stretch | bodyweight | tib10 | 1 1 0 9 0 3 0 | ank1 | ru cb
+ n tibialis stretch; toe sit; seiza stretch; elevated prayer stretch feet
+ c Sit back on your heels, toes pointed.
+ h Kneel with the tops of your feet down. Sit back gently. Lean back for more.
+ ! Forcing sore knees.
+IT band stretch | bodyweight band | gmd9 gmx5 | 1 2 0 8 0 5 0 | - | ru! cy
+ u
+ o position standing lying
+ n standing it band stretch; iliotibial band stretch; cross-leg side bend; tfl stretch; outer hip stretch
+ c Cross your legs and push your hip out.
+ h Stand with one foot behind the other. Lean away from the back leg. Push your hip to the side.
+ ! Twisting the trunk.
+Knee-to-chest stretch | bodyweight | gmx9 les6 | 0 0 0 7 0 6 0 | - | re! yo gs
+ o position lying; sides one both
+ n knee hug; single knee to chest; double knee to chest; knees to chest; wind-relieving pose
+ c Lie down and hug your knee in.
+ h Lie on your back. Pull one or both knees in. Breathe into your lower back.
+ ! Pulling on the kneecap.
+Hip circle | bodyweight band | gmd6 hfl6 gmx5 add4 | 1 3 0 5 0 5 0 | - | gs ru cb re
+ l r
+ o position standing kneeling; sides one both
+ n hip cars; hip circles; hip rotations; standing hip circle; hip opener; hip controlled rotation
+ c Big slow circles with your knee.
+ h Stand on one leg. Lift the other knee and circle it out. Reverse the direction.
+ ! Swinging the trunk.
+Leg swing | bodyweight | hml7 hfl7 gmx4 add5 gmd4 | 1 3 0 7 0 7 0 | - | ru! fs! cb gs
+ l r
+ u
+ n leg swings; leg swings front-back; side leg swing; crossbody leg swing; lateral leg swing; dynamic leg swing
+ c Loose swings, tall body.
+ h Hold a wall for balance. Swing one leg forward and back. Then swing it side to side.
+ ! Kicking hard from cold.
+World's greatest stretch | bodyweight | hfl8 hml7 obl6 add5 ues4 gmx5 | 2 3 1 9 0 7 0 | - | fs! gs! yo ru ff cb
+ l r
+ o sides alternating one
+ n worlds greatest stretch; lunge with rotation; spiderman lunge; spiderman stretch; limber 11
+ c Lunge, drop your elbow, then rotate up.
+ h Step into a long lunge. Bring your elbow toward your foot. Turn and reach to the ceiling.
+ ! Rushing the rotation.
+Deep squat hold | bodyweight kettlebell* | add8 gmx6 sol6 les5 vas4 | 2 3 1 10 0 7 0 | kne1 ank1 | wl! yo! ff ca gs
+ n third world squat; asian squat; malasana; supported deep squat breathing; squat prying; prying goblet squat; resting squat; garland pose
+ c Heels down, chest up, knees out.
+ h Sink into your deepest squat. Push your knees out with your elbows. Breathe and stay.
+ ! Rolling onto the toes.
+Downward dog | bodyweight | hml8 gas7 lat6 fd3 ltr3 | 2 2 1 8 0 7 0 | wri2 | yo! ru ca
+ n downward facing dog; down dog; adho mukha svanasana; extended puppy pose
+ v puppy pose=shape=knees
+ o shape full knees
+ as shape=knees: Puppy pose
+ c Hips high, long spine, heels heavy.
+ h Start on all fours. Lift your hips up and back. Press the floor away.
+ ! Rounding your back to straighten your legs.
+Cobra stretch | bodyweight | uab9 lab7 hfl4 | 1 1 0 9 0 7 0 | low2 | yo! re cb gs
+ n cobra pose; upward-facing dog; sphinx; sphinx pose; upward dog; gentle upward-facing dog; prone press-up; mckenzie press-up; ab stretch; press-up stretch
+ c Lift your chest, hips heavy.
+ h Lie face down with hands by your ribs. Press your chest up. Keep your shoulders down.
+ ! Pushing into back pain.
+Child's pose | bodyweight | lat7 les7 gmx5 | 0 0 0 8 0 8 0 | - | yo! re gs
+ n childs pose; balasana; extended arm child's pose; prayer stretch; elevated prayer stretch; resting pose; kneeling lat stretch
+ c Sit back on your heels and reach forward.
+ h Kneel with your knees apart. Fold forward and reach. Breathe into your back.
+ ! Holding tension in the shoulders.
+Cat-cow | bodyweight | ues7 les7 uab5 dpc3 | 0 0 0 6 0 8 0 | - | yo! re! gs
+ l r
+ n cat cow; cat-camel; cow-cat; yoga exercise cow-cat; cat stretch; spinal waves
+ c Round up, then arch down, with your breath.
+ h Start on hands and knees. Breathe out as you round. Breathe in as you arch.
+ ! Moving only the neck.
+Thoracic rotation | bodyweight | ues8 obl7 mcp3 | 1 1 0 8 0 7 0 | - | re! fs yo gs sw cb
+ l r
+ u
+ o position kneeling lying halfkneeling seated
+ n t-spine rotation; quadruped thoracic rotation; half kneeling thoracic rotation; torso rotation stretch; bretzel stretch; gentle thoracic rotation; wall-hold rotation; side-lying thoracic rotation; prone lizard rotation
+ v open book=position=lying; thread the needle=position=kneeling
+ as position=lying: Open book
+ c Turn your upper back, hips still.
+ h Kneel and place one hand behind your head. Rotate your elbow to the ceiling. Follow it with your eyes.
+ ! Twisting from the lower back.
+Thoracic extension | roller bodyweight | ues9 mcp4 lat4 | 1 1 0 8 0 6 0 | - | re! wl gs sw
+ l r
+ n t-spine extension; foam roller thoracic extension; upper back extension on roller; bench thoracic extension; upper back foam roll extension
+ c Lean back over the roller, ribs down.
+ h Place a roller under your upper back. Support your head. Extend over it and move up a little.
+ ! Bending from the lower back.
+Lying spinal twist | bodyweight | obl8 les6 gmd5 gmx4 | 0 0 0 7 0 6 0 | - | yo! re
+ u
+ o position lying seated standing
+ n supine twist; spinal twist; lower back rotation; windshield wiper stretch; seated twist stretch; iron cross stretch; bent-knee iron cross; knee drop; scorpion stretch
+ c Drop your knees to one side, shoulders down.
+ h Lie on your back with knees bent. Lower them to one side. Look the other way.
+ ! Forcing the knee to the floor.
+Side stretch | bodyweight | obl9 lat6 | 0 0 0 7 0 6 0 | - | yo! sw gs
+ u
+ o position standing seated kneeling
+ n standing side bend stretch; side bend stretch; lateral stretch; crescent moon; side reach
+ c Reach up and over to one side.
+ h Stand tall and lift one arm. Lean away from it. Keep both feet heavy.
+ ! Leaning forward.
+Chest stretch | bodyweight band | mcp10 fd7 ucp6 blg3 | 1 1 0 10 0 8 0 | - | gs! bb yo sw re
+ o position standing lying; sides one both
+ n doorway pectoral stretch; doorway stretch; pec stretch; extreme pec stretch; wall chest stretch; doorway chest stretch; corner stretch
+ g wall
+ c Forearm on the frame, turn away gently.
+ h Place your forearm on a doorway. Step through. Turn until your chest stretches.
+ ! Shrugging the shoulder.
+Shoulder stretch | bodyweight | rd9 sd6 ext5 | 0 0 0 8 0 8 0 | - | gs! sw yo cb fs
+ u
+ n cross-body stretch; cross-body shoulder stretch; delt stretch; horizontal shoulder flexion stretch; extreme shoulder stretch; rear delt stretch; posterior shoulder stretch; arm across chest stretch
+ c Pull your arm across your chest.
+ h Bring one arm across your body. Hold it above the elbow. Keep your shoulder down.
+ ! Twisting the trunk.
+Sleeper stretch | bodyweight | ext9 rd5 | 2 1 0 9 0 4 0 | sho2 | sw fs re
+ u
+ n internal rotation stretch; shoulder internal rotation stretch
+ c Lie on your side and ease your hand down.
+ h Lie on your shoulder with the elbow in front. Press your forearm toward the floor. Stop at a mild stretch.
+ ! Pushing through a pinch.
+Shoulder extension stretch | bodyweight stick | fd9 mcp6 blg6 | 1 1 0 9 0 4 0 | sho1 | gy! ca sw
+ o position seated standing
+ n seated shoulder extension stretch; external rotation stretch; hands behind back stretch; reverse shoulder stretch; back clasp
+ c Hands behind you, chest up.
+ h Sit with your hands on the floor behind you. Slide your hips forward. Keep your arms straight.
+ ! Rounding the shoulders.
+Triceps stretch | bodyweight band | tlg10 lat4 | 0 0 0 9 0 7 0 | - | gs yo sw bb
+ u
+ n overhead triceps stretch; standing triceps stretch; arm and neck stretch
+ c Hand down your back, pull the elbow.
+ h Lift one arm and bend the elbow. Pull it gently with your other hand. Stand tall.
+ ! Pushing the head forward.
+Biceps stretch | bodyweight | blg10 bsh8 fd5 brc4 | 0 0 0 9 0 5 0 | - | bb gy gs
+ u
+ o position standing seated
+ n standing biceps stretch; wall biceps stretch; bicep wall stretch
+ c Palm on a wall, turn away.
+ h Place your palm on a wall behind you. Straighten the elbow. Turn your chest away.
+ ! Hyperextending the elbow.
+Lat stretch | bodyweight band | lat10 ter7 obl4 | 1 1 0 10 0 7 0 | - | cl! sw ca bb gs
+ o position standing kneeling; sides one both
+ n extreme lat stretch; bench lat stretch; band lat stretch; hanging lat stretch; prayer lat stretch
+ v butcher's block stretch=position=kneeling&sides=both
+ c Hold something solid and sink away from it.
+ h Grab a post at hip height. Push your hips back. Lean to one side for more.
+ ! Bending the elbow.
+Wrist stretch | bodyweight | wfl9 wex9 | 0 0 0 8 0 8 0 | wri1 | cl! gy ca cb gs
+ o sides both one; position standing kneeling
+ n forearm stretch; wrist flexor stretch; wrist extensor stretch; prayer hands stretch; wrist mobility; kneeling wrist rock
+ v wrist rock=position=kneeling&sides=both
+ c Ease your hand back, then forward.
+ h Straighten your arm. Pull your fingers back gently. Repeat with the palm facing you.
+ ! Yanking the fingers.
+Wrist circle | bodyweight | wfl4 wex4 | 0 0 0 3 0 5 0 | - | gy cl cb gs
+ l r
+ n wrist circles; wrist rolls; wrist cars
+ c Slow circles both ways.
+ h Make a loose fist. Circle your wrists. Change direction.
+ ! Moving the elbows.
+Arm circle | bodyweight | sd6 fd5 rd4 utr3 | 0 0 1 3 0 7 0 | - | sw! gs cb fs
+ l r
+ o sides both alternating one
+ n arm circles; forward arm circles; backward arm circles; shoulder circle; shoulder rolls; forward shoulder rotation; backward shoulder rotation; arm swings; shoulder cars; upper back warm-up
+ c Small circles first, then bigger.
+ h Hold your arms out. Circle them forward. Reverse after ten.
+ ! Shrugging.
+Neck stretch | bodyweight | utr9 nex6 nfl6 | 0 0 0 8 0 7 0 | nck1 | re! yo cb gs
+ u
+ n front neck stretch; back neck stretch; side neck stretch; levator scapulae stretch; upper trap stretch; neck stretches; levator stretch; trap stretch
+ c Ear to shoulder, light pressure.
+ h Sit tall and drop one shoulder. Tilt your head away. Add the weight of your hand only.
+ ! Pulling hard on the head.
+Neck circle | bodyweight | nfl4 nex4 utr3 | 0 0 0 3 0 5 0 | nck1 | re yo cb
+ l r
+ n neck half circles; clockwise neck circles; counterclockwise neck circles; neck cars; head turns; head tilts; neck rolls; neck rotation; neck mobility
+ c Slow, small and pain-free.
+ h Sit tall. Move your head in a slow half circle. Go back the way you came.
+ ! Rolling the head fully back.
+Dynamic warm-up | bodyweight | gas5 hfl5 gmx5 sd4 dpc4 | 1 2 2 4 0 6 0 | - | gs! ru fs cb
+ n warm-up; warm up; radio taiso; general warm-up; movement prep; activation; joint rotations
+ c Five to ten easy minutes before you train.
+ h Start with light movement. Add joint circles and swings. Finish with easy sets of your first lift.
+ ! Stretching hard while cold.
+Yoga flow | bodyweight | uab6 dpc6 hml6 fd5 gmx5 ues4 | 3 4 3 7 0 6 0 | - | yo! gs ru re
+ n yoga; sun salutation; vinyasa; surya namaskar; yoga session; hatha yoga; pilates; pilates session
+ c Move with your breath.
+ h Pick a sequence you know. Link one breath to each movement. Rest in child's pose when needed.
+ ! Forcing a pose to match a photo.
+@ release stretch mobility t
+Foam roll calves | roller ball | gas8 sol8 | 0 0 0 2 1 6 0 | - | ru! re gs
+ o sides both one
+ n calves foam roller; calf foam rolling; calf smash
+ c Slow passes, pause on tight spots.
+ h Rest your calf on the roller. Lift your hips. Roll slowly from ankle to knee.
+ ! Rolling over the back of the knee.
+Foam roll quads | roller ball | vas8 rfe8 | 0 0 0 2 1 6 0 | - | ru! cy bb gs
+ o sides both one
+ n foam roller quadriceps; quad foam rolling; quad smash
+ c Slow passes from hip to knee.
+ h Lie face down with the roller under your thighs. Roll slowly. Bend your knee for more.
+ ! Holding your breath.
+Foam roll hamstrings | roller ball | hml8 hms8 | 0 0 0 2 1 5 0 | - | ru gs
+ o sides both one
+ n hamstring foam roller; hamstring foam rolling
+ c Roll from your glutes to above the knee.
+ h Sit with the roller under your thighs. Support yourself with your hands. Move slowly.
+ ! Rolling behind the knee joint.
+Foam roll glutes | roller ball | gmx8 gmd7 | 0 0 0 2 1 6 0 | - | ru gs re cy
+ u
+ n foam roller gluteus; smr glutes; lacrosse ball glutes; glute foam rolling; piriformis release; smr glutes lax ball
+ c Sit on it and lean to one side.
+ h Cross one ankle over your knee. Lean toward that hip. Pause on tight spots.
+ ! Pressing on a nerve that tingles.
+Foam roll outer thigh | roller | gmd6 vas6 | 0 1 0 2 1 6 0 | - | ru! cy
+ u
+ n foam roll it band; foam roller iliotibial band; it band roll; foam roller it band
+ c Light pressure along the side of your thigh.
+ h Lie on your side with the roller under your thigh. Support with your top leg. Roll slowly.
+ ! Grinding into sharp pain.
+Foam roll adductors | roller | add8 | 0 1 0 2 1 4 0 | - | cb fs gs
+ u
+ n foam roller adductors; inner thigh foam roll
+ c Inner thigh on the roller, short passes.
+ h Lie face down with one knee out. Put the roller under that thigh. Move slowly.
+ ! Going into the groin.
+Foam roll shins | roller ball | tib8 | 0 1 0 2 1 4 0 | - | ru
+ n foam roller anterior tibialis; shin foam roll; tibialis foam roll
+ c Gentle pressure beside the shin bone.
+ h Kneel with your shins on the roller. Shift forward slightly. Roll slowly.
+ ! Rolling on the bone.
+Foam roll back | roller ball | mtr7 ues7 lat5 | 0 0 0 3 1 7 0 | - | gs! re bb ru
+ n blackroll; upper back foam roll; lat foam roll; back roller; foam rolling; foam roller back; peanut roll
+ c Upper back only, arms crossed.
+ h Lie with the roller under your upper back. Lift your hips. Roll from mid-back to shoulders.
+ ! Rolling the lower back.
+@ rehab brace rehab r
+Chin tuck | bodyweight band | nfl8 nex4 | 1 0 0 2 0 6 0 | - | re! gs-
+ o position seated standing lying
+ n chin tucks; cervical retraction; double chin exercise; neck retraction
+ c Slide your head straight back.
+ h Sit tall. Glide your chin back as if making a double chin. Hold briefly.
+ ! Tilting the head down.
+Pelvic tilt | bodyweight | uab5 dpc7 gmx3 | 0 0 0 1 0 6 0 | - | re! yo
+ o position lying standing kneeling
+ n pelvic tilts; posterior pelvic tilt; pelvic wave; pelvic rock; pelvic clock
+ c Flatten your back, then let it go.
+ h Lie with your knees bent. Press your lower back into the floor. Relax and repeat.
+ ! Pushing with your legs.
+Pelvic floor contraction | bodyweight | dpc10 | 2 0 0 1 0 5 0 | - | re!
+ o style normal explosive hold slow; position lying seated standing
+ n kegel; kegels; kegel exercise; controlled kegels; pelvic floor exercise
+ v quick kegels=style=explosive; pelvic endurance hold=style=hold
+ c Lift inside, then relax fully.
+ h Tighten as if stopping gas. Keep breathing. Release completely before the next one.
+ ! Squeezing your glutes instead.
+Pelvic floor release | bodyweight | dpc6 | 2 0 0 5 0 3 0 | - | re! yo
+ n reverse kegel; reverse kegels; gentle reverse kegels; pelvic floor relaxation; pelvic drop
+ c Breathe in and let the pelvic floor drop.
+ h Lie down and relax your belly. Breathe in slowly. Let the muscles soften and lengthen.
+ ! Pushing down hard.
+Quad set | bodyweight | vas8 rfe3 | 0 0 0 0 0 4 0 | - | re!
+ u
+ o position lying seated
+ n quad sets; quadriceps setting; static quad contraction; isometric quad
+ c Press the back of your knee down and hold.
+ h Sit with your leg straight. Tighten your thigh. Hold five seconds.
+ ! Holding your breath.
+Heel slide | bodyweight | hml4 hms5 dpc4 | 0 0 0 4 0 4 0 | - | re!
+ u
+ n heel slides; supine heel slide; knee flexion slide
+ c Slide your heel toward you and back.
+ h Lie on your back. Slide one heel in. Return slowly.
+ ! Forcing painful range.
+Shoulder pendulum | bodyweight dumbbell* | sd2 fd2 rd2 | 0 0 0 4 0 4 0 | - | re!
+ u
+ n pendulum exercise; codman pendulum; shoulder dumbbell pendular exercise; pendular exercise; shoulder pendulum swing
+ c Let your arm hang and swing gently.
+ h Lean on a table. Let your arm hang loose. Rock your body so it swings.
+ ! Swinging with the shoulder muscles.
+Wall ankle drill | bodyweight | sol6 tib6 hfl4 gmd4 | 1 3 1 3 0 3 0 | - | ru! fs
+ g wall
+ l r
+ o sides alternating one
+ n wall drills; wall march; acceleration wall drill; wall drive
+ c Lean on a wall and switch knees fast.
+ h Lean with straight arms. Lift one knee. Switch with a straight body line.
+ ! Bending at the waist.
+@ breathing breathe breathing t
+Diaphragmatic breathing | bodyweight | dpc6 | 0 0 0 1 0 7 0 | - | yo! re! gs pl-
+ o position lying seated standing kneeling
+ n belly breathing; deep breathing; deep breathing standing or seated; relaxed diaphragmatic breathing; diaphragm breathing; box breathing; wall baby breathing; crocodile breathing; pranayama
+ c Breathe into your belly and sides.
+ h Place a hand on your belly. Breathe in through your nose. Breathe out longer than you breathed in.
+ ! Lifting the shoulders.
+90/90 breathing | bodyweight | dpc7 hml4 uab3 | 1 0 0 1 0 5 0 | - | re! gs pl-
+ g wall
+ n 90 90 breathing; wall supported breathing; 90/90 hip lift breathing; hooklying breathing
+ c Feet on a wall, exhale fully, ribs down.
+ h Lie with your feet on a wall and knees at 90 degrees. Tuck your hips slightly. Breathe out all the way.
+ ! Arching between breaths.
+Swimming breath drill | pool | dpc5 | 1 0 0 1 1 3 0 | - | sw! re
+ n bobbing exhale drill; recovery bobbing; bobbing; water breathing; bubble blowing
+ c Breathe out underwater, in above it.
+ h Hold the wall. Sink and blow out slowly. Rise and breathe in.
+ ! Holding your breath underwater.
+Meditation | bodyweight | dpc1 | 0 0 0 0 0 5 0 | - | yo! gs
+ n guided meditation; guided or free meditation; mindfulness; relaxation; savasana; corpse pose
+ c Sit or lie still and follow your breath.
+ h Get comfortable. Notice each breath. When your mind wanders, come back.
+ ! Judging how well you do it.

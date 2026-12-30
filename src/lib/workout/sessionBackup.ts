@@ -10,7 +10,7 @@
  * crosses midnight keeps writing to that day (see `resolveBackup`).
  */
 import { addDays, parseDateStr } from '$lib/dates';
-import type { SessionDetail } from './detail';
+import { MAX_SETS_LOGGED, type SessionDetail } from './detail';
 
 export const ACTIVE_SESSION_STORAGE_KEY = 'lift-tracker:active-session';
 export const ACTIVE_SESSION_BACKUP_VERSION = 3;
@@ -79,6 +79,14 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 	return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+const seconds = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
+const timestamp = (value: unknown) => Number.isSafeInteger(value) && Number(value) > 0 && Number(value) <= 8.64e15;
+function validTimer(value: unknown): value is Record<string, unknown> {
+	return isRecord(value) && typeof value.exerciseId === 'string' && !!value.exerciseId &&
+		Number.isInteger(value.setIndex) && Number(value.setIndex) >= 0 && Number(value.setIndex) < MAX_SETS_LOGGED &&
+		(value.targetSeconds == null || seconds(value.targetSeconds));
+}
+
 /** Structural validation — localStorage can hold anything (old versions, manual edits). */
 export function parseBackup(raw: string | null): ActiveSessionBackup | null {
 	if (!raw) return null;
@@ -122,6 +130,18 @@ export function parseBackup(raw: string | null): ActiveSessionBackup | null {
 			}
 		}
 	}
+	// A damaged timer should never invalidate the user's logged sets or revive
+	// a timed set which has already been completed.
+	const ongoing = parsed.ongoingTimer, rest = parsed.activeRest, pending = parsed.pendingRest;
+	if (!validTimer(ongoing) || !seconds(ongoing.countdownSeconds) ||
+		typeof ongoing.countdownRunning !== 'boolean' ||
+		(ongoing.countdownRunning ? !timestamp(ongoing.timerStartTimestamp) : ongoing.timerStartTimestamp != null) ||
+		timers[`${ongoing.exerciseId}-${ongoing.setIndex}`]) delete parsed.ongoingTimer;
+	if (!validTimer(rest) || !seconds(rest.remainingSeconds) ||
+		(rest.startTimestamp != null && !timestamp(rest.startTimestamp))) delete parsed.activeRest;
+	if (parsed.activeRest || !validTimer(pending) || !seconds(pending.targetSeconds) || !timestamp(pending.startAt)) delete parsed.pendingRest;
+	if (!timestamp(parsed.stoppedAt) || Number(parsed.stoppedAt) < parsed.workoutStartedAt) delete parsed.stoppedAt;
+	if (typeof parsed.noticeAck !== 'string') delete parsed.noticeAck;
 	return {
 		...(parsed as unknown as ActiveSessionBackup),
 		trackedReps: reps,
@@ -171,12 +191,17 @@ function remove(store: StorageLike | null) {
 	try { store?.removeItem(ACTIVE_SESSION_STORAGE_KEY); } catch { /* blocked */ }
 }
 
+function newest(local: ActiveSessionBackup | null, tab: ActiveSessionBackup | null) {
+	if (!local || !tab) return local ?? tab;
+	if (local.userId === tab.userId && local.workoutStartedAt === tab.workoutStartedAt &&
+		local.revision != null && tab.revision != null && local.revision !== tab.revision) {
+		return local.revision > tab.revision ? local : tab;
+	}
+	return (tab.savedAt ?? 0) > (local.savedAt ?? 0) ? tab : local;
+}
+
 export function loadBackupRaw(): ActiveSessionBackup | null {
-	const local = read(storage('localStorage'));
-	const tab = read(storage('sessionStorage'));
-	if (!tab) return local;
-	if (!local || (tab.savedAt ?? 0) > (local.savedAt ?? 0)) return tab;
-	return local;
+	return newest(read(storage('localStorage')), read(storage('sessionStorage')));
 }
 
 export function saveBackup(backup: ActiveSessionBackup): boolean {
@@ -218,12 +243,16 @@ export function resolveBackup(ctx: {
 	now?: number;
 	userId: string | null | undefined;
 }): ActiveSessionBackup | null {
-	const backup = loadBackupRaw();
-	if (!backup) return null;
-	const verdict = judgeBackup(backup, { ...ctx, now: ctx.now ?? Date.now() });
-	if (verdict === 'ok') return backup;
-	if (verdict === 'stale' || verdict === 'invalid') clearBackup();
-	return null;
+	const now = ctx.now ?? Date.now();
+	function candidate(store: StorageLike | null) {
+		const backup = read(store);
+		if (!backup || (backup.userId ?? null) !== (ctx.userId ?? null)) return null;
+		const verdict = judgeBackup(backup, { ...ctx, now });
+		if (verdict === 'ok') return backup;
+		if (verdict === 'stale' || verdict === 'invalid') remove(store);
+		return null;
+	}
+	return newest(candidate(storage('localStorage')), candidate(storage('sessionStorage')));
 }
 
 export function countLoggedSets(

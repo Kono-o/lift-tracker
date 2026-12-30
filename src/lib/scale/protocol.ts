@@ -157,7 +157,6 @@ function candidates(entries: Array<ImpedanceCandidate | null>): ImpedanceCandida
  */
 function parseBePacket(b: Uint8Array, checksumOk: boolean): ScaleFrame {
 	const whole = b[2 + 2 * 2] | (b[2 + 2 * 2 + 1] << 8);
-	const segment = b[2] | (b[3] << 8);
 	return {
 		packet: "be",
 		phase: "body",
@@ -166,7 +165,6 @@ function parseBePacket(b: Uint8Array, checksumOk: boolean): ScaleFrame {
 		impedance: candidates([
 			{ hypothesis: "be-wholebody", ohms: whole, raw: whole },
 			{ hypothesis: "be-wholebody", ohms: whole * 0.1, raw: whole },
-			{ hypothesis: "be-wholebody", ohms: segment, raw: segment },
 		]),
 		status: 0,
 		checksumOk,
@@ -185,7 +183,7 @@ export function parseScaleFrame(raw: Uint8Array | DataView): ScaleFrame | null {
 		// The XOR convention is only verified for 0xCF. Asserting one here would
 		// silently disable the 8-electrode path, so BE packets pass the byte-level
 		// check and are filtered by band + frame agreement instead.
-		return parseBePacket(b, true);
+		return b.length >= 12 ? parseBePacket(b, true) : null;
 	}
 	if (b[0] !== MARKER_CF) return null;
 
@@ -202,8 +200,10 @@ export function parseScaleFrame(raw: Uint8Array | DataView): ScaleFrame | null {
 	// Byte 1 doubles as a flag byte in openScale's decoder; the two values that
 	// mean "handle measurement" are never a plausible resting heart rate.
 	const hrByte = b[1];
+	// A low byte of an impedance word can look exactly like a pulse.
+	const pulseSlot = status === STATUS_STABLE && !inBand(((b[2] << 8) | b[1]) * 0.1);
 	const heartRate =
-		hrByte >= HEART_RATE_MIN && hrByte <= HEART_RATE_MAX && hrByte !== 0x80 && hrByte !== 0xff
+		pulseSlot && hrByte >= HEART_RATE_MIN && hrByte <= HEART_RATE_MAX && hrByte !== 0x80 && hrByte !== 0xff
 			? hrByte
 			: null;
 
@@ -215,7 +215,7 @@ export function parseScaleFrame(raw: Uint8Array | DataView): ScaleFrame | null {
 		phase: status === STATUS_STABLE ? "body" : "weigh",
 		weightKg,
 		heartRate,
-		impedance: candidates([
+		impedance: status === STATUS_SETTLING ? [] : candidates([
 			{ hypothesis: "b1b2-be-x0.1", ohms: be12, raw: (b[2] << 8) | b[1] },
 			{ hypothesis: "b5b6-x1", ohms: raw56, raw: raw56 },
 			{ hypothesis: "b5b6-x0.1", ohms: raw56 * 0.1, raw: raw56 },

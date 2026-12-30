@@ -1,4 +1,5 @@
 /** Account preferences. No client imports, so the API can read them too. */
+import { DEFAULT_TEMPLATE_COLOR } from "./templateColor";
 import type { BodyUnits, LoadUnits } from "./units";
 
 /** Preference blob stored on usernames.preferences. */
@@ -28,11 +29,17 @@ export interface AppPreferences {
 	weekly_goal?: number;
 	/** Bar used by the plate calculator, in kg. */
 	bar_kg?: number;
+	/** Equipment this person can use. Empty means everything. */
+	gym?: string[];
+	/** Saved catalog keys, newest first. */
+	favorites?: string[];
 }
+/** Preferences are stored in one small record. */
+export const MAX_FAVORITES = 100;
 
 export const DEFAULT_PREFERENCES: Required<AppPreferences> = {
 	theme: "dark",
-	accent: 242,
+	accent: DEFAULT_TEMPLATE_COLOR,
 	week_starts_on: 0,
 	haptics: true,
 	sounds: true,
@@ -50,6 +57,8 @@ export const DEFAULT_PREFERENCES: Required<AppPreferences> = {
 	load_units: "kg",
 	weekly_goal: 3,
 	bar_kg: 20,
+	gym: [],
+	favorites: [],
 };
 
 /**
@@ -71,6 +80,11 @@ export function readPreferences(stored: unknown): Required<AppPreferences> {
 		const name = key as keyof AppPreferences;
 		if (allowed[name] && !allowed[name].includes(value)) continue;
 		if (typeof value !== typeof merged[name] || Array.isArray(value) !== Array.isArray(merged[name])) continue;
+		if (name === "gym" || name === "favorites") {
+			const list = (value as unknown[]).filter((item): item is string => typeof item === "string" && item.length <= 140);
+			merged[name] = [...new Set(list)].slice(0, MAX_FAVORITES);
+			continue;
+		}
 		(merged as Record<string, unknown>)[name] = value;
 	}
 	return merged;

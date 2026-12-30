@@ -8,23 +8,24 @@ test('a key made in the app runs scripts, links, the docs and an assistant', asy
   await page.setViewportSize({ width: 412, height: 892 });
   await installBackend(page);
   await signIn(page);
-  await page.getByRole('button', { name: 'Account and settings', exact: true }).click();
-  const panel = page.getByRole('region', { name: 'API access' });
+  await page.goto('/#/you/api');
   const make = async (name: string, write: boolean) => {
-    await panel.getByRole('button', { name: 'Create a key' }).click();
-    await panel.getByLabel('Name').fill(name);
-    if (write) await panel.getByLabel(/^Read and write/).check();
-    await panel.getByRole('button', { name: 'Create key' }).click();
-    await expect(panel.getByText(`${name} is ready.`)).toBeVisible();
-    const key = await panel.locator('.secret code').first().innerText();
+    await page.getByRole('button', { name: 'New key' }).first().click();
+    const form = page.getByRole('dialog', { name: 'New key' });
+    await form.getByLabel('Name').fill(name);
+    if (write) await form.getByRole('button', { name: 'Read and write' }).click();
+    await form.getByRole('button', { name: 'Create key' }).click();
+    const made = page.getByRole('dialog', { name });
+    const key = await made.getByLabel('Key', { exact: true }).inputValue();
     expect(key).toMatch(/^lt_[0-9a-f]{64}$/);
-    return key;
+    // A key that can write must not end up in an address.
+    await expect(made.getByLabel('Calendar', { exact: true })).toHaveCount(write ? 0 : 1);
+    const link = write ? '' : await made.getByLabel('Spreadsheet', { exact: true }).inputValue();
+    await made.getByRole('button', { name: 'I have copied it' }).click();
+    return { key, link };
   };
-  const write = await make('Script', true);
-  await expect(panel.getByText('Calendar link')).toHaveCount(0);
-  await panel.getByRole('button', { name: 'I saved it' }).click();
-  const read = await make('Sheet', false);
-  const link = await panel.locator('.secret code').nth(1).innerText();
+  const { key: write } = await make('Script', true);
+  const { key: read, link } = await make('Sheet', false);
 
   const headers = { authorization: 'Bearer ' + write };
   expect((await request.get('/api/v2/today')).status()).toBe(401);
@@ -40,6 +41,21 @@ test('a key made in the app runs scripts, links, the docs and an assistant', asy
   const ask = (name: string, args: object) => request.post('/api/v2/mcp?key=' + read, { headers: { accept: 'application/json, text/event-stream' }, data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } } }).then((res) => res.text());
   expect(await ask('get_workout', { date: 'latest' })).toContain('Bench press');
   expect(await ask('log_sets', { exercise: 'Bench press', sets: '1@1' })).toContain('can only read');
+
+  // Backfill across a change of baseline and retry the same import after a lost response.
+  const now = Date.now();
+  const readings = [22, 18, 14, 3, 1].map((days, i) => ({
+    weight: i < 3 ? 160 : 80, measured_at: new Date(now - days * 86400000).toISOString()
+  }));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await request.post('/api/v2/body', { headers, data: readings });
+    expect(result.status(), await result.text()).toBe(201);
+  }
+  const report = await request.get('/api/v2/body/report', { headers });
+  expect(report.status(), await report.text()).toBe(200);
+  expect((await report.json()).data).toMatchObject({
+    readings: 5, days_observed: 5, status: 'sparse', kg_per_week: null, trend_kg: 80
+  });
 
   const sheet = await request.get(link);
   expect(sheet.headers()['content-type']).toContain('text/csv');
@@ -66,11 +82,10 @@ test('a key made in the app runs scripts, links, the docs and an assistant', asy
   await expect(endpoint.locator('.returns pre')).toContainText('estimated_1rm');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Account and settings', exact: true }).click();
-  await panel.getByRole('button', { name: 'Delete Sheet' }).click();
-  await panel.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(panel.getByText('Sheet', { exact: true })).toHaveCount(0);
+  await page.goto('/#/you/api');
+  await page.getByRole('button', { name: 'Delete Sheet' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Sheet', { exact: true })).toHaveCount(0);
   expect((await request.get(link)).status()).toBe(401);
   expect(errors).toEqual([]);
 });

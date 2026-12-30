@@ -9,6 +9,15 @@ export class ApiError extends Error {
 export const invalid = (message: string, param?: string, hint?: string) => new ApiError(422, 'invalid_request', message, hint, param);
 export const missing = (what: string, hint?: string) => new ApiError(404, 'not_found', what, hint);
 
+/** Never let the server's time zone or Date.parse rollover change a measurement. */
+export function timestamp(value: unknown, param: string): number {
+	const iso = typeof value === 'string' ? value.trim() : '';
+	const explicit = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso);
+	const time = explicit && parseDateStr(iso.slice(0, 10)) ? Date.parse(iso) : NaN;
+	if (!Number.isFinite(time)) throw invalid(`${param} is not a time`, param, 'Use a timestamp with a time zone such as 2026-12-01T07:00:00Z.');
+	return time;
+}
+
 export type KeyInfo = { id: string; name: string; can_write: boolean; time_zone: string; expires_at: string | null; remaining: number };
 export type Caller = (action: string, args: Record<string, unknown>) => Promise<{ data: any; key: KeyInfo | null }>;
 
@@ -17,7 +26,7 @@ const HINTS: Record<string, string> = {
 	missing_key: 'Create a key in the app under Settings, API access. Send it as "Authorization: Bearer lt_…".',
 	invalid_key: 'Create a new key in the app under Settings, API access.', expired_key: 'Create a new key in the app under Settings, API access.',
 	read_only_key: 'Create a key with write access to change data.',
-	workout_exists: 'Add ?on_conflict=append to add to it, or ?on_conflict=replace to overwrite it.',
+	workout_exists: 'Add ?on_conflict=append to add to it, ?on_conflict=replace to overwrite it, or "another": true to log one more on the same day.',
 	day_taken: 'Pick another day, or delete what is there first.', not_owned: 'Copy it in the app to get your own version.',
 	workout_in_progress: 'Finish or cancel it in the app first.', workout_changed: 'Send the request again.', rate_limited: 'Wait for the time in Retry-After. Lists return up to 500 rows per call.'
 };
@@ -105,6 +114,18 @@ export class Context {
 	}
 	/** The caller's calendar day, not the server's. */
 	async today(): Promise<string> { return dayIn(await this.timeZone(), this.now()); }
+	/** The caller's calendar day of a time. */
+	async dayOf(): Promise<(time: string) => string> { const format = calendar(await this.timeZone()); return (time) => format(new Date(time)); }
+	/** Minutes after the caller's midnight, of a time or of right now. */
+	async minuteOf(): Promise<(time: string | number) => number> {
+		const clock = new Intl.DateTimeFormat('en-GB', { timeZone: await this.timeZone(), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+		return (time) => { const p = Object.fromEntries(clock.formatToParts(new Date(time)).map((part) => [part.type, part.value])); return Number(p.hour) * 60 + Number(p.minute); };
+	}
+	/** A workout is named by its day, and from the second one of a day on by day and number: 2026-12-29.2, today.2. */
+	async session(value: string, param = 'date'): Promise<{ date: string; session: number | null }> {
+		const [, day, n] = /^(.+)\.([1-9])$/.exec(value.trim()) ?? [];
+		return n ? { date: await this.date(day, param), session: Number(n) } : { date: await this.date(value, param), session: null };
+	}
 	async date(value: string, param: string): Promise<string> {
 		const text = value.trim().toLowerCase();
 		if (parseDateStr(text)) return text;
@@ -119,7 +140,7 @@ export class Context {
 			return addMonths(today, amount * (relative[3] === 'y' ? 12 : 1));
 		}
 		// A full timestamp means the day it was in the caller's time zone.
-		if (/^\d{4}-\d{2}-\d{2}t/.test(text) && !Number.isNaN(Date.parse(value))) {
+		if (/^\d{4}-\d{2}-\d{2}t/.test(text) && parseDateStr(text.slice(0, 10)) && !Number.isNaN(Date.parse(value))) {
 			return /z$|[+-]\d{2}:?\d{2}$/.test(text) ? dayIn(await this.timeZone(), new Date(value)) : text.slice(0, 10);
 		}
 		throw invalid(`${param} is not a date`, param, 'Use YYYY-MM-DD, today, yesterday, or a span such as -30d, -12w, -6m or -1y.');
@@ -140,11 +161,18 @@ export class Context {
 		let after = this.query.after;
 		const size = everything ? 500 : Number(this.query.limit ?? 50);
 		const out: any[] = [];
+		const timed = action === 'readings' || action === 'activity_sessions';
 		for (;;) {
-			const rows: any[] = await this.call(action, { ...args, ascending, limit: size + 1, ...(after ? { after } : {}) });
+			// Split only once. Activity IDs can contain punctuation, including '~'.
+			const split = timed && after ? after.indexOf('~') : -1;
+			const position = split < 0 ? { after } : { after: after.slice(0, split), after_id: after.slice(split + 1) };
+			const rows: any[] = await this.call(action, { ...args, ascending, limit: size + 1, ...(after ? position : {}) });
 			out.push(...rows.slice(0, size));
 			if (rows.length <= size) return out;
-			after = cursor(rows[size - 1]);
+			const last = rows[size - 1];
+			const nextPosition = cursor(last) + (timed ? '~' + last.id : '');
+			if (!nextPosition || nextPosition === after) throw new ApiError(503, 'invalid_page', 'The database did not advance to the next page');
+			after = nextPosition;
 			if (!everything) {
 				const next = new URL(this.url);
 				next.searchParams.delete('key');
@@ -159,20 +187,34 @@ export class Context {
 export function checkZone(zone: string) {
 	try { new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { throw invalid(`Unknown time zone "${zone}"`, 'tz', 'Use a name such as Europe/Berlin or America/New_York.'); }
 }
-export function dayIn(zone: string, at: Date): string {
-	const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at).map((p) => [p.type, p.value]));
-	return `${parts.year}-${parts.month}-${parts.day}`;
+function calendar(zone: string) {
+	const formatter = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' });
+	return (at: Date) => {
+		const parts = Object.fromEntries(formatter.formatToParts(at).map((p) => [p.type, p.value]));
+		return `${parts.year}-${parts.month}-${parts.day}`;
+	};
 }
-/** Midnight of a calendar day in a zone, as an instant. */
+export function dayIn(zone: string, at: Date): string { return calendar(zone)(at); }
+// First instant of the requested local day. In a midnight gap the first
+// clock reading can be 01:00. A skipped date gets an empty half-open range.
 export function dayStart(zone: string, date: string): string {
 	const utc = Date.parse(date + 'T00:00:00Z');
-	const offset = (at: number) => {
-		const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-			.formatToParts(at).map((part) => [part.type, part.value]));
-		return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`) - at;
+	if (!Number.isFinite(utc)) throw invalid('Invalid calendar date', 'date');
+	const formatter = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23',
+		year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+	const wall = (at: number) => {
+		const p = Object.fromEntries(formatter.formatToParts(at).map(part => [part.type, part.value]));
+		return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`);
 	};
-	const guess = utc - offset(utc);
-	return new Date(utc - offset(guess)).toISOString();
+	const guess = utc - (wall(utc) - utc);
+	if (wall(guess) === utc && wall(guess - 1) < utc) return new Date(guess).toISOString();
+	let low = utc - 86400000, high = utc + 86400000;
+	while (high - low > 1) {
+		const mid = low + Math.floor((high - low) / 2);
+		if (wall(mid) < utc) low = mid;
+		else high = mid;
+	}
+	return new Date(high).toISOString();
 }
 export function addMonths(date: string, months: number): string {
 	const [y, m, d] = date.split('-').map(Number);
@@ -184,12 +226,12 @@ export function addMonths(date: string, months: number): string {
 const cell = (value: unknown) => {
 	let text = value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 	// A leading = + - @ would run as a formula in a spreadsheet.
-	if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+	if (typeof value === 'string' && /^\s*[=+\-@]|^[\t\r\n]/.test(text)) text = `'${text}`;
 	return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 /** Nested objects become dotted columns and lists of words become one cell. */
 export function flatten(row: Record<string, any>, prefix = ''): Record<string, unknown> {
-	const out: Record<string, unknown> = {};
+	const out: Record<string, unknown> = Object.create(null);
 	for (const [key, value] of Object.entries(row)) {
 		if (Array.isArray(value)) out[prefix + key] = value.every((item) => typeof item !== 'object') ? value.join('; ') : value;
 		else if (value && typeof value === 'object') Object.assign(out, flatten(value, prefix + key + '.'));
@@ -199,6 +241,8 @@ export function flatten(row: Record<string, any>, prefix = ''): Record<string, u
 }
 export function toCsv(rows: Record<string, any>[], columns: string[] = []): string {
 	const flat = rows.map((row) => flatten(row));
-	const names = [...new Set([...columns, ...flat.flatMap((row) => Object.keys(row))])];
+	const fields = new Set(columns);
+	for (const row of flat) for (const key of Object.keys(row)) fields.add(key);
+	const names = [...fields];
 	return [names, ...flat.map((row) => names.map((name) => row[name]))].map((line) => line.map(cell).join(',')).join('\r\n') + '\r\n';
 }

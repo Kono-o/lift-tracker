@@ -1,0 +1,28 @@
+# Easiest to hardest. Each step is an exercise id, or a variation key.
+incline-push-up|height=high > incline-push-up > knee-push-up > push-up > push-up|range=deficit > archer-push-up > one-arm-push-up
+push-up > decline-push-up > pseudo-planche-push-up
+diamond-push-up > triceps-plank-press > ring-triceps-extension
+pike-push-up > pike-push-up|range=deficit > handstand-push-up > handstand-push-up|range=deficit > handstand-push-up|support=none
+bench-dip > dip|equipment=machine > dip|equipment=band > dip > dip|equipment=straps
+dead-hang > scapular-pull-up > pull-up|equipment=machine > pull-up|equipment=band > pull-up|style=slow > pull-up > l-sit-pull-up > archer-pull-up > pull-up|sides=one
+chin-up|equipment=machine > chin-up|equipment=band > chin-up > chin-up|sides=one
+pull-up > pull-up|style=explosive > muscle-up > muscle-up|equipment=straps
+inverted-row > front-lever-pull-up
+front-lever > front-lever|shape=advtuck > front-lever|shape=oneleg > front-lever|shape=straddle > front-lever|shape=full
+back-lever > back-lever|shape=advtuck > back-lever|shape=oneleg > back-lever|shape=straddle > back-lever|shape=full
+planche-lean > planche > planche|shape=advtuck > planche|shape=straddle > planche|shape=full
+crow-pose > handstand > handstand|support=none > handstand-walk
+l-sit|shape=tuck > l-sit|shape=oneleg > l-sit > v-sit
+hanging-leg-raise|shape=tuck&support=pad > hanging-leg-raise|shape=tuck > hanging-leg-raise > toes-to-bar > windshield-wiper|position=standing
+plank|shape=knees > plank > plank|equipment=plate > ab-wheel-rollout > ab-wheel-rollout|shape=full
+dead-bug > hollow-hold|shape=tuck > hollow-hold > dragon-flag|shape=tuck > dragon-flag
+bodyweight-squat > goblet-squat > front-squat > back-squat
+bodyweight-squat > split-squat|equipment=bodyweight > bulgarian-split-squat|equipment=bodyweight > pistol-squat|equipment=straps > pistol-squat|range=raised > pistol-squat
+split-squat > shrimp-squat
+glute-bridge > glute-bridge|sides=one > hip-thrust|equipment=bodyweight > hip-thrust
+sliding-leg-curl > nordic-curl|equipment=band > nordic-curl
+cable-pull-through > romanian-deadlift|equipment=dumbbell > romanian-deadlift > deadlift
+copenhagen-plank|shape=knees > copenhagen-plank
+squat-jump > box-jump > depth-jump
+power-clean|range=raised > power-clean > clean > clean-and-jerk
+overhead-press > push-press > push-jerk > split-jerk

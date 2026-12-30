@@ -25,7 +25,6 @@
 
 import {
 	biaLbmCoefficient,
-	bodyAgeYears,
 	bodyFatBia,
 	bodyWaterPctFromFat,
 	boneMassBia,
@@ -69,8 +68,7 @@ export type BodyMetricKey =
 	| "protein_pct"
 	| "protein_mass_kg"
 	| "bmr_kcal"
-	| "tdee_kcal"
-	| "body_age";
+	| "tdee_kcal";
 
 export type Activity = "sedentary" | "light" | "moderate" | "high" | "athlete";
 
@@ -125,7 +123,6 @@ export type BodyMetrics = {
 	proteinMassKg: number | null;
 	bmrKcal: number | null;
 	tdeeKcal: number | null;
-	bodyAge: number | null;
 	tiers: Record<BodyMetricKey, MetricTier>;
 };
 
@@ -202,15 +199,16 @@ export type DeriveInput = {
  * body fat before deriving fat mass would drift the whole grid by a tenth.
  */
 export function deriveReading(input: DeriveInput): BodyMetrics {
-	const weightKg = positive(input.weightKg);
-	const heightCm = positive(input.heightCm);
-	const ageYears = input.ageYears != null && Number.isFinite(input.ageYears) && input.ageYears >= 0 ? input.ageYears : null;
-	const sex = input.sex ?? null;
+	const weightKg = input.weightKg != null && input.weightKg <= 500 ? positive(input.weightKg) : null;
+	const heightCm = input.heightCm != null && input.heightCm >= 50 && input.heightCm <= 260 ? positive(input.heightCm) : null;
+	const ageYears = input.ageYears != null && Number.isFinite(input.ageYears) && input.ageYears >= 18 && input.ageYears <= 110 ? input.ageYears : null;
+	const sex = input.sex === "male" || input.sex === "female" ? input.sex : null;
 	const activity = isActivity(input.activity) ? input.activity : null;
 	const ohms = plausibleResistance(input.resistanceOhms);
 	const measured = weightKg != null && heightCm != null && ageYears != null && sex != null;
 
-	const bmiValue = weightKg != null && heightCm != null ? r1(bmi(weightKg, heightCm)) : null;
+	const rawBmi = weightKg != null && heightCm != null ? bmi(weightKg, heightCm) : null;
+	const bmiValue = r1(rawBmi);
 
 	// Body fat first: everything downstream hangs off it, so its tier propagates.
 	let fat: number | null = null;
@@ -220,8 +218,9 @@ export function deriveReading(input: DeriveInput): BodyMetrics {
 		// `bodyFatBia` refuses implausible inputs; Deurenberg still applies to them.
 		if (fat != null) fatTier = "bia";
 	}
-	if (fat == null && bmiValue != null && ageYears != null && sex != null) {
-		fat = bodyFatDeurenberg(bmiValue, ageYears, sex);
+	if (fat == null && rawBmi != null && rawBmi >= 13.9 && rawBmi <= 40.9 && ageYears != null && ageYears <= 83 && sex != null) {
+		const estimate = bodyFatDeurenberg(rawBmi, ageYears, sex);
+		if (estimate > 2 && estimate < 75) fat = estimate;
 	}
 	const fatTierOf = (value: number | null): MetricTier => (value == null ? "estimate" : fatTier);
 
@@ -244,6 +243,7 @@ export function deriveReading(input: DeriveInput): BodyMetrics {
 		tbwL = tbwWatson(weightKg!, heightCm!, ageYears!, sex!);
 		water = (tbwL / weightKg!) * 100;
 	}
+	if (water != null && (water <= 0 || water >= 100)) { water = null; tbwL = null; }
 	const waterTierOf = (value: number | null): MetricTier => (value == null ? "estimate" : waterTier);
 
 	let bone: number | null = null;
@@ -278,15 +278,15 @@ export function deriveReading(input: DeriveInput): BodyMetrics {
 
 	// BMR follows the machine when lean mass was measured, and otherwise uses the
 	// population equation that does not need it.
-	const bmr = viaBia && ffmKg != null ? bmrKatch(ffmKg) : measured ? bmrMifflin(weightKg!, heightCm!, ageYears!, sex!) : null;
+	const energy = viaBia && ffmKg != null ? bmrKatch(ffmKg) : measured ? bmrMifflin(weightKg!, heightCm!, ageYears!, sex!) : null;
+	const bmr = energy != null && energy > 0 ? energy : null;
 	const bmrTier: MetricTier = bmr == null ? "estimate" : viaBia ? "bia" : "estimate";
 	const tdee = bmr != null && activity != null ? bmr * TDEE_FACTOR[activity] : null;
 
-	const bodyAge = fat != null && ageYears != null && sex != null ? bodyAgeYears(ageYears, fat, sex) : null;
 
 	return {
 		bmi: bmiValue,
-		bmiClass: bmiValue != null ? bmiClass(bmiValue) : null,
+		bmiClass: rawBmi != null && (input.ageYears == null || ageYears != null) ? bmiClass(rawBmi) : null,
 		bodyFatPct: r1(fat),
 		fatMassKg: r1(fatMassKg),
 		ffmKg: r1(ffmKg),
@@ -304,7 +304,6 @@ export function deriveReading(input: DeriveInput): BodyMetrics {
 		proteinMassKg: protein != null && weightKg != null ? r1((protein / 100) * weightKg) : null,
 		bmrKcal: ri(bmr),
 		tdeeKcal: ri(tdee),
-		bodyAge,
 		tiers: {
 			weight_kg: "measured",
 			heart_rate: "measured",
@@ -327,7 +326,6 @@ export function deriveReading(input: DeriveInput): BodyMetrics {
 			protein_mass_kg: proteinTier,
 			bmr_kcal: bmrTier,
 			tdee_kcal: tdee == null ? "estimate" : bmrTier,
-			body_age: fatTierOf(bodyAge),
 		},
 	};
 }
@@ -338,7 +336,8 @@ export function canDerive(input: {
 	ageYears?: number | null;
 	heightCm?: number | null;
 }): boolean {
-	return input.sex != null && input.ageYears != null && input.heightCm != null;
+	return (input.sex === "male" || input.sex === "female") && input.ageYears != null && input.ageYears >= 18 && input.ageYears <= 110 &&
+		input.heightCm != null && input.heightCm >= 50 && input.heightCm <= 260;
 }
 
 /**
@@ -395,7 +394,6 @@ export function bodyCompSelfTest(): string[] {
 	near("bia visceral level", bia.visceralFatLevel, 10);
 	near("bia subcutaneous", bia.subcutaneousFatPct, 14.6, 0.05);
 	near("bia protein", bia.proteinPct, 16.6, 0.05);
-	near("bia body age", bia.bodyAge, 29);
 	near("bia katch bmr", bia.bmrKcal, 1661, 1);
 	if (bia.tiers.body_fat_pct !== "bia") failures.push("a resistance reading must promote body fat to the bia tier");
 	if (bia.tiers.muscle_mass_kg !== "bia") failures.push("muscle built from BIA fat and bone must stay bia");
@@ -403,21 +401,20 @@ export function bodyCompSelfTest(): string[] {
 	if (bia.tiers.visceral_fat_level !== "estimate") failures.push("visceral fat never uses the resistance");
 
 	// The same person with nothing on the impedance line: the full grid again, but
-	// from the population equations. Body fat lands 3.5 points lower than the BIA
+	// from the population equations. Body fat lands about two points lower than the BIA
 	// reading, which is exactly why the tier is shown next to the number.
 	const est = deriveReading({ ...profile });
-	near("estimate body fat", est.bodyFatPct, 18.4, 0.05);
-	near("estimate fat mass", est.fatMassKg, 13.8, 0.05);
-	near("estimate lean mass", est.ffmKg, 61.2, 0.05);
+	near("estimate body fat", est.bodyFatPct, 18.5, 0.05);
+	near("estimate fat mass", est.fatMassKg, 13.9, 0.05);
+	near("estimate lean mass", est.ffmKg, 61.1, 0.05);
 	near("estimate water", est.bodyWaterPct, 59.0, 0.05);
 	near("estimate tbw", est.tbwL, 44.2, 0.05);
 	near("estimate bone", est.boneMassKg, 4.1, 0.05);
-	near("estimate muscle", est.muscleMassKg, 57.1, 0.05);
+	near("estimate muscle", est.muscleMassKg, 57.0, 0.05);
 	near("estimate skeletal muscle", est.smmPct, 45.7, 0.05);
 	near("estimate protein", est.proteinPct, 16.3, 0.05);
 	near("estimate subcutaneous", est.subcutaneousFatPct, 13.2, 0.05);
 	near("estimate visceral level", est.visceralFatLevel, 10);
-	near("estimate body age", est.bodyAge, 28);
 	near("estimate mifflin bmr", est.bmrKcal, 1730);
 	if (est.tiers.body_fat_pct !== "estimate") failures.push("body fat without a resistance must be an estimate");
 	if (est.tiers.ffm_kg !== "estimate") failures.push("lean mass from estimated fat must be an estimate");
@@ -439,8 +436,7 @@ export function bodyCompSelfTest(): string[] {
 	if (weightOnly.tiers.body_fat_pct !== "estimate") failures.push("an absent metric must still carry a tier");
 	// A child is inside the app but outside the vendor equations' validity window.
 	const child = deriveReading({ weightKg: 30, heightCm: 140, ageYears: 8, sex: "male", resistanceOhms: 500 });
-	if (child.bodyFatPct == null) failures.push("body fat should fall back to Deurenberg for a child");
-	if (child.bodyAge !== null) failures.push("body age is not defined under 10 years");
+	if (child.bodyFatPct != null || child.bmrKcal != null) failures.push("adult equations must not be used for a child");
 
 	return failures;
 }

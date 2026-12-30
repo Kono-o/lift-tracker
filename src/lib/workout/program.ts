@@ -1,9 +1,9 @@
 import { addDays, daysBetween, parseDateStr } from '../dates';
 
 export type Movement = {
-	name: string; type: 'reps' | 'time'; sets: number; reps: number; loadKg: number;
+	name: string; type: 'reps' | 'time'; sets: number; reps: number; repsMax?: number | null; loadKg: number;
 	restSec: number; durationSec: number; progressKg: number; progressSec: number;
-	supersetWithNext: boolean; notes?: string; catalogId?: number; muscleIds?: number[];
+	supersetWithNext: boolean; notes?: string; catalogId?: number; muscleIds?: number[]; catalogKey?: string; setup?: string;
 };
 export type Workout = { key: string; name: string; exercises: Movement[]; icon?: number; color?: unknown };
 export type Program = {
@@ -59,10 +59,10 @@ export function programError(plan: Program): string | null {
 		for (const [i,e] of tpl.exercises.entries()) {
 			const range = (n:number,min:number,max:number) => Number.isInteger(n) && n>=min && n<=max;
 			const kg = (n:number) => Number.isFinite(n) && n>=0 && n<=500 && Math.abs(Math.round(n*10)-n*10)<1e-6;
-			if (!e.name.trim() || e.name.length>24) return 'Check exercise ' + (i+1) + ' in ' + tpl.name + '.';
+			if (!e.name.trim() || e.name.length>40) return 'Check exercise ' + (i+1) + ' in ' + tpl.name + '.';
 			if (!range(e.sets,1,12) || !range(e.restSec,0,5999)) return e.name + ' needs 1–12 sets and 0–5999 seconds of rest.';
 			if (e.type === 'reps' ? !range(e.reps,1,999) || !kg(e.loadKg) || !kg(e.progressKg)
-				: e.type !== 'time' || !range(e.durationSec,1,5999) || !range(e.progressSec,0,1000)) return 'Check targets for ' + e.name + '.';
+				: e.type !== 'time' || !kg(e.loadKg) || !range(e.durationSec,1,5999) || !range(e.progressSec,0,1000)) return 'Check targets for ' + e.name + '.';
 			if (e.supersetWithNext && i===tpl.exercises.length-1) return 'A superset needs a following exercise.';
 		}
 	}

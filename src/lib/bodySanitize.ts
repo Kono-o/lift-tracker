@@ -44,7 +44,14 @@ export type BodyReadingSnapshot = {
 	activity: Activity | null;
 };
 
+export type Capture = {
+	frames: number;
+	ended: 'both' | 'timeout' | 'disconnect' | 'idle';
+	raw: number | null;
+};
+
 export interface BodyReading {
+	capture?: Capture | null;
 	id: string;
 	user_id: string;
 	/** ISO timestamp with zone, as stored. */
@@ -63,6 +70,7 @@ export interface BodyReading {
 }
 
 export type BodyReadingInput = {
+	capture?: Capture | null;
 	/** Null/omitted inserts a new reading; an id updates that row. */
 	id?: string | null;
 	measured_at?: string | null;
@@ -79,6 +87,7 @@ export const DEVICE_LABEL_MAX = 40;
 
 function num(value: unknown): number | null {
 	if (value == null || value === "") return null;
+	if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
 	const parsed = Number(value);
 	return Number.isFinite(parsed) ? parsed : null;
 }
@@ -123,7 +132,8 @@ function toSnapshot(value: unknown): BodyReadingSnapshot {
 /** Null when the row is unusable (no id, no weight) rather than a half-row the chart trips over. */
 export function toBodyReading(row: Record<string, unknown>): BodyReading | null {
 	const weightKg = num(row.weight_kg);
-	if (typeof row.id !== "string" || typeof row.measured_at !== "string" || weightKg == null) return null;
+	if (typeof row.id !== "string" || typeof row.measured_at !== "string" || weightKg == null ||
+		weightKg <= 0 || weightKg > 500 || !Number.isFinite(Date.parse(row.measured_at))) return null;
 	const source = row.source === "scale" ? "scale" : "manual";
 	const label = typeof row.device_label === "string" ? row.device_label.slice(0, DEVICE_LABEL_MAX) : null;
 	const capturedVersion = int(row.captured_version);
@@ -132,15 +142,20 @@ export function toBodyReading(row: Record<string, unknown>): BodyReading | null 
 	// columns, so only a row that declares its provenance is believed. The legacy
 	// bytes stay in the database but never reach the UI.
 	const trusted = source === "manual" || (capturedVersion ?? 0) >= CAPTURE_VERSION_STAGED;
+	const capture = row.capture as Capture | undefined;
+	const pulse = trusted ? int(row.heart_rate) : null;
 	const ohms = trusted ? num(row.impedance_ohms) : null;
 	return {
 		id: row.id,
 		user_id: typeof row.user_id === "string" ? row.user_id : "",
 		measured_at: row.measured_at,
 		weight_kg: weightKg,
-		heart_rate: trusted ? int(row.heart_rate) : null,
-		impedance_ohms: ohms != null && ohms > 0 ? ohms : null,
-		impedance_source: ohms != null && typeof row.impedance_source === "string" ? row.impedance_source : null,
+		capture: trusted && capture && Number.isSafeInteger(capture.frames) && capture.frames >= 3 &&
+			['both','timeout','disconnect','idle'].includes(capture.ended)
+			? { frames: capture.frames, ended: capture.ended, raw: Number.isFinite(capture.raw) ? capture.raw : null } : null,
+		heart_rate: pulse != null && pulse >= 20 && pulse <= 260 ? pulse : null,
+		impedance_ohms: ohms != null && ohms >= 150 && ohms <= 1200 ? ohms : null,
+		impedance_source: ohms != null && ohms >= 150 && ohms <= 1200 && typeof row.impedance_source === "string" ? row.impedance_source : null,
 		captured_version: capturedVersion,
 		source,
 		device_label: label && label.trim() ? label.trim() : null,

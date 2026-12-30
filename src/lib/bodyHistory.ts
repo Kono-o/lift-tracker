@@ -10,6 +10,7 @@
  */
 
 import {
+	canDerive,
 	deriveReading,
 	plausibleResistance,
 	type Activity,
@@ -19,6 +20,7 @@ import {
 	type Sex,
 } from "./bodyComp";
 import { CAPTURE_VERSION_STAGED, type BodyProfile, type BodyReading } from "./bodySanitize";
+import { daysBetween, toDateStr } from "./dates";
 import { ageFromDob, ageYearsDecimal, type Age } from "./age";
 import { formatBodyMass, massUnit, toDisplayMass, type BodyUnits } from "./units";
 
@@ -27,7 +29,7 @@ export type { MetricTier } from "./bodyComp";
 
 export type BodyRange = "3weeks" | "3m" | "6m" | "ytd" | "all";
 
-type Format = "mass" | "percent" | "count" | "energy" | "ohms" | "index" | "volume" | "level" | "years";
+type Format = "mass" | "percent" | "count" | "energy" | "ohms" | "index" | "volume" | "level";
 
 export interface BodyMetric {
 	key: BodyMetricKey;
@@ -39,7 +41,7 @@ export interface BodyMetric {
 
 /**
  * Pill order: what the scale measured, then the composition grid, then the two
- * energy numbers and body age. Weight is first because it is the only truth.
+ * energy estimates. Weight is the primary recorded value.
  */
 export const BODY_METRICS: BodyMetric[] = [
 	{ key: "weight_kg", label: "WEIGHT", format: "mass", hint: "Stable weight off the scale" },
@@ -61,21 +63,20 @@ export const BODY_METRICS: BodyMetric[] = [
 	{ key: "subcutaneous_fat_kg", label: "SUBCUT MASS", format: "mass", hint: "Weight × subcutaneous %" },
 	{ key: "protein_pct", label: "PROTEIN", format: "percent", hint: "Lean remainder after water and mineral" },
 	{ key: "protein_mass_kg", label: "PROTEIN MASS", format: "mass", hint: "Weight × protein %" },
-	{ key: "bmr_kcal", label: "BMR", format: "energy", hint: "Katch over measured lean mass, else Mifflin-St Jeor" },
+	{ key: "bmr_kcal", label: "BMR", format: "energy", hint: "Katch over estimated lean mass, else Mifflin-St Jeor" },
 	{ key: "tdee_kcal", label: "TDEE", format: "energy", hint: "BMR × activity level — needs one set in Profile" },
-	{ key: "body_age", label: "BODY AGE", format: "years", hint: "Age shifted by the body-fat band" },
 ];
 
 /** Short chip label for a metric's provenance. */
 export const TIER_LABEL: Record<MetricTier, string> = {
-	measured: "SCALE",
-	bia: "BIA",
-	estimate: "DERIVED",
+	measured: "Measured",
+	bia: "From resistance",
+	estimate: "Estimated",
 };
 
 export const TIER_HINT: Record<MetricTier, string> = {
-	measured: "Reported by the hardware",
-	bia: "Computed from a real resistance measurement",
+	measured: "Recorded by the scale or entered manually",
+	bia: "Estimated from resistance and profile data. Hydration can affect this estimate.",
 	estimate: "Computed from weight, height, age and sex only",
 };
 
@@ -139,7 +140,7 @@ export function deriveBodyReading(reading: BodyReading, fallback: BodyProfile | 
 		age,
 		ageYears,
 		ohms,
-		canDerive: profile.sex != null && ageYears != null && profile.height_cm != null,
+		canDerive: canDerive({ sex: profile.sex, ageYears, heightCm: profile.height_cm }),
 	};
 }
 
@@ -194,8 +195,6 @@ export function metricValueOf(derived: DerivedReading, key: BodyMetricKey): numb
 			return derived.metrics.bmrKcal;
 		case "tdee_kcal":
 			return derived.metrics.tdeeKcal;
-		case "body_age":
-			return derived.metrics.bodyAge;
 	}
 }
 
@@ -221,7 +220,7 @@ export function seriesTier(derived: DerivedReading[], key: BodyMetricKey): Metri
 }
 
 /** One point per reading that has a value for this metric, oldest first. */
-export type BodyPoint = { id: string; at: number; value: number };
+export type BodyPoint = { id: string; at: number; value: number; tier?: MetricTier };
 
 export function buildSeries(
 	derived: DerivedReading[],
@@ -231,17 +230,20 @@ export function buildSeries(
 	for (const row of derived) {
 		const value = metricValueOf(row, key);
 		if (value == null || !Number.isFinite(value)) continue;
-		points.push({ id: row.reading.id, at: new Date(row.reading.measured_at).getTime(), value });
+		const at = Date.parse(row.reading.measured_at);
+		if (Number.isFinite(at)) points.push({ id: row.reading.id, at, value, tier: metricTier(row,key) });
 	}
 	// Oldest first: the chart draws left to right and the delta looks backwards.
 	return points.sort((a, b) => a.at - b.at);
 }
 
 export function rangeStart(mode: BodyRange, today: Date): number {
-	const dayMs = 24 * 60 * 60 * 1000;
-	if (mode === "3weeks") return today.getTime() - 21 * dayMs;
-	if (mode === "3m") return new Date(today.getFullYear(), today.getMonth() - 3, today.getDate()).getTime();
-	if (mode === "6m") return new Date(today.getFullYear(), today.getMonth() - 6, today.getDate()).getTime();
+	if (mode === "3weeks") return new Date(today.getFullYear(), today.getMonth(), today.getDate() - 20).getTime();
+	if (mode === "3m" || mode === "6m") {
+		const month = today.getMonth() - (mode === "3m" ? 3 : 6);
+		const last = new Date(today.getFullYear(), month + 1, 0).getDate();
+		return new Date(today.getFullYear(), month, Math.min(last, today.getDate())).getTime();
+	}
 	if (mode === "ytd") return new Date(today.getFullYear(), 0, 1).getTime();
 	return 0;
 }
@@ -263,12 +265,15 @@ export type BodySummary = {
 
 export function summarize(points: BodyPoint[]): BodySummary {
 	if (points.length === 0) return { min: null, max: null, avg: null, latest: null, first: null, count: 0 };
-	const values = points.map((p) => p.value);
-	const sum = values.reduce((a, b) => a + b, 0);
+	let min = Infinity, max = -Infinity, sum = 0;
+	for (const { value } of points) {
+		min = Math.min(min, value);
+		max = Math.max(max, value);
+		sum += value;
+	}
 	return {
-		min: Math.min(...values),
-		max: Math.max(...values),
-		avg: Math.round((sum / values.length) * 100) / 100,
+		min, max,
+		avg: Math.round((sum / points.length) * 100) / 100,
 		latest: points[points.length - 1],
 		first: points[0],
 		count: points.length,
@@ -277,22 +282,22 @@ export function summarize(points: BodyPoint[]): BodySummary {
 
 /**
  * Change over a trailing window: the newest point minus the newest point at least
- * `days` before it. A single weigh-in therefore has no trend at all (null) rather
+ * `days` before it by local calendar date. A single weigh-in therefore has no trend at all (null) rather
  * than a delta measured against itself.
  */
 export function trendDelta(points: BodyPoint[], days: number): number | null {
 	if (points.length < 2) return null;
 	const latest = points[points.length - 1];
-	const dayMs = 24 * 60 * 60 * 1000;
-	const cutoff = latest.at - days * dayMs;
+	if (!Number.isInteger(days) || days < 1) return null;
+	const latestDay = toDateStr(new Date(latest.at));
+	const tolerance = Math.max(1, Math.ceil(days * 0.2));
 	let baseline: BodyPoint | null = null;
 	for (let i = points.length - 2; i >= 0; i--) {
-		if (points[i].at <= cutoff) {
-			baseline = points[i];
-			break;
-		}
+		const distance = daysBetween(toDateStr(new Date(points[i].at)), latestDay) - days;
+		if (distance > tolerance) break;
+		if (distance >= 0) { baseline = points[i]; break; }
 	}
-	if (!baseline) return null;
+	if (!baseline || baseline.tier !== latest.tier) return null;
 	return Math.round((latest.value - baseline.value) * 100) / 100;
 }
 
@@ -306,7 +311,6 @@ const FORMAT_DECIMALS: Record<Format, number> = {
 	energy: 0,
 	ohms: 0,
 	level: 0,
-	years: 0,
 };
 
 /** Suffix per format. `mass` answers with the user's own unit system instead. */
@@ -319,7 +323,6 @@ const FORMAT_SUFFIX: Record<Format, string> = {
 	energy: " kcal",
 	ohms: " Ω",
 	level: "",
-	years: " yr",
 };
 
 function formatValue(format: Format, value: number, units: BodyUnits): string {
@@ -374,12 +377,11 @@ export function formatMeasuredAt(iso: string, now = new Date()): string {
 		at.getFullYear() === yesterday.getFullYear() &&
 		at.getMonth() === yesterday.getMonth() &&
 		at.getDate() === yesterday.getDate();
-	const date = at.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-	const time = at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+	const date = at.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(at.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
+	const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 	if (sameDay) return `Today ${time}`;
 	if (isYesterday) return `Yesterday ${time}`;
-	const withYear = at.getFullYear() !== now.getFullYear() ? ", " + at.getFullYear() : "";
-	return `${date}${withYear} ${time}`;
+	return `${date} ${time}`;
 }
 
 /** Value for a datetime-local input, in the device's own zone. */

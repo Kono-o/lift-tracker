@@ -1,6 +1,5 @@
 /**
- * Opens the app without a connection. Training data is not handled here: it
- * lives in local storage and syncs by itself.
+ * Opens the app without a connection and delivers pending uploads on background sync.
  *
  * A new version waits until every tab of the old one is closed, so a page
  * never loses the files it was built with.
@@ -49,10 +48,16 @@ async function fromCache(request: Request, path: string): Promise<Response> {
 async function shell(request: Request): Promise<Response> {
 	const saved = await (await caches.open(CACHE)).match('/');
 	if (!saved) return fetch(request);
+	if (!self.navigator.onLine) return saved;
 	try {
 		const response = await fetch(request, { signal: AbortSignal.timeout(4000) });
-		return response.status < 500 ? response : saved;
+		return response.ok && !response.redirected && response.headers.get('content-type')?.includes('text/html') ? response : saved;
 	} catch {
 		return saved;
 	}
 }
+
+import { deliver, tag } from '../lib/offline/storage';
+self.addEventListener('sync', ((event: ExtendableEvent & { tag: string }) => {
+	if (event.tag === tag) event.waitUntil(deliver());
+}) as EventListener);

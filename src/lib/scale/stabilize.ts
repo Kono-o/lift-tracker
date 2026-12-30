@@ -31,7 +31,7 @@ export class StableSignal {
 	/** Size of the best agreeing run right now, so a UI can show "3 of 4". */
 	#best = 0;
 	#locked = false;
-	#rejected = 0;
+	#seen = 0;
 	#rule: StabilityRule;
 
 	constructor(rule: StabilityRule) {
@@ -44,7 +44,7 @@ export class StableSignal {
 
 	/** Samples seen, including out-of-band ones that were thrown away. */
 	get seen(): number {
-		return this.#samples.length + this.#rejected;
+		return this.#seen;
 	}
 
 	get locked(): boolean {
@@ -74,15 +74,14 @@ export class StableSignal {
 	 * Add a sample. `null` and out-of-band values count as "nothing to see" and
 	 * leave the cluster alone; a corrupt frame is the caller's job to skip.
 	 */
-	push(value: number | null | undefined): void {
+	push(value: number | null | undefined, confirm = true): void {
 		if (value == null || !Number.isFinite(value)) return;
+		this.#seen++;
 		const { min, max } = this.#rule;
 		if (min != null && value < min) {
-			this.#rejected += 1;
 			return;
 		}
 		if (max != null && value > max) {
-			this.#rejected += 1;
 			return;
 		}
 
@@ -91,7 +90,7 @@ export class StableSignal {
 		if (this.#locked) {
 			// Keep refining with every frame that still agrees; late samples are the
 			// most settled ones, and the median stops moving once they do.
-			if (this.#cluster.every((v) => Math.abs(v - value) <= this.#rule.tolerance)) {
+			if (this.#cluster.every((v) => Math.abs(v - value) <= this.#rule.tolerance + 1e-9)) {
 				this.#cluster.push(value);
 				if (this.#cluster.length > this.#rule.window) this.#cluster.shift();
 			}
@@ -100,7 +99,7 @@ export class StableSignal {
 
 		const cluster = largestCluster(this.#samples, this.#rule.tolerance);
 		this.#best = cluster.length;
-		if (cluster.length >= this.#rule.needed) {
+		if (confirm && cluster.length >= this.#rule.needed && cluster.includes(value)) {
 			this.#cluster = cluster;
 			this.#locked = true;
 		}
@@ -110,7 +109,7 @@ export class StableSignal {
 	drifted(): boolean {
 		const value = this.value;
 		const latest = this.latest;
-		return value != null && latest != null && Math.abs(latest - value) > this.#rule.tolerance;
+		return value != null && latest != null && Math.abs(latest - value) > this.#rule.tolerance + 1e-9;
 	}
 
 	reset(): void {
@@ -118,7 +117,7 @@ export class StableSignal {
 		this.#cluster = [];
 		this.#best = 0;
 		this.#locked = false;
-		this.#rejected = 0;
+		this.#seen = 0;
 	}
 }
 
@@ -136,14 +135,15 @@ export function median(values: number[]): number | null {
 export function largestCluster(values: number[], tolerance: number): number[] {
 	if (values.length === 0) return [];
 	const sorted = [...values].sort((a, b) => a - b);
-	let best: number[] = [];
-	let left = 0;
+	let bestStart = 0, bestLength = 0, left = 0;
 	for (let right = 0; right < sorted.length; right++) {
-		while (sorted[right] - sorted[left] > tolerance) left += 1;
-		const run = sorted.slice(left, right + 1);
-		if (run.length > best.length) best = run;
+		while (left < right && sorted[right] - sorted[left] > tolerance + 1e-9) left++;
+		if (right - left + 1 > bestLength) {
+			bestStart = left;
+			bestLength = right - left + 1;
+		}
 	}
-	return best;
+	return sorted.slice(bestStart, bestStart + bestLength);
 }
 
 /** Weight jitters by ~0.1 kg while settling; 0.05 keeps agreement honest. */

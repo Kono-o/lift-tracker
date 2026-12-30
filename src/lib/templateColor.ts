@@ -5,8 +5,8 @@ export const TEMPLATE_COLOR_HUE_STEPS = 16;
 export const TEMPLATE_COLOR_SAT_STEPS = 4;
 export const TEMPLATE_COLOR_VAL_STEPS = 4;
 
-/** Default template color index → #FFBF00 (amber gold). */
-export const DEFAULT_TEMPLATE_COLOR = 242;
+/** Default template color index → sky blue (202.5°). */
+export const DEFAULT_TEMPLATE_COLOR = 217;
 
 export function clampTemplateColor(n: number): number {
 	if (!Number.isFinite(n)) return 0;

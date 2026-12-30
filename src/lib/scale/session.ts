@@ -54,6 +54,7 @@ export type ScaleReading = {
 	};
 	/** Frames consumed — surfaced when a reading feels off and the user wants context. */
 	frames: number;
+	finishedBy?: "both" | "timeout" | "disconnect" | "idle";
 };
 
 export type StageSnapshot = {
@@ -89,6 +90,11 @@ type ImpedanceReading = { hypothesis: ImpedanceHypothesis; ohms: number; raw: nu
 
 export class ScaleSession {
 	#weight = new StableSignal(WEIGHT_RULE);
+	// A BE frame has no weight of its own. Require continuity with the latest verified CF frame.
+	#sameStanding = false;
+	#lastWeightAt = -Infinity;
+	#lost = 0;
+	#lastWeight = 0;
 	#heart = new StableSignal(HEART_RATE_RULE);
 	/** One tracker per byte map: agreement must be agreement about the same reading. */
 	#impedance = new Map<ImpedanceHypothesis, StableSignal>();
@@ -131,32 +137,52 @@ export class ScaleSession {
 		};
 	}
 
-	handle(raw: Uint8Array | DataView): ScaleSessionEvent[] {
+	handle(raw: Uint8Array | DataView, now = performance.now()): ScaleSessionEvent[] {
 		if (this.#completed) return [];
 
 		const frame = parseScaleFrame(raw);
-		if (!frame) return [];
-
-		if (frame.packet === "cf") {
-			if (!frame.checksumOk) {
-				// A corrupt frame must not count toward agreement for anything.
-				return [];
-			}
-			this.#frames += 1;
-		} else {
-			this.#frames += 1;
+		if (!frame || !frame.checksumOk) {
+			this.#sameStanding = false;
+			return [];
 		}
+		// Do not stitch a new standing to a previous person or a stalled link.
+		if (now - this.#lastWeightAt > 5000 || now < this.#lastWeightAt) {
+			if (this.#weight.locked) return this.finalize("idle");
+			this.#weight.reset();
+		}
+		if (frame.packet === "cf") this.#lastWeightAt = now;
+		else if (!this.#sameStanding) return [];
+		this.#frames++;
 
 		const events: ScaleSessionEvent[] = [];
 		const weightKg = frame.weightKg ?? 0;
 
 		if (frame.packet === "cf" && !this.#weight.locked) {
-			this.#weight.push(weightKg > MAX_SCALE_WEIGHT_KG ? null : weightKg);
+			if (weightKg < 0.5 || weightKg > MAX_SCALE_WEIGHT_KG) {
+				this.#weight.reset();
+				return [];
+			}
+			if (Math.abs(weightKg - this.#lastWeight) > 2) this.#weight.reset();
+			this.#lastWeight = weightKg;
+			// Repeated settling frames alone do not constitute a final reading.
+			this.#weight.push(weightKg, frame.status !== 0x01);
 			if (this.#weight.locked) {
 				events.push({ kind: "locked", weightKg: this.#weight.value! });
 				this.#enter("heart", events);
 			}
 		}
+
+		if (this.#weight.locked && frame.packet === "cf") {
+			this.#sameStanding = Math.abs(weightKg - this.#weight.value!) <= WEIGHT_RULE.tolerance + 1e-9;
+		}
+		if (this.#weight.locked && !this.#sameStanding) {
+			if (++this.#lost >= 2) {
+				if (!this.#heart.locked) this.#heart.reset();
+				if (!this.#bestImpedance) this.#impedance.clear();
+			}
+			return [];
+		}
+		this.#lost = 0;
 
 		// Composition and heart rate only start mattering once you are standing still.
 		if (this.#weight.locked && !this.#completed) {
@@ -170,7 +196,8 @@ export class ScaleSession {
 					events.push(settleEvent("heart_rate", this.#heart));
 				}
 			}
-			if (frame.impedance.length) events.push(...this.#feedImpedance(frame.impedance));
+			// Two plausible unit conversions from one word are not two independent measurements.
+			if (frame.impedance.length === 1) events.push(...this.#feedImpedance(frame.impedance));
 		}
 
 		if (this.#heart.locked && this.#bestImpedance && !this.#completed) {
@@ -228,6 +255,7 @@ export class ScaleSession {
 				impedance: this.#bestImpedance ? "locked" : "absent",
 			},
 			frames: this.#frames,
+			finishedBy: reason,
 		};
 		this.#stage = "done";
 		return [
@@ -246,12 +274,11 @@ export class ScaleSession {
 			}
 			signal.push(candidate.ohms);
 			if (!signal.locked) continue;
-			// The frame that completed the lock carries the raw units. A signal that
-			// agrees to within 5 ohms makes the pair consistent by definition.
+			// Preserve the conversion of the median, not the last noisy sample.
 			const next: ImpedanceReading = {
 				hypothesis: candidate.hypothesis,
 				ohms: signal.value!,
-				raw: candidate.raw,
+				raw: signal.value! * candidate.raw / candidate.ohms,
 			};
 			const incumbent = this.#bestImpedance;
 			if (!incumbent || HYPOTHESIS_RANK[next.hypothesis] < HYPOTHESIS_RANK[incumbent.hypothesis]) {

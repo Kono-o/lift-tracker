@@ -92,3 +92,17 @@ export const formatLoad = (kg: number | null | undefined, units: LoadUnits, with
 /** Totals such as weekly volume: no decimals, grouped digits. */
 export const formatVolume = (kg: number, units: LoadUnits): string =>
 	`${Math.round(units === "lb" ? kgToLb(kg) : kg).toLocaleString("en-US")} ${units}`;
+
+/* ---- Distance: stored in metres. Cardio reads in km or miles, carries in metres or yards. ---- */
+
+const METRES: Record<string, number> = { km: 1000, mi: 1609.344, m: 1, yd: 0.9144 };
+export const distanceUnit = (units: LoadUnits, long: boolean): string => units === "lb" ? (long ? "mi" : "yd") : long ? "km" : "m";
+export const toDisplayDistance = (metres: number, units: LoadUnits, long: boolean): number => {
+	const value = metres / METRES[distanceUnit(units, long)];
+	return long ? Math.round(value * 100) / 100 : Math.round(value * 10) / 10;
+};
+export const fromDisplayDistance = (value: number, units: LoadUnits, long: boolean): number =>
+	Math.round(value * METRES[distanceUnit(units, long)] * 100) / 100;
+/** Picks the longer unit from 1 km up unless told otherwise. */
+export const formatDistance = (metres: number, units: LoadUnits, long = metres >= 1000): string =>
+	`${toDisplayDistance(metres, units, long).toLocaleString("en-US")} ${distanceUnit(units, long)}`;

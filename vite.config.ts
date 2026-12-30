@@ -2,7 +2,6 @@ import adapterVercel from '@sveltejs/adapter-vercel';
 import adapterStatic from '@sveltejs/adapter-static';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
-import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import pkg from './package.json' with { type: 'json' };
@@ -38,7 +37,7 @@ const lanHost = lanIpv4();
 
 export default defineConfig({
 	envPrefix: ['VITE_', 'PUBLIC_'],
-	plugins: [tailwindcss(), sveltekit({
+	plugins: [sveltekit({
 		// Registered in +layout.svelte, where development and the Android app can be left out.
 		serviceWorker: { register: false },
 		adapter: process.env.CAPACITOR === '1'

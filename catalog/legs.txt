@@ -1,0 +1,497 @@
+@ squat squat strength
+Back squat | barbell ssb@.92 smith@1 | vas10 rfe4 gmx9 add7 les5 hml3 dpc4 ues3 gmd3 | 6 6 9 7 4 10 1 | kne5 low5 hip4 sho2 | pl! gs! bb wl ff sm fs cb-
+ g rack
+ o bar high low; stance medium narrow wide; range full partial raised
+ n squat; barbell squat; full squat; barbell full squat; bb squat; high-bar squat; olympic squat; sentadilla; kniebeugen; slow squat; braced squat; atg squat
+ v low-bar squat=bar=low; pause squat=style=paused; paused squat=style=paused; safety bar squat=equipment=ssb; ssb squat=equipment=ssb; smith machine squat=equipment=smith; squats on multipress=equipment=smith; tempo squat=style=slow; pin squat=style=deadstop; anderson squat=style=deadstop; speed squat=style=explosive; partial squat=range=raised; isometric squat=style=hold; squat isometric to failure=style=hold; wide-stance squat=stance=wide
+ no equipment=ssb&bar=low; equipment=smith&bar=low
+ a bar=low: gmx+1 hml+1 kne-1 low+1 les+1 sho+1; equipment=ssb: ues+2; stance=wide: add+1
+ as equipment=ssb: Safety-bar squat; equipment=smith: Smith squat
+ c Brace, sit between your hips, drive up.
+ h Set the bar on your upper back and brace. Sit down until your thighs are level or lower. Drive up through your whole foot.
+ ! Letting the knees cave or the chest drop.
+ e A Kubo 2019, squat depth and leg muscle size
+Front squat | barbell dumbbell@.4 kettlebell@.38 smith@1 sandbag | vas10 rfe5 gmx7 add6 ues6 dpc5 uab3 les3 | 7 7 8 7 4 8 2 | kne5 wri5 low3 hip3 | wl! ff gs bb pl- sm-
+ g rack
+ o stance medium narrow wide; range full partial
+ n front rack squat; zombie squat; dumbbell front squat; sandbag squat
+ v double kettlebell front squat=equipment=kettlebell; bear hug squat=equipment=sandbag
+ a equipment=dumbbell: fatigue-1 wri-2; equipment=kettlebell: fatigue-1 wri-1
+ c Elbows high, torso tall.
+ h Rest the bar on your front delts. Sit straight down. Drive up leading with your elbows.
+ ! Letting the elbows drop.
+Goblet squat | dumbbell* kettlebell* plate* sandbag | vas10 rfe4 gmx7 add6 dpc4 ues3 | 2 4 4 6 1 9 3 | kne3 hip2 low1 | gs! ff bb- fs re cb
+ o range full deficit partial; stance medium wide narrow
+ n dumbbell goblet squat; kettlebell squat; cup squat
+ c Hold the weight at your chest.
+ h Hug the weight close. Sit down between your knees. Stand tall.
+ ! Letting the weight pull you forward.
+Box squat | barbell ssb smith | gmx9 vas9 add7 hml4 les5 rfe3 | 5 5 8 5 5 5 1 | low5 hip4 kne3 | pl! gs fs
+ g rack box
+ o stance wide medium; bar low high; range full raised
+ n low box squat; low box squat wide stance; squat to box
+ v high box squat=range=raised
+ c Sit back to the box, keep tension.
+ h Set a box at about parallel height. Sit back until you touch it. Drive up without rocking.
+ ! Relaxing or bouncing on the box.
+Overhead squat | barbell dumbbell kettlebell stick | vas9 rfe4 gmx7 add6 ser5 utr5 ltr5 dpc6 sd4 ues5 | 9 9 7 6 3 4 3 | sho6 kne4 low4 wri4 | wl! ff!
+ o sides both one
+ n snatch squat
+ c Press up into the bar the whole way.
+ h Hold the bar overhead with a wide grip. Sit down with your chest tall. Keep the bar over your mid-foot.
+ ! Losing the bar forward.
+Zercher squat | barbell sandbag axle | vas10 gmx8 ues7 add6 dpc6 brc4 les4 utr3 rfe4 | 6 6 8 6 4 4 5 | elb5 low4 kne4 | sm! gs cb
+ g rack
+ o range full raised
+ n zercher box squat; sandbag zercher squat
+ c Bar in the crook of your elbows.
+ h Cradle the bar against your body. Sit down with a tall chest. Drive up without rounding.
+ ! Letting the bar drift away.
+Belt squat | machine landmine plate | vas10 gmx8 add7 rfe4 hml2 | 3 3 6 7 4 5 0 | kne4 hip3 | pl bb gs re
+ o stance medium wide narrow
+ n hip belt squat; pit shark
+ c The load hangs from your hips, so your back rests.
+ h Clip the belt low on your hips. Squat as deep as you can. Stand without locking hard.
+ ! Leaning on the handles.
+Hack squat | machine barbell | vas10 rfe4 gmx6 add5 | 3 3 7 8 3 8 0 | kne5 low1 | bb gs-
+ o stance medium narrow wide low high
+ n hack squat machine; machine hack squat; pendular hack; reverse v-squat; v-squat; reverse hack squat
+ v barbell hack squat=equipment=barbell; paused hack squat=style=paused
+ a equipment=barbell: les+4 grp+5 grip+5 skill+3 stability+2
+ c Back flat on the pad.
+ h Set your feet mid-platform. Lower until your hips are below your knees. Push the platform away.
+ ! Lifting the heels.
+Pendulum squat | machine | vas10 rfe4 gmx6 add5 | 3 2 6 9 3 5 0 | kne5 | bb
+ o stance medium narrow wide
+ n pendulum squat machine
+ c Let your knees travel and stay deep.
+ h Set your shoulders under the pads. Sink as low as you can. Drive up smoothly.
+ ! Cutting the depth.
+Leg press | machine | vas10 rfe3 gmx7 add6 hml2 | 1 1 6 7 2 10 0 | kne4 low2 hip3 | bb gs cy ru- re pl-
+ o sides both one; stance medium narrow wide high low
+ n leg press machine; 45 degree leg press; horizontal leg press; leg press on hackenschmidt machine; sled leg press
+ v single-leg press=sides=one; narrow leg press=stance=narrow; wide leg press=stance=wide
+ a stance=high: gmx+1 hml+1; stance=wide: add+1
+ c Do not let your hips roll off the pad.
+ h Place your feet shoulder width. Lower until your knees pass 90 degrees. Press without snapping your knees straight.
+ ! Rounding the lower back at the bottom.
+Bodyweight squat | bodyweight straps | vas10 rfe3 gmx7 add5 | 1 2 2 6 0 8 0 | kne2 hip1 | gs re ru yo- ca ff
+ l r
+ o stance medium narrow wide; range full partial
+ n air squat; prisoner squat; free squat; squat sky reach; squat reach; hindu squat; dowel squat; assisted squat; squat stand coordination
+ v trx squat=equipment=straps; sumo air squat=stance=wide
+ c Full depth, heels down.
+ h Stand shoulder width. Sit down and reach forward. Stand tall and squeeze your glutes.
+ ! Rising onto the toes.
+Sumo squat | dumbbell* kettlebell* barbell smith bodyweight | add10 gmx9 vas9 gmd3 rfe3 | 2 3 4 7 1 6 3 | hip4 kne3 | bb gs
+ o range full deficit
+ n plie squat; wide squat; sumo squats; dumbbell sumo squat; wide goblet squat
+ c Wide feet, toes out, knees follow.
+ h Take a wide stance with toes turned out. Sit straight down. Push the floor apart.
+ ! Letting the knees fall in.
+Cyclist squat | dumbbell barbell bodyweight smith | vas10 rfe4 gmx4 | 4 5 5 8 2 4 1 | kne6 ank2 | cy bb
+ g box
+ n heels-elevated squat; dumbbell cyclist squat; narrow heels-raised squat; quad squat; frog press; dumbbell frog press
+ c Heels high and close together, torso upright.
+ h Stand with your heels on a wedge. Sink straight down with your knees forward. Rise without leaning.
+ ! Rushing the bottom.
+Sissy squat | bodyweight plate* machine | rfe10 vas10 hfl3 dpc3 | 6 6 3 10 1 5 0 | kne8 | bb ca
+ n bodyweight leg extension; matrix squat; sissy squat machine
+ c Lean back as your knees go forward.
+ h Hold something for balance. Rise onto your toes and lean back. Lower your knees toward the floor.
+ ! Bending at the hips.
+Reverse Nordic curl | bodyweight plate* band | rfe10 vas9 uab2 | 4 4 2 10 0 4 0 | kne5 | ca fs bb-
+ n reverse nordic; kneeling lean back; natural leg extension
+ c Kneel and lean back in one line.
+ h Kneel on a pad with hips straight. Lean back as far as you control. Pull yourself up with your quads.
+ ! Sitting the hips back.
+Pistol squat | bodyweight dumbbell* kettlebell* straps | vas10 rfe5 gmx8 add5 gmd6 hfl4 sol3 | 8 9 4 8 0 5 0 | kne6 ank4 hip2 | ca! ff
+ u
+ o range full raised
+ n one-legged squat; single-leg squat; pistol
+ v assisted pistol squat=equipment=straps; box pistol squat=range=raised; 1 leg box squat=range=raised
+ a equipment=straps: skill-3 stability-6
+ as range=raised: Single-leg box squat; equipment=straps: Assisted pistol squat
+ c Counterbalance with your arms.
+ h Reach one leg forward. Sit down on the other. Drive up through your whole foot.
+ ! Letting the heel lift.
+Shrimp squat | bodyweight dumbbell* | vas10 rfe6 gmx7 add5 gmd6 | 8 9 4 8 0 3 0 | kne7 | ca!
+ u
+ o range full deficit
+ n skater squat; dragon squat; airborne lunge; dragon pistol
+ c Back foot held behind you, knee to the floor.
+ h Hold one foot behind you. Lower until that knee touches softly. Stand without pushing off.
+ ! Slamming the knee down.
+Jefferson squat | barbell kettlebell* | vas9 gmx9 add8 les5 grp5 hml3 obl4 | 5 6 7 6 2 2 6 | low4 hip3 kne3 | gs sm
+ n straddle lift; jefferson deadlift; jefferson lift
+ c Straddle the bar and stand up with it.
+ h Stand over the bar, one hand in front and one behind. Lift with a flat back. Switch sides each set.
+ ! Twisting as you stand.
+Landmine squat | landmine | vas10 gmx8 add6 dpc4 rfe4 ues3 | 2 3 5 6 3 4 2 | kne3 low2 | gs ff bb-
+ o stance medium wide
+ n landmine goblet squat; hammer squat
+ c Hold the bar end at your chest and lean in slightly.
+ h Cup the sleeve with both hands. Sit back and down. Stand by pushing the floor away.
+ ! Rounding your upper back.
+Wall sit | bodyweight plate* ball | vas10 rfe4 gmx4 add3 | 1 1 3 5 0 7 0 | kne3 | gs ru cy re
+ l wt
+ g wall
+ o sides both one
+ n wall squat; wall-sit hold; static squat
+ v wall squat with ball=equipment=ball
+ c Thighs parallel, back flat.
+ h Slide down a wall until your knees reach 90 degrees. Press your back flat. Hold and breathe.
+ ! Resting your hands on your thighs.
+@ lunge lunge strength
+Bulgarian split squat | dumbbell barbell@2.3 bodyweight smith@2.3 kettlebell cable | vas10 gmx9 add6 gmd6 rfe4 hml3 sol2 | 5 7 6 8 2 9 4 | kne4 hip3 | bb! gs fs ru cy cb pl-
+ u
+ g bench
+ o range full deficit
+ n rear-foot-elevated split squat; rfess; bss; bulgarian squat with dumbbells; bulgarian lunge
+ c Most of the weight stays on your front leg.
+ h Rest your back foot on a bench. Drop straight down. Drive up through your front foot.
+ ! Pushing off the back leg.
+Split squat | dumbbell barbell@2.3 bodyweight smith@2.3 kettlebell | vas10 gmx8 add5 gmd5 rfe4 hml2 | 3 5 4 7 1 7 4 | kne3 hip2 | gs fs re bb ru cy
+ u
+ o range full deficit
+ n static lunge; stationary lunge; supported split squat; atg split squat; barbell lunge standing
+ v front foot elevated split squat=range=deficit; dumbbell lunge standing=equipment=dumbbell
+ c Drop the back knee straight down.
+ h Take a long stance. Lower until your back knee nearly touches. Push up through the front foot.
+ ! Stepping too short.
+Lunge | dumbbell barbell@2.3 bodyweight kettlebell sandbag | vas10 gmx9 add6 gmd6 rfe4 hml3 | 3 6 6 7 1 9 4 | kne4 hip3 | bb gs ff! fs ru cb
+ o sides alternating one
+ n forward lunge; barbell lunge; bodyweight lunge; unilateral lunge; lunges; 3d lunge warmup; single-leg lunge with kettlebell
+ v overhead lunge=equipment=barbell
+ as sides=alternating: Walking lunge
+ c Long steps, tall torso.
+ h Step forward and lower your back knee. Drive through the front foot. Step into the next rep.
+ ! Letting the front knee cave in.
+Reverse lunge | dumbbell barbell@2.3 bodyweight kettlebell smith sandbag | gmx10 vas9 add6 gmd6 rfe3 hml3 | 3 5 5 7 1 8 4 | kne3 hip2 | gs fs ru bb re
+ o sides alternating one; range full deficit
+ n step-back lunge; barbell step back lunge; rear lunge; dumbbell rear lunge; back lunge; alternate back lunges
+ c Step back, drive through the front heel.
+ h Step one foot back and lower. Keep your weight on the front foot. Drive back to standing.
+ ! Pushing off the back toes.
+Side lunge | dumbbell* bodyweight kettlebell* barbell slider | add10 gmx8 vas9 gmd6 rfe3 | 3 5 4 8 0 5 2 | hip3 kne3 | fs! gs yo
+ o sides alternating one
+ n lateral lunge; dumbbell side squat; sliding lateral lunge; side slides and squats; side split squat; lateral squat
+ c Sit back into one hip, other leg straight.
+ h Step wide to the side. Bend that knee and sit back. Push off to return.
+ ! Rounding the back to reach lower.
+Cossack squat | bodyweight kettlebell* dumbbell* barbell | add10 vas9 gmx8 gmd5 rfe3 | 5 6 3 10 0 5 1 | hip4 kne4 ank3 | ca yo wl- fs cb
+ o sides alternating one
+ n archer squat; side-to-side squat
+ c Shift deep into one hip, other toes up.
+ h Take a very wide stance. Sink onto one leg. Shift across staying low.
+ ! Lifting the working heel.
+Curtsy lunge | dumbbell bodyweight barbell kettlebell cable | gmx10 gmd8 vas8 add5 rfe3 | 4 6 4 7 1 4 3 | kne4 hip2 | bb
+ o sides alternating one; range full deficit
+ n crossover lunge; curtsey lunge
+ c Step behind and across, hips stay square.
+ h Step one foot back and across. Lower until your front thigh is level. Push through the front heel.
+ ! Twisting the front knee.
+Step-up | dumbbell barbell@2.3 bodyweight kettlebell sandbag | gmx10 vas9 add5 gmd6 rfe4 hml2 | 2 5 5 5 1 8 3 | kne3 | gs! fs ru! cy ff bb-
+ g box
+ o sides alternating one; range full deficit
+ n box step-up; weighted step-up; step-ups; dumbbell step up; high step-up
+ c Do not push off the back foot.
+ h Put your whole foot on the box. Stand up using that leg. Lower slowly.
+ ! Bouncing off the floor.
+Lateral step-down | bodyweight dumbbell | vas10 gmd8 gmx6 rfe3 | 3 6 2 5 0 3 0 | kne3 | re ru fs
+ g box
+ u
+ n poliquin step-up; petersen step-up; step-down; heel tap; knee over toe step-up; heel touch step-down
+ c Tap your heel to the floor, knee over toes.
+ h Stand on a low step with one foot. Lower the other heel to the floor. Rise without pushing off.
+ ! Dropping the hip.
+@ legiso leg strength
+Leg extension | machine cable band | vas10 rfe8 | 1 0 2 4 2 10 0 | kne4 | bb gs- re cy
+ o sides both one alternating
+ n knee extension; quad extension; leg extensions; leg curl extension; terminal knee extension
+ v leg extension isometric=style=hold; single-leg extension=sides=one; band terminal knee extension=equipment=band; tke=equipment=band; seated knee extension with overpressure=style=hold; spanish squat=equipment=band
+ c Pause at the top.
+ h Line your knees up with the pivot. Straighten your legs fully. Lower slowly.
+ ! Kicking the weight up.
+ e A Larsen 2024, hip angle in leg extensions
+Lying leg curl | machine cable band dumbbell* | hml9 hms10 gas4 | 1 1 2 4 2 9 0 | kne2 low1 | bb gs re- fs
+ o sides both one alternating
+ n leg curl; prone leg curl; hamstring curl; leg curls laying; leg curl with elastic; dumbbell leg curl
+ v single-leg hamstring curl=sides=one; dumbbell hamstring curl=equipment=dumbbell; leg curl band=equipment=band
+ c Your hips stay on the pad.
+ h Lie face down with the pad above your heels. Curl toward your glutes. Lower until your legs are straight.
+ ! Lifting the hips.
+ e A Maeo 2021, seated and lying leg curls
+Seated leg curl | machine band | hml10 hms10 gas4 | 1 0 2 8 2 9 0 | kne2 | bb gs fs
+ o sides both one alternating
+ n seated hamstring curl; machine seated leg curl; leg curls sitting
+ c Lean slightly forward.
+ h Lock the thigh pad down. Curl your heels under you. Return to a full stretch.
+ ! Letting the hips slide forward.
+ e A Maeo 2021, seated and lying leg curls
+Standing leg curl | machine cable band dumbbell* | hms10 hml8 gas3 | 2 3 1 3 2 5 0 | kne2 | bb
+ u
+ n leg curls standing; single-leg curl standing; hamstring kicks; ankle weight leg curl; cable leg curl
+ c One leg at a time, thigh still.
+ h Stand on one leg and hold on. Curl your heel up. Lower without swinging.
+ ! Bringing the knee forward.
+Nordic curl | bodyweight band~ | hml10 hms10 gas5 gmx3 les2 | 7 4 5 4 2 5 0 | kne4 | fs! ca ru cb re
+ b 80
+ n nordic hamstring curl; russian leg curl; russian hamstring curl; nordic; glute-ham curl floor
+ v assisted nordic curl=equipment=band
+ c Lower as slowly as you can.
+ h Kneel with your ankles held. Lean forward in one line. Catch yourself, then push back up.
+ ! Bending at the hips.
+ e A Petersen 2011, eccentric hamstring training in soccer
+Glute-ham raise | machine bodyweight | hml10 hms9 gmx7 les4 gas4 | 6 4 5 5 3 4 0 | kne3 low2 | pl! fs ff gs
+ g ghd
+ n ghr; glute ham raise machine; natural glute ham
+ c Hips straight, pull with your hamstrings.
+ h Set your feet and start upright. Lower until you are level. Drive your knees down and curl up.
+ ! Hinging at the hips.
+Sliding leg curl | slider ball straps | hml10 hms9 gmx7 gas3 les2 | 3 4 3 4 0 5 0 | kne1 low1 | gs fs re ru ca
+ o sides both one
+ n floor glider hamstring curl; stability ball leg curl; swiss ball hamstring curl; trx hamstring curl; hamstring slider; slider curl
+ c Hips high as your heels slide.
+ h Lie on your back with hips up. Slide your heels away. Pull them back without dropping your hips.
+ ! Letting the hips sag.
+@ hinge hinge strength
+Deadlift | barbell axle@.9 dumbbell@.4 kettlebell*@.6 smith@1 | gmx10 hml7 les8 vas6 add6 ues7 utr6 mtr4 lat4 grp8 hms3 dpc4 | 6 5 10 4 3 10 8 | low7 hip4 kne2 | pl! sm! gs! ff bb wl- cb
+ o grip mixed hook overhand; range full deficit raised partial
+ n deadlifts; conventional deadlift; barbell deadlift; dl; peso muerto; kreuzheben; stacco; levantamento terra
+ v rack pull=range=raised; rack deadlift=range=raised; block pull=range=raised; pin pull=range=raised; deficit deadlift=range=deficit; speed deadlift=style=explosive; pause deadlift=style=paused; double overhand deadlift=grip=overhand; kettlebell deadlift=equipment=kettlebell; dumbbell deadlift=equipment=dumbbell; axle deadlift=equipment=axle
+ a range=raised: vas-3 utr+1; equipment=kettlebell: skill-3 fatigue-4 low-2; equipment=dumbbell: skill-2 fatigue-3 low-1
+ no equipment=dumbbell,kettlebell&grip=hook
+ as range=raised: Rack pull; equipment=kettlebell: Kettlebell deadlift
+ c Bar over mid-foot. Push the floor away.
+ h Stand with the bar against your shins. Brace and pull the slack out. Stand tall and lower along your legs.
+ ! Yanking the bar with a loose back.
+ e B Escamilla 2002, sumo and conventional deadlifts
+Sumo deadlift | barbell dumbbell*@.6 kettlebell*@.6 axle@.9 | gmx10 add9 vas8 hml5 les6 ues6 utr6 grp8 lat3 mtr4 dpc4 | 7 6 9 4 3 7 8 | hip6 low5 kne3 | pl! gs sm-
+ o grip mixed hook overhand; range full deficit raised
+ n wide-stance deadlift; kettlebell sumo deadlift; dumbbell sumo deadlift
+ a equipment=dumbbell: skill-3 fatigue-4; equipment=kettlebell: skill-4 fatigue-4
+ no equipment=dumbbell,kettlebell&grip=hook
+ c Wide stance, knees track over your toes.
+ h Set your feet wide with toes out. Drop your hips close to the bar. Push the floor apart and stand.
+ ! Letting the hips shoot up.
+ e B Escamilla 2002, sumo and conventional deadlifts
+Trap bar deadlift | trapbar | gmx10 vas9 hml5 add6 les6 utr7 grp8 ues6 dpc3 | 3 3 8 4 2 8 8 | low4 kne3 hip3 | fs! gs! sm- bb ff
+ o range full deficit raised partial
+ n hex bar deadlift; trap bar squat; trapbar deadlift; high-handle deadlift
+ c Stand in the middle of the handles.
+ h Step into the bar and grip the handles. Sit your hips down and brace. Stand straight up.
+ ! Turning it into a stiff-legged pull.
+Romanian deadlift | barbell dumbbell@.42 kettlebell@.4 smith@1 cable trapbar@1 band ssb landmine | hml10 gmx9 les6 add5 ues4 grp6 utr3 gmd2 | 4 5 6 9 2 10 6 | low5 hip3 | bb! pl gs ff fs wl ru-
+ o sides both one; range full deficit; grip overhand mixed hook
+ n rdl; barbell rdl; db rdl; roman deadlift; hip hinge deadlift; dumbbell romanian deadlift; dumbbell rdl; roman chair rdl; barbell romanian deadlift
+ v single-leg rdl=equipment=dumbbell&sides=one; single-leg deadlift=equipment=dumbbell&sides=one=equipment=kettlebell&sides=one; kettlebell one legged deadlift=equipment=kettlebell&sides=one; single-leg deadlift with dumbbell=equipment=dumbbell&sides=one
+ a sides=one: gmd+5 stability+3 skill+2 fatigue-1 low-2; equipment=dumbbell: skill-1 fatigue-1
+ c Push your hips back with soft knees.
+ h Hold the bar at your hips. Slide it down your thighs as your hips go back. Stop at the stretch and stand.
+ ! Rounding the back to reach lower.
+ e B McAllister 2014, hamstring exercises compared
+Kickstand RDL | dumbbell barbell kettlebell landmine cable | hml10 gmx10 gmd5 les4 add5 grp5 | 3 4 4 9 1 6 5 | low3 hip2 | bb gs ru fs
+ u
+ n b-stance rdl; staggered-stance rdl; b-stance deadlift; kickstand deadlift; kickstand romanian deadlift
+ c Back toes only help you balance.
+ h Set one foot half a step back on its toes. Hinge over your front leg. Drive the front foot down to stand.
+ ! Sharing the load between both legs.
+Stiff-leg deadlift | barbell dumbbell@.42 kettlebell@.4 smith | hml10 gmx8 les8 add5 ues5 grp6 | 5 5 7 10 3 6 6 | low7 | bb pl
+ o range full deficit
+ n stiff-legged deadlift; straight-leg deadlift; sldl
+ c Nearly straight legs, stop at the stretch.
+ h Start from the floor with high hips. Lift with nearly straight knees. Lower until your hamstrings stop you.
+ ! Losing the flat back.
+Snatch-grip deadlift | barbell | gmx10 hml7 les8 ues8 utr8 mtr6 vas6 lat5 grp9 rd3 add6 | 7 5 9 6 3 4 9 | low7 | wl! sm bb pl-
+ o range full deficit raised; style normal paused slow
+ n wide-grip deadlift; snatch grip rdl
+ c Very wide grip, chest up.
+ h Take your snatch grip. Drop your hips lower than usual. Stand up with the bar close.
+ ! Letting the upper back round.
+Good morning | barbell ssb band dumbbell smith | hml10 gmx8 les8 ues4 add5 | 6 6 6 9 4 6 0 | low7 | pl! wl gs bb
+ o stance medium wide
+ n barbell good morning; band good morning; roman chair good morning; hip hinge; hip hinges
+ v hip hinge drill=equipment=band
+ c Hinge until your torso nears parallel.
+ h Set the bar on your back. Push your hips back with soft knees. Stand by driving your hips forward.
+ ! Turning it into a squat.
+Seated good morning | barbell ssb band | les10 add8 ues6 gmx5 hml5 | 5 4 4 9 4 3 0 | low7 | pl! wl- gs
+ o range full partial
+ c Sit wide, hinge with a flat back.
+ h Sit on a bench with the bar on your back. Hinge forward between your legs. Sit back up with your lower back tight.
+ ! Rounding at the bottom.
+Back extension | bodyweight plate* barbell machine dumbbell* band | gmx9 hml8 les9 ues4 | 2 2 3 4 2 8 0 | low4 | bb gs re pl fs-
+ g ghd
+ o sides both one; angle a45 a15
+ n hyperextension; lower back extension; roman chair; 45 degree back extension; back raise; ghd back extension; lower back machine; back extensión; ghd hip extension; hyperextensions
+ c Round nothing. Squeeze your glutes at the top.
+ h Set the pad just below your hips. Lower until your hamstrings stretch. Rise to a straight line.
+ ! Overarching at the top.
+Reverse hyperextension | machine bodyweight ball band cable | gmx10 hml7 les7 | 2 2 3 5 3 4 1 | low2 | pl! re gs
+ o sides both one
+ n reverse hyper; reverse back extension; bench reverse hyper; frog reverse hyper
+ c Swing under control, squeeze at the top.
+ h Lie face down with your hips at the edge. Raise your legs to level. Lower without swinging.
+ ! Kicking up past level.
+Kettlebell swing | kettlebell* dumbbell* | gmx10 hml9 les6 add3 vas3 ues4 grp6 utr3 dpc4 | 4 5 7 6 0 9 6 | low4 | ks! ff! gs cb fs
+ o sides both one alternating; height mid high
+ n two-handed kettlebell swing; kb swing; russian swing; kettlebell swings; hip swing
+ v american swing=height=high; one-arm swing=sides=one
+ as height=high: American kettlebell swing
+ c Snap your hips, arms are ropes.
+ h Hike the bell back between your legs. Snap your hips and stand tall. Let it float, then guide it back.
+ ! Squatting and lifting with your arms.
+Cable pull-through | cable band | gmx10 hml7 add4 les3 | 2 3 3 7 2 7 2 | low1 | bb pl gs re
+ n pull through; cable hip hinge
+ c Hinge, then stand tall.
+ h Face away from a low pulley, rope between your legs. Push your hips back. Drive them forward and squeeze.
+ ! Pulling with your arms.
+Jefferson curl | dumbbell kettlebell* barbell | les8 ues7 hml6 | 5 4 2 10 1 2 3 | low7 | gy ca yo
+ g box
+ n weighted spinal roll-down; roll down; spine curl
+ c Very light. Roll down one vertebra at a time.
+ h Stand on a box with a light weight. Tuck your chin and roll down slowly. Roll back up from the bottom.
+ ! Loading it like a deadlift.
+Superman | bodyweight | les10 ues7 gmx7 mtr4 ltr4 hml3 | 1 2 1 1 0 6 0 | low2 | re gs yo ru sw
+ l r
+ o style normal hold; sides both alternating
+ n prone back extension; superman hold; towel superman; arch hold; butterfly superman; sphinx lift; dorsal raise; kneeling superman pull
+ c Lift arms and legs, look at the floor.
+ h Lie face down with arms ahead. Raise your chest and thighs. Pause, then lower.
+ ! Throwing the head back.
+@ glute hip strength
+Hip thrust | barbell machine dumbbell* smith band bodyweight kettlebell* | gmx10 hml5 add4 vas4 gmd3 | 2 3 5 3 4 10 0 | hip2 low2 | bb! gs fs ru- pl-
+ g bench
+ o sides both one; stance medium wide narrow
+ n barbell hip thrust; glute drive; hip thrust machine; glute thrust; unilateral hip thrust; b-stance hip thrust; dumbbell single-leg hip thrust
+ v single-leg hip thrust=sides=one; glute drive machine=equipment=machine
+ a sides=one: gmd+3
+ c Chin tucked, ribs down, full lockout.
+ h Rest your upper back on a bench. Drive through your heels. Pause with your hips level.
+ ! Arching the lower back at the top.
+ e A Plotkin 2023, hip thrusts and squats
+Glute bridge | bodyweight barbell dumbbell* band | gmx10 hml5 les2 add2 | 1 2 2 2 0 9 0 | low1 | re! gs yo ru bb
+ o sides both one; style normal hold paused
+ n hip bridge; hip raise lying; floor bridge; walking bridge; butt bridge; supine bridge; glute bridge march; frog pump
+ v single-leg glute bridge=sides=one
+ a sides=one: gmd+3 fatigue+1
+ c Push through your heels.
+ h Lie on your back with knees bent. Lift your hips to a straight line. Squeeze, then lower.
+ ! Pushing with the lower back.
+Glute kickback | cable machine band bodyweight | gmx10 hml3 gmd4 | 2 3 1 3 2 7 0 | low2 | bb re
+ u
+ o position standing kneeling lying
+ n glute extension; machine glute extension; hip extension; cable glute extension; kneeling kickback; single-leg side glute press; quadruped hip extension; rubber band glute kickback; scorpion kick; machine kickback; arabesque
+ v donkey kick=equipment=bodyweight&position=kneeling; dumbbell donkey kick=equipment=bodyweight&position=kneeling; rubber band kickback=equipment=band&position=kneeling
+ as equipment=cable: Cable kickback; equipment=bodyweight&position=kneeling: Donkey kick
+ c Small range, no arching.
+ h Brace and hold on. Drive your heel back. Return slowly without tipping forward.
+ ! Swinging the leg from the lower back.
+Hip abduction | machine cable band bodyweight | gmd10 gmx6 | 1 1 1 4 1 8 0 | hip1 | bb re ru fs-
+ o position seated standing lying; sides both one
+ n hip abductor machine; seated hip abduction; machine hip abduction; side-lying hip abduction; abduction while standing; standing hip abduction; quadruped hip abduction; supine hip abduction; side leg raise; outer thigh machine; jane fonda; side lying leg lift
+ v side-lying leg raise=equipment=bodyweight&position=lying&sides=one; cable hip abduction=equipment=cable&position=standing&sides=one
+ c Pause with your knees wide.
+ h Sit tall or lean slightly forward. Push your knees apart. Return slowly.
+ ! Rocking to gain range.
+ e B Distefano 2009, glute activity in rehab exercises
+Hip adduction | machine cable band bodyweight | add10 | 1 1 1 8 1 7 0 | hip3 | bb fs re cb-
+ o position seated standing lying; sides both one
+ n hip adductor machine; seated hip adduction; standing adduction; inner thigh machine; standing cable adduction; adductor machine; side-lying adduction
+ v cable hip adduction=equipment=cable&position=standing&sides=one
+ c Slow return into the stretch.
+ h Set the pads to a comfortable stretch. Squeeze your knees together. Open slowly.
+ ! Forcing the starting width.
+Copenhagen plank | bodyweight | add10 obl7 gmd3 dpc3 | 5 6 3 5 1 5 0 | kne3 hip3 | fs! ru re cb
+ l t
+ u
+ g bench
+ o shape full knees
+ n copenhagen adduction; copenhagen adduction exercise; copenhagen side plank; adductor plank
+ a shape=knees: skill-2
+ c Top leg on the bench, lift your hips.
+ h Rest your top foot or knee on a bench. Lift your hips and bottom leg. Hold a straight line.
+ ! Starting with the long lever.
+ e A Harøy 2019, adductor strengthening in soccer
+Hip flexion | cable band machine plate* bodyweight | hfl10 rfe6 lab3 tib2 | 2 3 1 4 2 4 0 | hip2 | fs! ru cb re sw-
+ u
+ o position standing lying seated
+ n cable knee raise; standing hip flexion; hip flexor raise; psoas march; standing knee drive; leg raise standing; leg raises standing; resisted knee drive; banded march; hip flexor machine
+ c Drive one knee up against resistance.
+ h Loop the cuff or band around your foot. Lift your knee above hip height. Lower slowly.
+ ! Leaning back.
+Clamshell | band bodyweight | gmd10 gmx5 | 1 1 1 3 0 6 0 | hip1 | re! ru
+ l r
+ u
+ n clam; banded clamshell; clamshells; reverse clamshell; clamshell to reverse clamshell
+ c Heels together, open the top knee.
+ h Lie on your side with knees bent. Lift the top knee without rolling back. Lower slowly.
+ ! Rolling the hips.
+Fire hydrant | bodyweight band | gmd10 gmx6 obl2 | 1 2 1 2 0 5 0 | hip1 | re yo cb- ru
+ l r
+ u
+ n fire hydrant circles; quadruped hip circle
+ c On all fours, lift one knee to the side.
+ h Keep your hips level. Raise a bent leg out. Lower without leaning.
+ ! Shifting onto the other side.
+Band lateral walk | band | gmd10 gmx5 vas3 | 1 3 2 3 0 7 0 | kne1 | re! ru fs pl-
+ l r
+ n monster walk; banded monster walk; lateral walk; lateral band walk; hip-out and hip-in lateral steps; hip crossover step; x-band walk
+ c Knees out, stay low.
+ h Put a band above your knees or ankles. Step sideways without letting it pull you in. Keep your toes forward.
+ ! Bobbing up and down.
+Hip airplane | bodyweight | gmd10 gmx7 hml4 dpc4 obl3 | 6 8 1 5 0 3 0 | hip2 | re ru gs
+ l r
+ u
+ n airplane; standing hip rotation; hip airplanes
+ c Hinge on one leg and open your hips slowly.
+ h Balance in a single-leg hinge. Rotate your pelvis open, then closed. Hold support if needed.
+ ! Turning only the shoulders.
+Kneeling squat | barbell band smith | gmx10 hml3 add4 | 2 3 4 3 4 2 0 | kne3 | pl bb-
+ g rack
+ n kneeling hip thrust; tall kneeling hip extension
+ c Sit back to your heels, then snap your hips forward.
+ h Kneel on a pad with the bar on your back. Sit back. Drive your hips through.
+ ! Leaning forward to start.
+@ calf calf strength
+Standing calf raise | machine bodyweight dumbbell barbell smith band | gas10 sol6 | 1 2 2 7 1 9 0 | ank2 | bb gs ru fs re
+ g box
+ o sides both one; stance medium narrow wide
+ n calf raise; double leg calf raise; calf raises; dumbbell calf raise; heel raise; calf raise hack squat; calf raises on hackenschmidt machine; stork calf raise; exercise band plantarflexion
+ v single-leg calf raise=equipment=bodyweight&sides=one; one-legged calf raise=equipment=bodyweight&sides=one; bodyweight calf raise=equipment=bodyweight
+ c Full stretch, pause at the top.
+ h Stand with your heels off a step. Rise as high as you can. Sink into a deep stretch.
+ ! Bouncing through short reps.
+ e A Kinoshita 2023, standing and seated calf raises
+Seated calf raise | machine dumbbell* barbell smith plate* | sol10 gas3 | 1 1 1 7 1 8 0 | ank2 | bb ru cy
+ o sides both one
+ n machine seated calf raise; soleus raise; bent-knee calf raise; seated dumbbell calf raise; sitting calf raise
+ c Full stretch, pause at the top.
+ h Rest the pad above your knees. Raise your heels. Lower into a full stretch.
+ ! Rushing the bottom.
+ e A Kinoshita 2023, standing and seated calf raises
+Leg press calf raise | machine | gas10 sol6 | 1 0 2 8 2 7 0 | ank2 kne1 | bb
+ o sides both one
+ n calf press; leg press toe press; calf press using leg press machine; toe press
+ c Knees almost straight.
+ h Put the balls of your feet on the edge. Push the platform with your toes. Let your heels sink back.
+ ! Unlocking the safety with a poor foot position.
+Donkey calf raise | machine bodyweight | gas10 sol6 | 2 2 1 9 3 3 0 | ank2 low1 | bb
+ n hinged calf raise
+ c Hinge at the hips and push through your toes.
+ h Bend forward with your weight supported. Rise onto your toes. Lower into a long stretch.
+ ! Bending the knees.
+Tibialis raise | bodyweight dumbbell* band machine | tib10 | 1 1 1 4 0 6 0 | ank1 | ru! fs re bb-
+ o sides both one
+ n tib raise; toe raise; shin raise; tib bar raise; ankle dorsiflexion; exercise band dorsiflexion; heel walk
+ c Lean on a wall and lift your toes.
+ h Stand with your back to a wall and feet ahead. Pull your toes up. Lower slowly.
+ ! Bending the knees.
+Ankle eversion | band | tib8 sol3 gas2 | 1 1 1 3 1 2 0 | ank1 | re ru fs
+ l r
+ u
+ n ankle inversion; banded ankle strengthening; peroneal raise; ankle band work
+ c Turn your foot out and in against a band.
+ h Sit with a band around your forefoot. Move only at the ankle. Return slowly.
+ ! Turning the whole leg.

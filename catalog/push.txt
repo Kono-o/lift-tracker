@@ -1,0 +1,483 @@
+# Name | equipment (first is implied, @ratio of its load, * one implement) | regions 0-10 | skill stability fatigue stretch setup common grip | joint stress | sports (! competition, - support)
+@ bench hpush strength
+Bench press | barbell dumbbell@.4 smith@1 | mcp10 lcp8 ucp6 fd6 tlt6 tlg3 ser2 | 5 5 6 6 4 10 2 | sho4 elb3 wri2 | pl! bb gs ff fs-
+ g bench
+ o width medium wide
+ n bench; flat bench; chest press barbell; benchpress; supino; press de banca; bankdrücken; panca piana
+ v pause bench=style=paused; paused bench press=style=paused; db bench=equipment=dumbbell; speed bench=style=explosive; pin press=style=deadstop; pin bench press=style=deadstop; dead bench=style=deadstop; spoto press=style=paused; tempo bench=style=slow
+ a equipment=dumbbell: tlt-1 stretch+1 fatigue-1 sho-1
+ c Shoulder blades back and down. Lower to mid-chest, press up and slightly back.
+ h Lie with your eyes under the bar and feet flat. Lower with control until it touches your chest. Press until your elbows are straight.
+ ! Flaring the elbows straight out or bouncing the bar.
+ e A Chaves 2020, incline and flat bench in untrained men
+Incline bench press | barbell dumbbell@.4 smith@1 | ucp10 mcp7 lcp2 fd8 tlt6 tlg3 ser3 | 5 5 6 6 4 9 2 | sho5 elb3 wri2 | bb pl- gs ff-
+ g incline
+ o angle a30 a15 a45 a60; width medium narrow wide
+ n incline press; supino inclinado; upper chest press; low incline press; high incline press
+ v incline dumbbell press=equipment=dumbbell; incline db press=equipment=dumbbell
+ a angle=a15: ucp-1 mcp+1 fd-1; angle=a45: mcp-2 fd+1; angle=a60: ucp-1 mcp-4 fd+1; equipment=dumbbell: tlt-1 stretch+1 fatigue-1 sho-1
+ c Bench at about 30 degrees. Touch just below the collarbone.
+ h Set the bench low enough that your chest still leads. Lower to your upper chest with forearms upright. Press up without shrugging.
+ ! Setting the bench so steep it becomes a shoulder press.
+ e A Chaves 2020, incline and flat bench in untrained men
+Decline bench press | barbell dumbbell@.4 smith@1 | lcp10 mcp9 ucp3 fd4 tlt6 tlg3 ser2 | 5 5 6 5 5 5 2 | sho3 elb3 wri2 | bb pl-
+ g decline
+ n decline press; hammer strength decline press
+ v decline dumbbell press=equipment=dumbbell
+ c Lower to the bottom of the chest.
+ h Hook your feet before you lie back. Lower the bar to your lower chest. Press straight up over your shoulders.
+ ! Unracking without a spotter on a steep decline.
+Close-grip bench press | barbell smith@1 dumbbell@.38 | tlt10 tlg5 mcp7 lcp6 ucp5 fd6 | 4 5 5 5 4 8 2 | elb4 sho3 wri4 | pl bb gs
+ g bench
+ n narrow bench press; narrow bench; close grip bench; narrow grip bench press; triceps bench press; elbows tucked bench press; cgbp
+ v hex press=equipment=dumbbell; crush press=equipment=dumbbell
+ as equipment=dumbbell: Dumbbell hex press
+ c Hands shoulder width, elbows close to the ribs.
+ h Grip the bar about shoulder width. Lower to the lower chest with elbows tucked. Lock out hard.
+ ! Gripping so narrow that your wrists bend.
+Reverse-grip bench press | barbell smith@1 dumbbell@.38 | ucp9 mcp8 lcp4 fd7 tlt7 blg3 | 7 6 5 5 5 2 4 | wri5 sho3 elb3 | bb pl-
+ g bench
+ n underhand bench press; supinated bench press
+ c Palms face you. Touch low on the chest and press back toward your eyes.
+ h Take a slightly wider than shoulder grip with a full thumb wrap. Lower to the lower ribs. Press up and back.
+ ! Lifting off without a spotter. The bar can roll.
+Larsen press | barbell dumbbell@.4 | mcp10 lcp8 ucp6 fd6 tlt6 tlg3 ser2 | 6 7 5 6 4 3 2 | sho4 elb3 | pl bb-
+ g bench
+ n no leg drive bench press; feet up bench press; legs up bench
+ c Bench press with your legs straight and off the floor.
+ h Unrack as usual, then lift your heels. Keep your hips on the bench. Press with a steady upper back.
+ ! Letting the hips twist.
+Floor press | barbell dumbbell@.4 kettlebell@.38 | tlt9 mcp9 lcp7 ucp5 tlg3 fd5 | 3 4 5 2 4 5 2 | elb3 sho2 | pl- gs cb re-
+ o sides both one alternating
+ n kettlebell floor press; dumbbell floor press
+ c Lie on the floor. Pause when your upper arms touch down.
+ h Bend your knees and set your shoulder blades. Lower until your triceps rest on the floor. Press without bouncing.
+ ! Crashing the elbows into the floor.
+Board press | barbell | tlt10 mcp8 lcp6 fd6 tlg4 ucp5 | 5 5 6 2 7 2 2 | elb4 sho2 | pl
+ g bench
+ n block bench press; bench press with boards; two board press
+ c Touch the board, pause, then drive to lockout.
+ h Have a partner hold the board on your chest. Lower until the bar rests on it. Press with your triceps.
+ ! Letting your chest relax into the board.
+Chest press | machine cable@.5 band | mcp10 lcp7 ucp6 fd6 tlt6 tlg3 | 3 5 5 5 3 9 1 | sho3 elb2 | bb gs re-
+ o sides both one alternating; position seated standing lying
+ n machine press; hammer strength chest press; plate loaded chest press; leverage chest press; seated bench press; legend chest press; iso-lateral chest press; standing cable press
+ a equipment=cable: ser+2 obl+2 dpc+2
+ as equipment=machine: Machine chest press
+ c Set the handles level with mid-chest.
+ h Keep your back on the pad. Press until your arms are nearly straight. Return slowly until your chest stretches.
+ ! Letting your shoulders roll forward at the end.
+Incline chest press | machine cable@.5 band | ucp10 mcp7 fd8 tlt6 tlg3 | 3 5 5 5 3 7 1 | sho4 elb2 | bb gs-
+ o sides both one alternating; position seated standing
+ n incline machine press; hammer strength incline press; incline cable press; legend incline bench press; plate loaded incline press
+ as equipment=machine: Machine incline press
+ c Handles start level with your upper chest.
+ h Adjust the seat so the press goes up and away. Drive through your palms. Lower until you feel your upper chest stretch.
+ ! Shrugging to finish the rep.
+Decline chest press | machine cable@.5 band | lcp10 mcp8 ucp2 fd4 tlt6 tlg3 | 3 5 5 5 3 4 1 | sho2 elb2 | bb
+ o sides both one alternating; position seated standing
+ n hammer strength decline chest press; decline cable press; decline machine press
+ as equipment=machine: Machine decline press
+ c Press down and forward from the lower chest.
+ h Sit tall with your chest up. Press down and away. Return until your elbows pass your ribs.
+ ! Rounding your shoulders to reach further.
+Squeeze press | plate dumbbell@.8 | mcp10 ucp7 lcp6 fd7 tlt4 | 2 3 2 2 1 3 2 | sho2 wri2 | bb-
+ o position lying standing
+ n svend press; plate press; plate squeeze press
+ c Crush the plate between your palms the whole time.
+ h Hold the plate at chest height with flat palms. Squeeze hard and press away. Bring it back without easing off.
+ ! Going heavy instead of squeezing hard.
+Guillotine press | barbell smith@1 | ucp9 mcp10 fd6 tlt4 lcp4 | 7 6 5 8 5 1 2 | sho8 elb3 | bb-
+ g bench
+ n neck press
+ c A light bench press lowered toward the collarbone.
+ h Use a wide grip and an empty bar at first. Lower slowly above your collarbone. Press back up on the same path.
+ ! Using bench press loads. Always have a spotter.
+@ fly chest strength
+Chest fly | dumbbell machine cable@.8 band straps | mcp10 ucp7 lcp6 fd5 ser2 blg1 | 3 4 2 9 2 9 1 | sho5 elb2 | bb
+ g bench
+ o sides both one alternating; position lying seated standing
+ no equipment=dumbbell&position=standing,seated; equipment=machine&position=lying,standing; equipment=straps&position=lying,seated
+ n pec fly; flys; chest flye; crucifixo
+ v pec deck=equipment=machine; butterfly=equipment=machine; machine fly=equipment=machine; butterfly machine=equipment=machine; cable crossover=equipment=cable&position=standing; cable fly=equipment=cable&position=standing; cable chest fly=equipment=cable&position=standing; cable cross-over=equipment=cable&position=standing; standing cable fly=equipment=cable&position=standing; ring fly=equipment=straps&position=standing; mid cable fly=equipment=cable&position=standing; cable fly middle chest=equipment=cable&position=standing; seated cable fly=equipment=cable&position=seated; suspended crosses=equipment=straps&position=standing; omni cable crossover=equipment=cable&position=standing
+ a equipment=machine: stretch-1; equipment=cable: stretch-2; equipment=straps: fatigue+2 dpc+4
+ as equipment=machine: Pec deck; equipment=cable&position=standing: Cable crossover; equipment=dumbbell: Dumbbell fly
+ c Soft elbows. Stop when the stretch is firm.
+ h Start with your hands together over your chest. Open your arms in a wide arc. Close them as if hugging a barrel.
+ ! Bending the elbows until it becomes a press.
+Incline fly | dumbbell cable@.8 | ucp10 mcp6 fd7 ser2 | 3 4 2 9 3 6 1 | sho5 elb2 | bb
+ g incline
+ o sides both one
+ n incline chest fly; incline dumbbell fly; incline cable fly
+ c Bench at 30 degrees. Open wide with soft elbows.
+ h Press the weights over your upper chest. Lower in a wide arc. Bring them together above your collarbone.
+ ! Lowering past a comfortable stretch.
+Decline fly | dumbbell cable@.8 | lcp10 mcp8 fd4 ser2 | 3 4 2 9 4 2 1 | sho4 elb2 | bb
+ g decline
+ n decline chest fly; decline dumbbell fly
+ c Open wide, then sweep the weights over your lower chest.
+ h Secure your feet. Lower in a wide arc. Squeeze together above your lower chest.
+ ! Turning it into a press.
+High cable fly | cable band | lcp10 mcp7 fd4 ser3 llt1 | 3 5 2 6 2 7 1 | sho3 | bb
+ o sides both one
+ n high to low fly; cable fly lower chest; high cable crossover; high to low cable fly; decline cable fly
+ v cable press around=sides=one; press around=sides=one
+ c Pull from high to your hips with soft elbows.
+ h Set both pulleys above your head. Step forward and lean slightly. Sweep your hands down and together.
+ ! Rounding your back to finish.
+Low cable fly | cable band dumbbell@.7 | ucp10 mcp5 fd8 ser3 | 3 5 2 5 2 6 1 | sho4 | bb
+ o sides both one
+ n low to high fly; cable fly upper chest; low cable crossover; low to high cable fly; low pulley cable fly; upper chest raise; dumbbell upper chest raise
+ c Scoop from your hips up to eye level.
+ h Set the pulleys low and palms up. Sweep your hands up and together. Lower slowly to a stretch.
+ ! Shrugging your shoulders to your ears.
+@ pushup hpush strength
+Push-up | bodyweight straps plate* | mcp10 lcp7 ucp5 tlt7 tlg3 fd6 ser6 uab3 dpc3 | 2 4 3 5 0 10 0 | wri3 sho2 elb2 | ca! gs bb ff cb fs yo- gy
+ b 64
+ o width medium narrow wide; range full deficit partial
+ a equipment=plate: stability-3 skill-1
+ as equipment=plate: Weighted push-up; range=deficit: Deficit push-up; equipment=straps: Ring push-up
+ n press up; pushups; flexiones; clockwork push-up; dumbbell push-up; bodyweight bench press; shoulder width three-point push-up; push-up rotations
+ v wide push-up=width=wide; ring push-up=equipment=straps; parallettes push-up=range=deficit; push-ups parallettes=range=deficit; explosive push-up=style=explosive; weighted push-up=equipment=plate; trx push-up=equipment=straps; plate push-up=equipment=plate
+ c Body in one line. Chest to the floor.
+ h Set your hands just outside your shoulders. Brace and lower as one piece. Push the floor away until your arms are straight.
+ ! Letting the hips sag.
+Incline push-up | bodyweight | mcp10 lcp8 ucp4 tlt6 fd5 ser5 | 1 3 2 5 1 7 0 | wri2 sho1 | ca gs re yo-
+ b 45
+ g box
+ n hands elevated push-up; push-up on bench
+ v wall push-up=height=high
+ o height low high
+ as height=high: Wall push-up
+ a height=high: fatigue-2
+ c Hands on a bench or wall. The higher they are, the easier it gets.
+ h Place your hands on something solid. Lower your chest to the edge. Push back in one line.
+ ! Reaching with your head instead of your chest.
+Decline push-up | bodyweight plate* | ucp10 mcp8 fd8 tlt7 ser6 uab3 | 3 5 4 5 1 5 0 | wri4 sho3 | ca bb gs
+ b 72
+ g box
+ n feet elevated push-up
+ c Feet raised, ribs tucked.
+ h Put your toes on a bench. Keep a straight line from heels to head. Lower your upper chest to the floor.
+ ! Arching the lower back.
+Knee push-up | bodyweight | mcp10 lcp7 ucp5 tlt6 fd5 ser5 | 1 3 2 5 0 7 0 | wri2 sho1 | gs re ca-
+ b 49
+ n kneeling push-up; modified push-up; girl push-up
+ c Knees down, straight line from knees to head.
+ h Set your knees behind your hips. Lower your chest between your hands. Push back up without piking.
+ ! Bending at the hips.
+Diamond push-up | bodyweight | tlt10 tlg4 mcp8 lcp6 ucp4 fd6 ser5 | 3 5 3 4 0 6 0 | elb4 wri5 | ca bb-
+ b 64
+ n close grip push-up; triceps push-up; triangle push-up; v push-up; narrow push-up; close-grip press-up; vpushup
+ c Hands together under your chest, elbows back.
+ h Touch your thumbs and index fingers. Lower your chest to your hands. Press up with elbows close.
+ ! Flaring the elbows.
+Archer push-up | bodyweight straps | mcp10 lcp7 ucp5 tlt7 fd6 ser6 dpc4 | 6 7 4 6 0 3 0 | sho4 wri4 elb3 | ca!
+ b 70
+ n side to side push-up; typewriter push-up; sliding push-up
+ c Shift toward one arm while the other stays straight.
+ h Take a very wide hand position. Lower toward one hand. Push back and switch.
+ ! Twisting the hips to cheat the depth.
+One-arm push-up | bodyweight | mcp10 lcp7 ucp5 tlt9 fd7 ser7 obl6 dpc6 | 8 9 5 5 0 3 0 | sho5 wri5 elb4 | ca! cb-
+ b 70
+ u
+ n single arm push-up
+ c Feet wide, shoulders level.
+ h Set your hand under your chest and brace hard. Lower with your elbow close. Press without rotating.
+ ! Turning the chest to the side.
+Pseudo planche push-up | bodyweight | fd10 mcp8 ucp7 lcp5 tlt7 ser8 blg3 uab4 | 6 7 5 4 0 3 0 | wri7 sho6 elb3 | ca! gy
+ b 75
+ n planche push-up; leaning push-up
+ v dynamic planche=style=explosive
+ c Hands by your waist, shoulders well past them.
+ h Turn your fingers out and lean forward. Hold the lean as you lower. Push while rounding your upper back.
+ ! Losing the lean on the way up.
+Clap push-up | bodyweight | mcp10 lcp7 tlt8 fd6 ser6 uab3 | 6 6 5 5 0 4 0 | wri5 sho4 elb4 | cb fs ca ff-
+ n plyometric push-up; plyo push-up; clapping push-up
+ c Push hard enough to leave the floor, land soft.
+ h Lower quickly under control. Drive up so your hands leave the floor. Catch with bent elbows.
+ ! Landing on straight arms.
+Hindu push-up | bodyweight | fd8 mcp8 ucp6 tlt7 ser6 uab3 les3 | 4 5 4 6 0 3 0 | sho4 wri3 low3 | cb yo ca
+ n dand; dive bomber push-up; judo push-up
+ c Swoop from a downward dog to an upward dog.
+ h Start with hips high. Dive your chest between your hands. Finish with arms straight and chest up.
+ ! Rushing through the low position.
+Finger push-up | bodyweight | mcp10 lcp7 tlt7 fd6 ser6 grp7 wex4 | 7 6 4 5 0 1 6 | wri5 elb3 | cb cl-
+ n fingertip push-up
+ c Spread your fingers and grip the floor.
+ h Start on your knees. Hold your fingers firm and slightly bent. Lower as in a normal push-up.
+ ! Letting the finger joints collapse.
+Triceps plank press | bodyweight | tlt10 tlg7 uab4 ser4 fd3 | 4 5 3 6 0 2 0 | elb6 sho2 | ca
+ n tyson push-up; plank to elbow extension; russian push-up; sphinx push-up; tiger bend push-up; bodyweight skullcrusher; triceps extension bodyweight; bodyweight triceps extension
+ c Bend only at the elbows from a plank.
+ h Set your hands ahead of your shoulders. Lower your forearms to the floor. Press back up through your palms.
+ ! Letting the elbows slide out.
+@ dip vpush strength
+Dip | bodyweight straps machine~ band~ | lcp10 mcp8 tlt9 tlg4 fd7 rho2 ser3 | 4 5 5 8 2 9 2 | sho6 elb4 | ca! bb gs gy ff
+ b 95
+ g dipbars
+ n parallel bar dip; chest dip; dips; floor dip; triceps dip; bodyweight dip; parallel dips; weighted dip
+ v ring dip=equipment=straps; assisted dip=equipment=machine; assisted triceps dip=equipment=machine; band assisted dip=equipment=band; trx dip=equipment=straps; dip hold=style=hold; parallel bar isometric hold=style=hold; isometria alle parallele=style=hold
+ a equipment=machine: fatigue-2
+ as equipment=machine: Assisted dip; equipment=band: Band-assisted dip; equipment=straps: Ring dip
+ c Lean forward for chest, stay upright for triceps.
+ h Start with straight arms and shoulders down. Lower until your upper arms are about level. Press up without swinging.
+ ! Dropping fast into the bottom.
+Bench dip | bodyweight | tlt10 tlg6 lcp5 fd6 | 2 3 2 8 1 6 0 | sho7 wri4 elb3 | gs ca-
+ b 45
+ g bench
+ n chair dip; triceps bench dip; dips between two benches; bench dips on floor
+ c Shoulders down, elbows straight back.
+ h Rest your hands on a bench behind you. Lower until your elbows reach about 90 degrees. Press up without shrugging.
+ ! Going deeper than your shoulders allow.
+Machine dip | machine | tlt10 tlg5 lcp7 mcp5 fd4 | 3 5 4 5 2 6 1 | sho4 elb3 | bb gs-
+ n seated dip machine; triceps dip machine; seated triceps press machine; triceps press machine
+ c Press down until your elbows lock.
+ h Sit tall with the handles by your ribs. Push down and pause. Let them rise under control.
+ ! Leaning over to use body weight.
+@ press vpush strength
+Overhead press | barbell dumbbell@.38 kettlebell@.36 smith@1 ezbar@.95 axle@.92 log@.95 | fd10 sd6 ucp4 tlt7 tlg4 utr4 ser5 dpc3 ltr3 | 5 6 6 3 3 9 2 | sho5 low4 wri3 elb2 | gs! sm wl ff bb fs- ca-
+ o position standing seated kneeling halfkneeling; sides both one alternating; width medium narrow wide
+ no equipment=log&position=seated,kneeling,halfkneeling; equipment=smith&position=kneeling,halfkneeling
+ n ohp; strict press; military press; shoulder press; press militar; lento avanti; push ohp; dowel shoulder press; standing press; head press; shoulder press barbell
+ v dumbbell shoulder press=equipment=dumbbell&position=seated; seated dumbbell press=equipment=dumbbell&position=seated; seated barbell press=position=seated; lento avanti seduto=position=seated; seated shoulder press=position=seated; log press=equipment=log; axle press=equipment=axle; smith shoulder press=equipment=smith&position=seated; kettlebell press=equipment=kettlebell&sides=one; pin ohp=style=deadstop; shoulder press on multi press=equipment=smith&position=seated; military press sz-bar=equipment=ezbar; high-incline smith press=equipment=smith&position=seated; high incline ohp=equipment=dumbbell&position=seated
+ a position=seated: low-2 dpc-1 stability-1; equipment=dumbbell: sd+1; equipment=log: skill+1 fatigue+1; sides=one: obl+4
+ as equipment=log: Log press; equipment=axle: Axle press; equipment=dumbbell&position=seated: Seated dumbbell press; equipment=dumbbell: Dumbbell overhead press
+ c Squeeze your glutes, move your head through at the top.
+ h Start with the weight at your collarbone. Press straight up past your face. Finish with your ears between your arms.
+ ! Leaning back until it becomes an incline press.
+Machine shoulder press | machine cable@.5 band | fd10 sd6 ucp4 tlt7 tlg4 utr3 ser3 | 3 5 5 4 3 8 1 | sho4 elb2 | bb gs- re-
+ o sides both one
+ n shoulder press machine; seated machine press; hammer strength shoulder press
+ as equipment=cable: Cable shoulder press; equipment=band: Band shoulder press
+ c Seat height puts the handles at ear level.
+ h Sit with your back on the pad. Press until your arms are nearly straight. Lower to ear height.
+ ! Arching off the pad.
+Arnold press | dumbbell kettlebell@.95 | fd10 sd7 ucp4 tlt6 utr3 ser3 | 4 5 4 4 2 7 2 | sho5 elb2 | bb
+ o position seated standing; sides both alternating one
+ n arnold shoulder press; rotating shoulder press; kreis press
+ c Rotate from palms in to palms forward.
+ h Start with palms facing your face. Open your elbows as you press. Reverse the turn on the way down.
+ ! Rushing the rotation.
+Push press | barbell dumbbell@.38 kettlebell@.36 log@.95 axle@.92 | fd10 sd6 tlt8 tlg3 utr5 vas5 rfe3 gmx4 dpc4 | 6 7 8 2 3 6 3 | sho5 low4 kne3 wri4 | wl sm ff! gs cb fs
+ o sides both one alternating
+ n push jerk press; leg drive press; diagonal shoulder press
+ v viking press=equipment=log
+ c Short dip, then drive with the legs.
+ h Rack the weight on your shoulders. Dip a few inches and drive hard. Finish the press with straight arms.
+ ! Pressing before the legs finish.
+Landmine press | landmine | fd10 ucp8 mcp5 tlt6 ser6 obl4 dpc4 | 3 5 4 4 3 6 2 | sho3 low2 | gs fs cb bb- re
+ o sides one both; position standing halfkneeling kneeling
+ n angled press; half kneeling landmine press
+ c Lean in and reach at the top.
+ h Hold the end of the bar at your shoulder. Press up and forward. Let your shoulder blade slide around your ribs.
+ ! Twisting to finish the rep.
+Z press | barbell dumbbell@.36 kettlebell@.34 log@.9 | fd10 sd6 tlt7 ucp3 utr4 ues5 dpc6 ser5 | 6 7 5 3 3 3 2 | sho5 low4 | sm gs ff-
+ o sides both one alternating
+ n seated floor press overhead; zydrunas press
+ c Sit on the floor with legs straight. No leaning back.
+ h Sit tall with your legs apart. Press straight up. Lower without losing your posture.
+ ! Slumping between reps.
+Behind-the-neck press | barbell smith@1 | sd9 fd9 tlt7 tlg4 utr5 ltr3 | 7 6 5 5 4 3 2 | sho8 nck4 low2 | wl bb-
+ o position seated standing; width wide medium
+ n btn press; snatch-grip press; bradford press; dumbbell bradford press
+ c Needs good shoulder mobility. Start light.
+ h Rest the bar on your upper back with a wide grip. Press straight up. Lower to ear level.
+ ! Forcing depth your shoulders do not have.
+Bottoms-up press | kettlebell* | fd10 sd6 tlt6 ext5 grp8 wfl5 ser5 dpc4 | 7 9 3 3 2 2 9 | wri3 sho2 | ks gs re
+ u
+ o position standing halfkneeling seated
+ n bottoms up kettlebell press
+ c Hold the bell upside down and crush the handle.
+ h Clean the bell so its base points up. Grip hard and stack your wrist. Press slowly.
+ ! Letting the wrist bend.
+Cuban press | dumbbell barbell | ext10 sd7 rd5 fd5 utr4 mtr4 | 5 5 2 2 1 2 2 | sho4 | bb- wl- re
+ n cuban rotation
+ c High pull, rotate up, then press. Keep it light.
+ h Raise your elbows to shoulder height. Rotate your forearms up. Press overhead and reverse each step.
+ ! Using shoulder press loads.
+Handstand push-up | bodyweight | fd10 sd6 tlt8 tlg3 ucp3 utr5 ser6 dpc4 | 7 8 6 3 1 5 0 | sho6 wri6 nck4 | ca! ff! gy
+ b 95
+ g wall
+ o range full deficit partial; support wall none
+ n hspu; wall handstand push-up; box handstand push-up; strict handstand push-up
+ v freestanding handstand push-up=support=none
+ a support=none: skill+2 stability+2
+ as support=none: Freestanding handstand push-up
+ c Head to the floor in a tripod.
+ h Kick up with your belly or back to the wall. Lower your head ahead of your hands. Press until your arms are straight.
+ ! Arching the back to use the chest.
+Pike push-up | bodyweight | fd10 sd5 tlt7 ucp5 ser5 utr3 | 4 5 4 4 0 5 0 | sho4 wri5 | ca gs-
+ b 60
+ o range full deficit
+ n incline shoulder press up; feet elevated pike push-up; elevated pike push-up
+ v box pike push-up=range=deficit
+ c Hips high, head between your hands.
+ h Walk your feet in until your hips are high. Lower your head ahead of your hands. Push back up and away.
+ ! Letting it turn into a push-up.
+@ raise shoulder strength
+Lateral raise | dumbbell cable@.8 machine band kettlebell plate | sd10 fd3 utr4 rd2 | 2 3 2 3 1 10 2 | sho3 elb1 | bb gs- fs-
+ o sides both one alternating; position standing seated lying; height low mid
+ n side raise; side lateral raise; side delt raise; elevación lateral; shoulder raise dumbbell; lateral raises; 45 degree lateral raise; medial delt raise; shoulder fly
+ v cable lateral raise=equipment=cable; cable side raise=equipment=cable; elevación lateral polea=equipment=cable; lean-away lateral raise=equipment=cable&sides=one; behind the back cable lateral raise=equipment=cable&sides=one; machine lateral raise=equipment=machine; high-cable lateral raise=equipment=cable&height=mid; side lateral raise cable=equipment=cable; lateral raise side and front=sides=both; side lateral raise front cable=equipment=cable; side lateral raise back cable=equipment=cable
+ a equipment=cable: stretch+4; equipment=machine: stretch+1; position=lying: stretch+4
+ c Lead with the elbows to shoulder height.
+ h Stand tall with a slight lean. Raise your arms out until level. Lower slowly without resting.
+ ! Swinging the weight up.
+Front raise | dumbbell cable@.8 barbell@2 plate* band kettlebell ezbar@2 | fd10 ucp4 sd4 ser3 utr3 | 2 3 2 3 1 6 2 | sho3 low1 | bb-
+ o sides both alternating one; position standing seated; grip overhand neutral underhand; attachment bar rope handle
+ n front delt raise; front raise cable; straight bar cable front raise; shoulder front raise
+ v plate raise=equipment=plate; bus driver=equipment=plate; bus drivers=equipment=plate
+ a equipment=cable: stretch+2
+ c Raise to eye level without swinging.
+ h Hold the weight at your thighs. Lift with nearly straight arms. Lower under control.
+ ! Leaning back to help.
+Lateral-to-front raise | dumbbell | sd9 fd9 utr4 ser3 | 3 4 2 3 1 3 2 | sho3 | bb-
+ n around the world raise; iron cross raise; shoulder raise side and front
+ c Raise to the side, bring the weights together in front, reverse.
+ h Lift out to shoulder height. Sweep your arms to the front. Return the same way.
+ ! Dropping your arms between positions.
+Y raise | dumbbell cable@.8 band bodyweight | ltr9 sd9 mtr6 fd5 utr4 ext3 ser3 | 4 4 2 3 2 5 1 | sho3 | bb re sw fs-
+ o support incline none flat; sides both one
+ no equipment=cable&support=incline,flat; equipment=band&support=incline
+ n trap raise; incline y raise; dumbbell scaption; scaption; trap-3 raise; shoulder y-pull; cross-body cable y-raise; cable y raise; lower trap raise
+ c Thumbs up, arms in a Y, no shrug.
+ h Lie chest down on an incline bench. Raise your arms in line with your body. Pause and lower slowly.
+ ! Shrugging toward your ears.
+Rear delt fly | dumbbell machine cable@.7 band straps | rd10 mtr6 rho6 ext3 sd2 ltr3 | 2 3 2 3 2 8 1 | sho2 low2 | bb gs- sw- re-
+ o position standing seated; support none pad flat; sides both one; grip overhand neutral
+ no equipment=machine&position=standing; equipment=machine&support=pad,flat
+ n reverse fly; bent over lateral raise; rear delt raise; bent-over reverse fly; reverse flye; rear lateral raise; seated rear delt raise; rear delt raises; reverse fly standing; skydiver; dumbbell scarecrow; butterfly reverse
+ v reverse pec deck=equipment=machine&position=seated; pec deck rear delt fly=equipment=machine&position=seated; rear delt machine=equipment=machine&position=seated; cable rear delt fly=equipment=cable; incline reverse fly=support=pad; chest-supported rear delt raise=support=pad; ring reverse fly=equipment=straps
+ a equipment=cable: stretch+3; equipment=machine: low-2 stretch+1; support=pad: low-2; support=flat: low-2
+ as equipment=machine&position=seated: Reverse pec deck
+ c Hinge forward, open the arms wide.
+ h Let your arms hang with soft elbows. Raise them out to the side. Lower without swinging.
+ ! Pulling with the back by squeezing the blades first.
+Face pull | cable band straps | rd10 mtr8 ext7 rho6 ltr5 sd3 bsh2 | 3 3 2 2 2 9 2 | sho1 elb1 | bb pl gs re sw fs-
+ o position standing seated kneeling; height high mid low; attachment rope bar
+ n rope face pull; facepull; dumbbell bent over face pull; band face pull
+ c Pull to your forehead and rotate your hands back.
+ h Set the pulley at head height. Pull the rope apart toward your face. Finish with knuckles pointing back.
+ ! Turning it into a row.
+Upright row | barbell dumbbell@.45 cable@.9 ezbar@1 smith@1 kettlebell band | sd10 utr8 fd4 brc3 bsh3 rd3 mtr3 | 3 4 3 3 1 6 4 | sho6 wri4 | bb wl-
+ o width wide medium narrow
+ a width=narrow: utr+1 sho+1; equipment=dumbbell: wri-2 sho-1; equipment=cable: wri-1
+ n high pull upright; shoulder row
+ c Wide grip, elbows to shoulder height.
+ h Hold the bar at your thighs. Pull your elbows up and out. Stop at chest height.
+ ! Pulling the elbows above the shoulders.
+Band pull-apart | band | rd10 mtr8 rho7 ext5 ltr4 | 1 2 1 1 0 6 1 | sho1 | pl re gs bb- sw
+ l r
+ n band pull apart with external rotation; banded scapular retraction; band pullaparts; horizontal band abduction
+ c Straight arms, squeeze at the back.
+ h Hold the band at shoulder height. Pull it apart until it touches your chest. Return slowly.
+ ! Shrugging as you pull.
+@ triceps arm strength
+Triceps pushdown | cable band | tlt10 tlg6 wfl1 | 1 2 1 4 1 10 2 | elb2 | bb pl- gs-
+ o attachment bar rope vhandle handle; sides both one; grip overhand underhand neutral
+ n tricep pushdown; triceps pressdown; cable pushdown; triceps on machine; triceps extensions on cable; triceps extension cable with bar; cable triceps press; rocking triceps pushdown; drag pushdown; press down
+ v rope pushdown=attachment=rope; tricep rope pushdown=attachment=rope; reverse-grip pushdown=grip=underhand; single-arm cable pushdown=sides=one&attachment=handle
+ as attachment=rope: Rope pushdown
+ c Elbows pinned, lock out.
+ h Stand close to the pulley. Push down until your arms are straight. Let your forearms rise to about 90 degrees.
+ ! Letting the elbows drift forward.
+Overhead triceps extension | cable dumbbell* ezbar barbell band kettlebell* machine | tlg10 tlt8 | 2 3 2 9 2 8 2 | elb4 sho3 low1 | bb
+ o position standing seated kneeling; sides both one; attachment rope bar handle
+ n french press overhead; triceps overhead dumbbell; seated triceps press; overhead extension; overhead cable triceps extension; seated overhead extension; dumbbell triceps extension; cable katana extension
+ v one arm overhead cable extension=equipment=cable&sides=one; overhead dumbbell extension=equipment=dumbbell; single-arm dumbbell triceps extension=equipment=dumbbell&sides=one
+ c Elbows by the ears, long stretch.
+ h Hold the weight behind your head. Straighten your arms without moving your elbows. Lower into a deep stretch.
+ ! Arching the lower back.
+ e A Maeo 2022, overhead and neutral triceps extensions
+Skull crusher | ezbar barbell@1 dumbbell@.42 cable kettlebell band | tlt10 tlg9 | 3 4 2 8 3 8 2 | elb6 wri2 | bb pl
+ g bench
+ o support flat incline none; sides both one alternating
+ n lying triceps extension; french press; nose breaker; skullcrusher sz-bar; skullcrusher dumbbells; barbell triceps extension; triceps extension lying
+ v incline skull crusher=support=incline; floor skullcrusher=support=none; incline triceps extension=support=incline
+ a support=incline: tlg+1 stretch+1; support=none: stretch-3; equipment=dumbbell: wri-1; equipment=cable: stretch-1
+ as support=none: Floor skull crusher
+ c Lower behind your head, elbows still.
+ h Hold the bar over your forehead with arms tilted back. Bend only your elbows. Straighten without flaring.
+ ! Letting the elbows spread wide.
+JM press | barbell smith@1 dumbbell@.4 | tlt10 tlg7 mcp4 fd4 | 6 5 3 6 4 3 2 | elb7 wri3 | pl bb
+ g bench
+ n jm bench press; smith jm press
+ c Half close-grip bench, half skull crusher.
+ h Lower the bar toward your neck with elbows forward. Stop when your forearms meet your biceps. Press back up.
+ ! Starting heavy before your elbows are ready.
+Tate press | dumbbell | tlt10 tlg5 mcp3 fd2 | 4 4 2 4 2 2 1 | elb5 | pl- bb
+ g bench
+ o support flat incline
+ n elbows-out extension; dumbbell tate press; elbow out triceps extension
+ c Elbows wide, lower the weights to your chest.
+ h Hold the dumbbells end to end over your chest. Bend your elbows so the weights touch your chest. Extend back up.
+ ! Moving the upper arms.
+Triceps kickback | dumbbell cable@.9 band kettlebell | tlt10 tlg8 rd2 | 2 3 1 1 1 6 1 | elb1 low1 | bb
+ o sides both one; support none flat pad
+ n dumbbell kickback; patadas traseras; patada de tríceps; cable triceps kickback; bent-over dumbbell triceps extension; lying triceps kickback
+ a equipment=cable: stretch+3
+ c Upper arm parallel to the floor.
+ h Hinge forward and lift your elbows. Straighten your arms behind you. Pause, then bend.
+ ! Swinging from the shoulder.
+Cross-body triceps extension | cable band | tlt10 tlg6 | 2 3 1 4 2 5 1 | elb1 | bb
+ o sides both one
+ n high-cable cross triceps extension; cable triceps extension internal rotation; double cable triceps extension; cross cable pushdown
+ c Pull each cable across your body, no handles needed.
+ h Hold the opposite cable in each hand. Extend down and out to your sides. Return until your hands cross.
+ ! Shrugging as you extend.
+Ring triceps extension | straps | tlt10 tlg8 uab5 ser4 fd2 | 5 7 3 8 1 3 1 | elb5 | ca
+ n trx triceps extension; suspension triceps extension; bodyweight ring extension
+ c Lean in and bend only at the elbows.
+ h Hold the straps in front of you. Lower your head between your hands. Press back to straight arms.
+ ! Letting the hips drop.
+@ cuff shoulder rehab
+Shoulder external rotation | cable dumbbell* band | ext10 rd4 mtr2 | 2 2 1 4 2 5 1 | sho1 | re bb- sw fs pl-
+ u
+ o position standing lying seated; support none flat
+ n cable external rotation; lying rotator cuff exercise; side-lying external rotation; rotator cuff external rotation; dumbbell shoulder rotations; upper external rotation; l-fly; shoulder rotations
+ a position=lying: stretch+1
+ c Elbow at your side, rotate out.
+ h Bend your elbow to 90 degrees and pin it to your ribs. Rotate your forearm outward. Return slowly.
+ ! Letting the elbow drift away.
+ e B Reinold 2004, muscle activity in external rotation exercises
+Shoulder internal rotation | cable dumbbell* band | int10 mcp3 lat2 | 2 2 1 4 2 3 1 | sho1 | re sw fs-
+ u
+ o position standing lying
+ n cable internal rotation; side lying internal rotation; side-laying interior rotation
+ c Elbow at your side, rotate in.
+ h Pin your elbow to your ribs. Pull your hand toward your belly. Return slowly.
+ ! Rolling the shoulder forward.
+W raise | dumbbell bodyweight band | ext10 rd7 mtr7 ltr6 rho5 | 2 3 1 2 1 3 0 | sho1 | re sw bb-
+ n seated w raise; w-raise; prone w; hyper y w combo
+ c Elbows bent, lift into a W and rotate back.
+ h Lie face down or hinge forward. Lift your bent arms. Turn your thumbs to the ceiling.
+ ! Arching the lower back.
+YTWL raise | bodyweight dumbbell band | ltr9 mtr9 rd8 ext7 rho6 | 3 3 1 2 1 4 0 | sho1 | re sw fs
+ n ytw raise; ytw; arm raises tyi; ytwl exercise; ywts; prone ytwl; yt raise
+ c Move through Y, T, W and L with your thumbs up.
+ h Lie face down on a bench. Raise your arms in each letter shape. Pause at the top of each.
+ ! Rushing through the shapes.
+Wall slide | bodyweight band | ser10 ltr8 ext4 mtr4 | 2 2 1 2 0 5 0 | sho1 | re yo sw
+ g wall
+ n wall angel; wall angels; serratus wall slide; scapular wall slide; reverse snow angel
+ c Forearms on the wall, reach up and out.
+ h Stand facing or against a wall. Slide your arms overhead. Keep your ribs down.
+ ! Arching to reach higher.
+Scapular push-up | bodyweight | ser10 mtr4 mcp2 | 2 3 1 3 0 5 0 | wri2 sho1 | re ca gy sw
+ n scap push-up; serratus push-up; scapula push-up
+ c Arms stay straight. Only your shoulder blades move.
+ h Start in a high plank. Let your chest sink between your shoulders. Push the floor away.
+ ! Bending the elbows.
+Serratus punch | dumbbell cable band | ser10 fd2 mcp2 | 2 3 1 3 1 2 1 | sho1 | re cb bb-
+ o sides one both; position lying standing
+ n supine punch; cable serratus press; scapular protraction; supine press protraction
+ c Arm straight, punch the ceiling with your shoulder blade.
+ h Lie down with your arm up. Reach further without bending your elbow. Lower the shoulder slowly.
+ ! Pressing with the arm.
+Shoulder pass-through | stick band | sd3 ext5 fd4 ltr5 | 1 2 1 7 0 5 1 | sho2 | wl gy sw yo ca re
+ l r
+ n shoulder dislocates; shoulder dislocate; band pass-through; stick dislocates; pass throughs
+ c Wide grip, arms straight, circle over and back.
+ h Hold a stick wide in front. Take it overhead and behind you. Narrow your grip over time.
+ ! Bending the elbows to force it.

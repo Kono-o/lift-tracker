@@ -26,6 +26,9 @@ describe('finished workouts waiting to sync', () => {
 		queueFinish(item('2026-12-20', { duration: 950 }));
 		queueFinish(item('2026-12-20', { owner: 'other' }));
 		expect(pendingFinishes('me').map((row) => [row.date, row.duration])).toEqual([['2026-12-21', 900], ['2026-12-20', 950]]);
+		queueFinish(item('2026-12-20', { detail: { ...emptyDetail(), session: 2 }, duration: 600 }));
+		expect(pendingFinishes('me').map((row) => row.duration)).toEqual([900, 950, 600]);
+		dropFinish('me', '2026-12-20.2');
 		dropFinish('me', '2026-12-21');
 		dropFinish('me', '2026-12-20');
 		expect(pendingFinishes('me')).toEqual([]);
@@ -53,4 +56,26 @@ describe('finished workouts waiting to sync', () => {
 			{ code: 'PGRST301', message: 'JWT expired' }, { status: 503, message: '' }]) expect(isRetryable(error)).toBe(true);
 		for (const error of [{ code: 'PT409', message: 'conflict' }, { code: '23514', message: 'check' }, new Error('Not signed in'), null, 'x']) expect(isRetryable(error)).toBe(false);
 	});
+});
+
+it('preserves unreadable storage and isolates a damaged row from later sessions', () => {
+	const key = 'lift-tracker:finished:me';
+	const good = item('2026-12-20');
+	store.set(key, '{');
+	expect(queueFinish(good)).toBe(false);
+	expect(dropFinish('me', good.date)).toBe(false);
+	expect(store.get(key)).toBe('{');
+	const broken = [item('2026-02-30'), item(good.date, {startedAt:1e20}), {...good,template:{exercises:[null]}}];
+	store.set(key, JSON.stringify(broken));
+	expect(queueFinish(good)).toBe(true);
+	expect(pendingFinishes('me').map(pendingLog)).toHaveLength(1);
+	expect(dropFinish('me', good.date)).toBe(true);
+	expect(JSON.parse(store.get(key)!)).toEqual(broken);
+});
+
+it('preserves the upper rep target while a finished workout waits for sync', () => {
+	const good = item('2026-12-20');
+	good.template.exercises[0].target_reps_max = 8;
+	queueFinish(good);
+	expect(pendingLog(pendingFinishes('me')[0]).workout_snapshot.exercises![0].target_reps_max).toBe(8);
 });

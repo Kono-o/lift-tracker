@@ -257,15 +257,20 @@ export class BodyScaleClient {
 		const attempt = ++this.#attempt;
 		let ready = false;
 		let disconnectedBeforeReady = false;
-		const pendingFrames: Array<Uint8Array | DataView> = [];
+		const pendingFrames: Array<{ bytes: Uint8Array; at: number }> = [];
 		this.#setState("choosing");
 
 		try {
 			const connection = await open({
 				onFrame: (bytes) => {
 					if (this.#disposed || attempt !== this.#attempt) return;
-					if (!ready) pendingFrames.push(bytes);
-					else if (this.#isActive()) this.#handleFrame(bytes);
+					if (!ready) {
+						if (disconnectedBeforeReady || bytes.byteLength < 11) return;
+						// Some stacks reuse a DataView. Take ownership before returning to the plugin.
+						if (pendingFrames.length === 64) pendingFrames.shift();
+						const copy = new Uint8Array(bytes.buffer, bytes.byteOffset, Math.min(12, bytes.byteLength)).slice();
+						pendingFrames.push({ bytes: copy, at: performance.now() });
+					} else if (this.#isActive()) this.#handleFrame(bytes);
 				},
 				onDisconnected: () => {
 					if (this.#disposed || attempt !== this.#attempt) return;
@@ -291,8 +296,8 @@ export class BodyScaleClient {
 			// Buffer those frames until the connection is owned so completion can also
 			// disconnect it and leave the UI in the correct state.
 			for (const frame of pendingFrames) {
-				if (attempt !== this.#attempt || this.#disposed) break;
-				this.#handleFrame(frame);
+				if (attempt !== this.#attempt || this.#disposed || !this.#isActive()) break;
+				this.#handleFrame(frame.bytes, frame.at);
 			}
 			pendingFrames.length = 0;
 			if (disconnectedBeforeReady && attempt === this.#attempt) this.#handleDisconnected();
@@ -342,11 +347,12 @@ export class BodyScaleClient {
 		return this.#state === "connected" || this.#state === "weighing";
 	}
 
-	#handleFrame(bytes: Uint8Array | DataView): void {
-		const events = this.#session.handle(bytes);
+	#handleFrame(bytes: Uint8Array | DataView, at = performance.now()): void {
+		const events = this.#session.handle(bytes, at);
 		if (!events.length) return;
 		if (this.#session.weightLocked && this.#state === "connected") this.#setState("weighing");
 		this.#emitEvents(events);
+		if (!this.#isActive()) return;
 		this.#trackQuietFrames(events);
 		if (this.#session.completed) this.#finish();
 		else if (this.#session.weightLocked && this.#quietTooLong()) this.#close("idle");
@@ -409,7 +415,7 @@ export class BodyScaleClient {
 		const events = this.#session.finalize(reason);
 		if (!events.length) return;
 		this.#emitEvents(events);
-		this.#finish();
+		if (this.#isActive()) this.#finish();
 	}
 
 	#finish(): void {
@@ -419,7 +425,9 @@ export class BodyScaleClient {
 	}
 
 	#emitEvents(events: ScaleSessionEvent[]): void {
+		const attempt = this.#attempt;
 		for (const event of events) {
+			if (this.#disposed || attempt !== this.#attempt) break;
 			switch (event.kind) {
 				case "complete":
 					this.#emitter.emit("complete", event.reading);
@@ -433,7 +441,7 @@ export class BodyScaleClient {
 					break;
 				case "stage":
 					this.#emitter.emit("stage", event.stage);
-					if (event.stage === "composition") {
+					if (event.stage === "composition" && attempt === this.#attempt && !this.#disposed) {
 						this.#clear("heart");
 						this.#arm("composition", this.#limits.composition, () => this.#close("timeout"));
 					}

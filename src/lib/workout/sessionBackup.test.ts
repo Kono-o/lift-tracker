@@ -70,7 +70,7 @@ it('round trips unsynced corrections, drops invalid loads and rejects impossible
 	expect(parseBackup(JSON.stringify({ ...draft, date:'2026-02-29' }))).toBeNull();
 });
 
-import { preferLocalDraft, loadBackupRaw, saveBackup, clearBackup } from './sessionBackup';
+import { resolveBackup, preferLocalDraft, loadBackupRaw, saveBackup, clearBackup } from './sessionBackup';
 import { vi } from 'vitest';
 
 it('preserves deliberate set removal and ignores older snapshots with more sets',()=>{
@@ -87,4 +87,30 @@ it('uses a tab copy when persistent storage fails without reporting durable succ
 		clearBackup();
 		expect(loadBackupRaw()).toBeNull();
 	} finally {vi.unstubAllGlobals();}
+});
+
+it('selects a valid owner copy before comparing revisions and save times', () => {
+	const ctx = { today:base.date, userId:base.userId, now:base.savedAt };
+	const local = { ...base, revision:4 };
+	const remove = vi.fn();
+	vi.stubGlobal('localStorage', { getItem:()=>JSON.stringify(local), removeItem:remove });
+	try {
+		for (const patch of [{ userId:'other' }, { date:'2026-12-01' }, { revision:3 }]) {
+			vi.stubGlobal('sessionStorage', { getItem:()=>JSON.stringify({ ...base, savedAt:base.savedAt!+1, ...patch }), removeItem:vi.fn() });
+			expect(resolveBackup(ctx)?.revision).toBe(4);
+		}
+		expect(resolveBackup({...ctx,userId:null})).toBeNull();
+		expect(remove).not.toHaveBeenCalled();
+	} finally { vi.unstubAllGlobals(); }
+});
+
+it('drops broken or already completed timers without losing logged work', () => {
+	const timer = { exerciseId:'t', setIndex:0, countdownSeconds:10, countdownRunning:true, timerStartTimestamp:base.workoutStartedAt };
+	const parsed = parseBackup(JSON.stringify({ ...base, ongoingTimer:timer, activeRest:{}, pendingRest:{},
+		completedTimers:{'t-0':{result:'00:30',met:true}} }));
+	expect(parsed?.ongoingTimer).toBeUndefined();
+	expect(parsed?.activeRest).toBeUndefined();
+	expect(parsed?.pendingRest).toBeUndefined();
+	expect(parsed?.trackedReps).toEqual(base.trackedReps);
+	expect(parseBackup(JSON.stringify({...base,ongoingTimer:timer}))?.ongoingTimer).toEqual(timer);
 });

@@ -1,0 +1,24 @@
+<script lang="ts">
+  import type { Exercise } from '$lib/db';
+  import { useApp } from '$lib/app/app.svelte';
+  import { dateShort, nice, timer } from '$lib/app/fmt';
+  import { targetText } from '$lib/app/routines';
+  import type { Brief } from '$lib/coach/session';
+  import { formatLoad } from '$lib/units';
+  /** The lifts of a workout, a line each: how much, how often, what it was last time and what the coach says about it. */
+  let { exercises, brief = null }: { exercises: Exercise[]; brief?: Brief | null } = $props();
+  const app = useApp(), lifts = $derived(new Map(brief?.lifts.map((row) => [row.lift.id, row])));
+  const goal = (ex: Exercise) => { const l = lifts.get(ex.id)?.lift; return l ? `${l.sets} × ${l.timed ? timer(l.seconds) : `${l.reps}${l.repsMax ? `–${l.repsMax}` : ''}`}` : targetText(ex); };
+  const load = (ex: Exercise) => { const l = lifts.get(ex.id)?.lift, kg = l ? l.kg : ex.current_weight; return kg ? formatLoad(kg, app.units) : ''; };
+</script>
+<ul class="list">{#each exercises as ex, index (ex.id)}{@const row = lifts.get(ex.id)}
+  <li><button type="button" class="item" onclick={() => app.openLift = { id: ex.id, name: ex.name, catalog_key: ex.catalog_key, setup_label: ex.setup_label }}><i>{String(index+1).padStart(2,'0')}</i>
+    <span class="grow"><span class="b">{nice(ex.name)}</span>{#if row?.last}<span class="small num">{dateShort(row.last.date)} · {row.last.sets.map((s) => s.seconds ? timer(s.seconds) : `${s.kg ? `${formatLoad(s.kg, app.units, false)}×` : ''}${s.reps}`).join(', ')}</span>{/if}
+      {#if row?.advice.title}<span class="small tip">{row.advice.title}</span>{/if}</span>
+    <span class="right num"><span class="b">{load(ex) || goal(ex)}</span>{#if load(ex)}<span class="small">{goal(ex)}</span>{/if}{#if row?.rir != null}<span class="small">{row.rir} left in the tank</span>{/if}</span></button></li>{/each}</ul>
+<style>
+  .list { background:none; border-radius:0; }
+  i { flex: none; font: .78rem var(--mono); color: var(--h5); }
+  .item { padding:12px 5px; } .right { display: flex; flex-direction: column; flex: none; }
+  .tip { color: var(--h5); }
+</style>

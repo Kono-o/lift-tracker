@@ -1,0 +1,109 @@
+@ handstand brace skill t
+Handstand | bodyweight straps | fd9 utr8 ser8 sd6 tlt5 dpc7 wfl5 ltr5 | 8 9 3 2 0 6 0 | wri7 sho5 | gy! ca! ff yo
+ o support wall none; sides both one
+ n handstand hold; free handstand; chest-to-wall handstand
+ v freestanding handstand=support=none; one-arm handstand=support=none&sides=one; wall handstand=support=wall
+ c Push tall, ribs in, eyes on your hands.
+ h Kick or walk up to a wall. Stack hips over shoulders. Balance with your fingers.
+ ! Arching the back.
+Handstand walk | bodyweight | fd9 utr8 ser8 sd6 tlt5 dpc7 wfl5 | 9 10 5 2 0 4 0 | wri7 sho6 | ff! gy ca
+ l dt
+ n handstand walking
+ c Lean a little and take small hand steps.
+ h Kick up and find your balance. Shift forward. Move your hands under your shoulders.
+ ! Taking long steps.
+Crow pose | bodyweight | tlt7 fd8 ser7 uab6 wfl5 dpc6 | 5 8 2 2 0 5 0 | wri7 | yo! ca gy cb
+ n frog stand; crow; kakasana; bakasana; crow stand
+ c Knees on your arms, lean until your feet float.
+ h Squat with your hands down. Rest your knees on your upper arms. Lean forward slowly.
+ ! Looking straight down between your hands.
+Elbow lever | bodyweight | les7 gmx7 dpc7 fd6 wfl6 ser5 hml4 | 7 8 3 2 1 3 0 | wri7 elb4 | ca! gy
+ n mayurasana; peacock pose; planche on elbows
+ c Elbow in your side, body flat.
+ h Set one or both elbows against your lower ribs. Lean forward. Lift your legs until level.
+ ! Letting the elbows slip out.
+Planche | bodyweight straps | fd10 ser9 ucp6 blg6 bsh5 uab6 dpc6 les4 gmx4 tlt4 | 10 9 6 5 0 5 0 | wri8 sho7 elb6 | gy! ca!
+ g parallettes
+ o shape tuck advtuck straddle full
+ n planche hold
+ as shape=tuck: Tuck planche; shape=advtuck: Advanced tuck planche; shape=straddle: Straddle planche; shape=full: Full planche
+ c Straight arms, lean and round your upper back.
+ h Lean until your shoulders pass your hands. Lift your knees or legs. Push the floor away.
+ ! Bending the elbows.
+Planche lean | bodyweight | fd10 ser8 ucp5 uab6 blg5 dpc5 | 5 5 4 5 0 5 0 | wri8 sho5 elb4 | gy! ca!
+ n planche lean hold; pseudo planche hold
+ c Plank with your shoulders far past your hands.
+ h Turn your fingers slightly out. Lean forward with straight arms. Hold while rounding your upper back.
+ ! Dropping the hips.
+Front lever | bodyweight straps | lat10 llt8 ter7 uab7 lab6 rd5 tlg4 dpc7 mtr6 gmx4 | 9 7 6 4 1 6 7 | sho5 elb4 | gy! ca! cl
+ g pullupbar
+ o shape tuck advtuck oneleg straddle full
+ n front lever hold; front lever tuck; front lever raise
+ as shape=tuck: Tuck front lever; shape=advtuck: Advanced tuck front lever; shape=straddle: Straddle front lever; shape=full: Full front lever; shape=oneleg: One-leg front lever
+ c Straight arms, hips level with your shoulders.
+ h Hang and pull your shoulders down. Lift your body until level. Squeeze your glutes and hold.
+ ! Bending the arms.
+Front lever pull-up | bodyweight | mtr10 lat9 rho8 rd7 llt6 uab7 dpc7 brc6 | 9 8 7 5 1 3 7 | sho5 elb4 | ca! gy
+ l wr
+ g pullupbar
+ o shape tuck advtuck oneleg straddle full
+ n front lever row; tuck front lever row; front lever pull
+ c Row while you hold the lever.
+ h Set your lever position. Pull the bar to your hips. Lower without losing your line.
+ ! Dropping the hips as you pull.
+Back lever | bodyweight straps | blg8 fd9 ucp6 lat6 les6 gmx6 mcp5 dpc6 bsh7 | 8 7 5 8 1 4 6 | sho7 elb6 | gy! ca!
+ g pullupbar
+ o shape tuck advtuck oneleg straddle full
+ n back lever hold
+ as shape=tuck: Tuck back lever; shape=full: Full back lever
+ c Face down, body level, arms straight.
+ h Hang and roll through to a skin the cat. Extend your body slowly. Hold level.
+ ! Rushing past your shoulder range.
+Skin the cat | bodyweight straps | lat8 fd7 uab7 lab7 ter5 blg4 mcp4 | 6 5 4 10 1 4 6 | sho6 elb3 | gy! ca!
+ l r
+ g pullupbar
+ n skin-the-cat
+ v german hang=style=hold
+ o style normal hold
+ c Roll through slowly to a stretch behind you.
+ h Hang and tuck your knees. Rotate backward between your arms. Lower, then reverse.
+ ! Dropping into the stretch.
+Human flag | bodyweight | obl10 lat8 sd8 dpc8 grp7 fd6 gmd5 tlt5 | 10 9 6 5 1 4 7 | sho7 elb4 | ca!
+ u
+ o shape tuck straddle full
+ n flag; side flag; pole flag
+ as shape=tuck: Tuck human flag; shape=full: Full human flag
+ c Push with the bottom arm, pull with the top.
+ h Grip a pole wide with both hands. Kick your body to the side. Hold it level.
+ ! Bending the bottom arm.
+Ring support hold | straps | lcp7 tlt7 fd7 ser7 lat5 ext4 dpc5 blg4 | 5 9 3 2 1 5 2 | sho4 elb3 | gy! ca! ff
+ n ring support; rings support; support hold; parallel bar support hold; dip support hold
+ c Arms locked, rings turned out.
+ h Press up onto the rings. Turn your palms forward. Hold without letting the rings touch you.
+ ! Letting the rings drift out.
+Iron cross | straps cable | lat10 lcp9 ter8 mcp7 tlg5 blg6 dpc4 | 10 9 7 8 2 2 4 | sho9 elb7 | gy!
+ n ring cross; cable iron cross
+ c An advanced ring skill. Build it for years, not weeks.
+ h Start in a support hold with bands. Open your arms with straight elbows. Hold level with your shoulders.
+ ! Trying it without years of ring strength.
+Bridge | bodyweight | les8 gmx7 ues7 fd6 utr4 hml4 rd3 | 5 4 3 10 0 5 0 | low5 wri5 sho4 | gy! yo! ca cb
+ n back bridge; wheel pose; gymnastics bridge; urdhva dhanurasana; full bridge; backbend
+ c Push your chest over your hands.
+ h Lie down with hands by your ears. Press up onto your hands and feet. Open your shoulders.
+ ! Bending only at the lower back.
+Horse stance | bodyweight | add9 vas9 gmx7 gmd5 | 3 3 3 8 0 4 0 | hip3 kne2 | cb! ca yo
+ n horse stance side splits; sumo squat hold; ma bu; goddess pose
+ c Wide feet, thighs level, back straight.
+ h Step wide with toes slightly out. Sink until your thighs are level. Hold and breathe.
+ ! Letting the knees fall in.
+Single-leg balance | bodyweight kettlebell* ball | gmd8 sol6 tib6 dpc5 gmx4 | 2 9 1 2 0 5 0 | ank1 | re! ru fs yo
+ u
+ n one-leg stand; single-leg balance with eyes closed; single-leg balance with kettlebell circles; bosu balance; single-leg bosu balance; tree pose; stork stand
+ c Stand tall on one foot.
+ h Lift one foot. Keep your hips level. Close your eyes to make it harder.
+ ! Gripping the floor with your toes.
+Levitating pose hold | bodyweight | uab7 fd6 ser6 dpc6 | 6 7 3 3 0 1 0 | wri5 | yo
+ n chaturanga hold; levitation; arm balance
+ c Hover low with elbows tucked.
+ h Lower halfway from a plank. Keep your elbows by your ribs. Hold without sagging.
+ ! Dropping the shoulders below the elbows.

@@ -1,0 +1,43 @@
+<script lang="ts">
+  import { useApp } from '$lib/app/app.svelte';
+  import { clip, clock, dateLong, daysFrom, near, nearBy, nice, toMinutes, WEEKDAYS } from '$lib/app/fmt';
+  import { nav, to } from '$lib/app/nav.svelte';
+  import { sheets } from '$lib/app/sheets.svelte';
+  import { activityName, type Plan } from '$lib/coach/agenda';
+  import { coaching } from '$lib/coach/store.svelte';
+  import { addDays, parseDateStr } from '$lib/dates';
+  import { confirm } from '$lib/ui/ask.svelte';
+  import Empty from '$lib/ui/Empty.svelte';
+  import Field from '$lib/ui/Field.svelte';
+  import Month from '$lib/ui/Month.svelte';
+  import Notice from '$lib/ui/Notice.svelte';
+  import Page from '$lib/ui/Page.svelte';
+  import Section from '$lib/ui/Section.svelte';
+  import { Task } from '$lib/ui/task.svelte';
+  import Agenda from '../shared/Agenda.svelte';
+  /** Two weeks at a time: what happens when, and every change to it. */
+  const app = useApp(), task = new Task(), today = $derived(app.REAL_TODAY_STR), coach = $derived(coaching.ready ? coaching.coach : null);
+  let from = $state(''); const first = $derived(from || today), list = $derived(coach ? coach.agenda.range(first, addDays(first, 13)) : []);
+  const weekly = $derived((coach?.facts.plans ?? []).filter((p) => !p.on_date)), usual = $derived(coaching.athlete.tuning.start_time ?? '');
+  const title = (p: Plan) => p.main ? 'Start time of your workout' : p.name ?? nice(app.templates.find((t) => t.id === p.template_id)?.name) ?? '', name = (p: Plan) => title(p) || activityName(p.activity ?? 'other');
+  const when = (p: Plan) => [p.days?.map((d) => clip(WEEKDAYS[d])).join(', ') ?? `Day ${p.cycle_slots?.map((n) => n + 1).join(', ')}`, clock(p.start_minute)].filter(Boolean).join(' · ');
+  const add = (date: string) => sheets.open({ kind: 'plan', date, planned: null });
+  const drop = async (p: Plan) => { if (await confirm({ title: 'Delete this from every week?', yes: 'Delete', no: 'Keep it' })) await task.run(() => coaching.removePlan(p.id), 'Deleted'); };
+  const open = (date: string) => { const at = parseDateStr(date); if (at) { app.selectDate(at); nav.go('today'); } };
+</script>
+<Page title="Schedule" parent="plan">
+  {#snippet actions()}<button type="button" class="btn" disabled={!coach} onclick={() => add(first > today ? first : today)}>Add</button>{/snippet}
+  {#if !coach || app.schemaVersion < 20261231}<Empty title="Not available right now" text={coach ? 'This server does not know planned sessions yet.' : 'The schedule needs the server once.'}><button type="button" class="btn" onclick={() => coaching.sync(true)}>Try again</button></Empty>
+  {:else}<Notice text={task.error} />
+    <div class="cols"><div class="stack tight">
+      <div class="row between"><button type="button" class="btn" onclick={() => from = addDays(first, -14)}>Earlier</button><span class="b center">{near(first, today)} to {nearBy(addDays(first, 13), today)}</span><button type="button" class="btn" onclick={() => from = addDays(first, 14)}>Later</button></div>
+      {#if first !== today}<button type="button" class="link" onclick={() => from = ''}>Back to today</button>{/if}
+      {#each list as day (day.date)}<section class="day" aria-label={dateLong(day.date)}><div class="row between"><button type="button" class="link" onclick={() => open(day.date)}>{near(day.date, today)}</button>{#if !day.items.length}<span class="grow small">{day.paused ?? 'Rest'}</span>{/if}{#if day.date >= today}<button type="button" class="link small" aria-label={`Add a session on ${dateLong(day.date)}`} onclick={() => add(day.date)}>Add</button>{/if}</div>{#if day.items.length}<Agenda {day} />{/if}</section>{/each}
+    </div><div class="stack loose">
+      <Section title="Usual start time" about="Used for days without a time of their own. Leave it empty and the app goes by when you tend to train."><Field label="Time"><input type="time" value={usual} onchange={(e) => { const value = e.currentTarget.value; void task.run(() => coaching.setTuning({ start_time: toMinutes(value) == null ? null : value }), 'Saved'); }} /></Field></Section>
+      <Section title="Every week"><ul class="list">{#each weekly as p (p.id)}<li class="item"><span class="grow"><span class="b">{name(p)}</span><span class="small">{when(p)}{p.off ? ' · off' : ''}</span></span><button type="button" class="link small" disabled={task.busy} onclick={() => drop(p)}>Delete</button></li>{:else}<li class="item small">Nothing beside your routine. Add a run, a walk or a second workout with Add.</li>{/each}</ul></Section>
+      <ul class="list"><li><a class="item b" href={to('plan', app.activeRoutineId ? 'routine' : 'routines', ...(app.activeRoutineId ? [app.activeRoutineId] : []))}>Change which workout is on which day</a></li><li><a class="item b" href={to('you', 'pauses')}>Plan a break</a></li></ul>
+      <div class="desk-only"><Section title="Jump to"><Month selected={first} onpick={(d) => from = d} /></Section></div>
+    </div></div>{/if}
+</Page>
+<style>section.day { border: var(--line); padding: 2px 12px; } .day :global(.list) { border-top: 0; } .day :global(.list > :last-child) { border-bottom: 0; }</style>

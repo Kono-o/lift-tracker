@@ -4,7 +4,7 @@ import { dataClient } from '$lib/server/data';
 import type { RequestHandler } from './$types';
 
 const resources = new Map([
-	['workouts', ['workout_history', 'workout_date']],
+	['workouts', ['workout_history', 'workout_date', 'created_at']],
 	['readings', ['body_readings', 'measured_at', 'id']],
 	['stats', ['tracked_stats', 'id']],
 	['logs', ['stat_logs', 'log_date', 'stat_id']],

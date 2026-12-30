@@ -1,0 +1,397 @@
+@ pullup vpull strength
+Pull-up | bodyweight machine~ band~ straps | lat10 ter7 llt6 mtr5 ltr5 rho4 brc6 blg4 bsh4 rd3 grp5 dpc2 | 5 4 5 7 1 10 6 | sho3 elb3 | ca! ff! gs bb cl gy cb fs
+ b 97
+ g pullupbar
+ o width medium narrow wide; grip overhand neutral; sides both one
+ n pullups; dominadas; strict pull-up; body-up; trazioni; pull ups on machine; pullup bar pull; klimmzug; weighted pull-up; bodyweight pull-up
+ v assisted pull-up=equipment=machine; gravitron=equipment=machine; band assisted pull-up=equipment=band; ring pull-up=equipment=straps; wide grip pull-up=width=wide; front pull wide=width=wide; front pull narrow=width=narrow; neutral grip pull-up=grip=neutral; hammer pull-up=grip=neutral; one-arm pull-up=sides=one; pull-up isometric hold=style=hold; flexed arm hang=style=hold; negative pull-up=style=slow; pull-up negative=style=slow; explosive pull-up=style=explosive; chest to bar pull-up=style=explosive
+ a sides=one: skill+4 fatigue+2 elb+3; equipment=machine: fatigue-1
+ no equipment=machine&style=explosive
+ as equipment=machine: Assisted pull-up; equipment=band: Band-assisted pull-up; equipment=straps: Ring pull-up
+ c Start from a dead hang, chin over the bar.
+ h Hang with straight arms and pull your shoulders down. Drive your elbows to your ribs. Lower all the way.
+ ! Half reps and swinging legs.
+Chin-up | bodyweight machine~ band~ straps | lat10 ter6 llt7 blg8 bsh7 brc5 mtr4 ltr4 grp5 mcp2 | 4 4 5 7 1 9 6 | elb4 sho3 | ca! gs bb cl ff
+ b 97
+ g pullupbar
+ o width medium narrow wide
+ n reverse-grip pull-up; underhand pull-up; supinated pull-up; weighted chin-up
+ v isometria trazioni impugnatura inversa=style=hold; assisted chin-ups=equipment=machine; chin-up hold=style=hold
+ as equipment=machine: Assisted chin-up; equipment=band: Band-assisted chin-up
+ c Palms facing you.
+ h Take a shoulder-width underhand grip. Pull your chest toward the bar. Lower until your arms are straight.
+ ! Stopping short at the bottom.
+Archer pull-up | bodyweight straps | lat10 ter7 llt6 brc7 blg5 mtr5 ltr5 grp6 obl3 | 7 6 6 6 1 3 7 | elb5 sho4 | ca! cl
+ g pullupbar
+ n typewriter pull-up; side to side pull-up
+ c Pull to one hand while the other arm stays straight.
+ h Take a very wide grip. Pull toward one hand. Lower or travel across to the other side.
+ ! Bending the straight arm.
+Commando pull-up | bodyweight | lat10 ter6 llt6 brc8 blg5 mtr4 grp6 obl4 | 5 5 5 6 1 3 6 | elb4 sho3 | ca cb
+ g pullupbar
+ n mountain climber pull-up
+ c Hands in line on the bar. Pull your head to alternate sides.
+ h Stand sideways under the bar and grip it with both hands. Pull one shoulder to the bar. Switch sides each rep.
+ ! Swinging between reps.
+Towel pull-up | bodyweight | lat10 ter6 llt6 brc7 blg4 grp9 wfl6 mtr4 | 6 5 5 6 2 2 10 | elb4 sho3 | cl cb ca
+ g pullupbar
+ n towel grip pull-up; grip pull-up
+ c Hang from a towel over the bar.
+ h Grip one towel end in each hand. Pull your chest up. Lower slowly.
+ ! Using a worn towel.
+L-sit pull-up | bodyweight | lat10 ter6 llt6 brc6 blg4 uab7 lab7 hfl8 mtr4 grp5 | 7 6 6 6 1 3 6 | sho3 elb3 | ca! gy ff
+ g pullupbar
+ c Hold your legs straight out while you pull.
+ h Lift your legs until level. Keep them there as you pull. Lower without swinging.
+ ! Dropping the legs mid-rep.
+Muscle-up | bodyweight straps band~ | lat10 lcp8 tlt8 ter6 llt6 fd6 brc6 blg4 grp7 mtr4 uab4 | 9 8 8 6 1 5 8 | sho7 elb6 wri5 | ca! gy! ff!
+ g pullupbar
+ n bar muscle-up; muscle up
+ v ring muscle-up=equipment=straps
+ as equipment=straps: Ring muscle-up; equipment=band: Band-assisted muscle-up
+ c Pull high, then turn over the bar and press.
+ h Pull explosively to your lower chest. Roll your wrists and lean over. Press to straight arms.
+ ! Trying it before you own strict dips and high pull-ups.
+Scapular pull-up | bodyweight | ltr10 lat7 mtr6 ter5 grp5 | 2 3 2 6 1 5 5 | sho2 | ca cl re gy
+ g pullupbar
+ n scap pull-up; scapula pulls; scap pull; active hang shrug
+ c Arms straight, pull your shoulders down.
+ h Hang relaxed. Draw your shoulder blades down and back. Release slowly.
+ ! Bending the elbows.
+Kipping pull-up | bodyweight | lat10 ter6 brc6 mtr4 uab5 hfl4 grp6 blg4 | 7 7 7 4 1 5 7 | sho7 elb4 | ff!
+ g pullupbar
+ n butterfly pull-up; kip pull-up
+ c Drive from a hollow to an arch, then pull.
+ h Swing between hollow and arch. Snap your hips. Pull as your body floats up.
+ ! Learning it before you have strict pull-ups.
+Rope climb | rope | lat10 brc8 blg6 grp10 wfl6 ter6 uab5 mtr4 gmx2 | 6 6 7 5 3 4 10 | elb5 sho4 | ff! cb cl gy
+ l dt
+ n legless rope climb; climbing rope
+ c Pinch the rope with your feet and stand up.
+ h Reach high and clamp the rope with your feet. Stand and reach again. Come down hand under hand.
+ ! Sliding down and burning your hands.
+@ pulldown vpull strength
+Lat pulldown | cable machine band | lat10 ter7 llt6 mtr5 ltr4 rho4 brc5 blg4 bsh4 rd3 grp3 | 2 2 3 7 2 10 4 | sho2 elb2 | bb gs cl sw- re-
+ o width medium narrow wide; grip overhand underhand neutral; sides both one; position seated halfkneeling kneeling; attachment bar vhandle rope handle
+ n pulldown; pull down; lat pull down straight back; lat pull down leaning back; front pulldown; jalón al pecho; inverted lat pull down; incline bench pulldown; mentzer pulldown; modified pulldown; machine lat pulldown; plate-loaded lat pulldown; neutral-grip chest pulldown
+ v wide-grip pulldown=width=wide; jalón al pecho agarre ancho=width=wide; close-grip pulldown=width=narrow&grip=neutral&attachment=vhandle; v-bar pulldown=width=narrow&grip=neutral&attachment=vhandle; reverse-grip pulldown=grip=underhand; underhand lat pulldown=grip=underhand; biceps close grip pulldown=grip=underhand&width=narrow; neutral grip pulldown=grip=neutral; single-arm pulldown=sides=one&attachment=handle; 1-arm half-kneeling lat pulldown=sides=one&position=halfkneeling&attachment=handle; lat pulldown isometric=style=hold; wide-grip supinated pulldown=grip=underhand&width=wide
+ a grip=underhand: blg+2 bsh+2 llt+1; equipment=band: stretch-1
+ as width=narrow&grip=neutral&attachment=vhandle: Close-grip pulldown
+ c Pull to your collarbone, elbows down.
+ h Lock your thighs under the pad. Pull the bar to your upper chest. Let your arms go fully straight.
+ ! Leaning far back and turning it into a row.
+ e B Andersen 2014, grip width in lat pulldowns
+Cross-body pulldown | cable band | llt10 lat9 ter6 brc4 rd4 rho4 obl2 | 3 4 2 8 3 4 3 | sho2 | bb
+ u
+ o position halfkneeling seated standing
+ n cross-body lat pulldown; unilateral cross body cable pulldown; jalón caballero unilateral; iliac lat pulldown; kneeling cross body pulldown
+ c Pull from across your body down to your hip.
+ h Kneel side-on to a high pulley. Reach across for the handle. Drive your elbow down to your back pocket.
+ ! Twisting to finish.
+Straight-arm pulldown | cable band | lat10 llt8 ter8 tlg4 lcp2 rd2 uab2 | 2 3 2 6 2 7 2 | sho2 elb1 | bb sw cl
+ o attachment bar rope handle; sides both one; support none incline
+ n stiff-arm pulldown; straight arm pull down; cable pullover; side straight-arm pulldown; high-pulley pullover; rope pullover; lat prayer; standing pullover; rope pullover row
+ c Arms long, sweep to your thighs.
+ h Hinge slightly and grab the bar. Sweep it down with straight arms. Let it rise until your lats stretch.
+ ! Bending the elbows and using the triceps.
+Pullover | dumbbell* machine barbell ezbar kettlebell* | lat9 llt6 ter7 lcp7 mcp5 tlg5 ser5 | 4 4 3 10 3 5 2 | sho5 elb2 | bb sw-
+ g bench
+ o support flat incline
+ n dumbbell pullover; cross-bench pullover; bent-arm pullover; lat pullover
+ v pullover machine=equipment=machine; nautilus pullover=equipment=machine
+ a equipment=machine: lat+1 lcp-3 mcp-2 sho-1 stretch-1
+ c Hips low, reach back over the bench.
+ h Hold the weight over your chest. Lower it behind your head with soft elbows. Pull it back in an arc.
+ ! Bending the elbows more as you tire.
+@ row hpull strength
+Bent-over row | barbell dumbbell@.42 kettlebell@.4 ezbar smith@1 cable@.9 band | lat9 mtr9 rho8 ter6 llt5 rd6 ltr5 brc6 blg3 bsh3 les6 ues5 grp4 hml3 | 5 5 7 5 2 9 6 | low6 elb2 | bb pl gs ff cb- sm
+ o grip overhand underhand neutral; sides both one alternating; width medium wide narrow
+ no equipment=dumbbell,kettlebell&sides=one
+ n barbell row; bent over rowing; bb row; row; overhand barbell row; bent row; dumbbell bent over row two arms
+ v yates row=grip=underhand; barbell row underhand=grip=underhand; bent over rowing reverse=grip=underhand; gorilla row=equipment=kettlebell&sides=alternating; alternating gorilla row=equipment=kettlebell&sides=alternating; two-arm dumbbell row=equipment=dumbbell; pause row=style=paused
+ a grip=underhand: blg+2 bsh+2 llt+2
+ c Hinge and hold. Pull to your lower ribs.
+ h Hinge until your torso is near level. Pull the bar to your belly. Lower without standing up.
+ ! Jerking with the hips.
+Pendlay row | barbell | lat9 mtr9 rho8 ter6 rd6 ltr4 brc6 blg3 les5 ues5 grp4 | 6 6 6 4 3 5 6 | low6 | pl wl gs
+ n dead row; dead-stop row; dumbbell underhand dead row; strict floor row
+ c Every rep starts from the floor.
+ h Set your back flat and level. Pull explosively to your lower chest. Return the bar to a dead stop.
+ ! Raising the torso as you pull.
+One-arm dumbbell row | dumbbell* kettlebell* | lat10 llt7 ter7 mtr6 rho6 rd5 brc6 blg3 grp5 obl2 ltr4 | 3 3 4 7 2 9 6 | low2 elb2 | bb gs cb ff
+ u
+ g bench
+ n single arm row; dumbbell row; single-arm dumbbell row; one arm bent row; bent over dumbbell row single arm; lat dumbbell row; kroc row; one-arm heavy row; three-point row; lat pull db; db row
+ c Pull your elbow to your hip.
+ h Support yourself on a bench. Let the weight stretch your lat. Pull your elbow back and low.
+ ! Twisting your torso to lift more.
+Chest-supported row | dumbbell barbell kettlebell cable | mtr10 rho9 lat8 rd7 ltr6 ter5 brc5 blg3 grp3 ues2 | 2 2 3 5 3 8 4 | elb2 sho1 | bb gs re-
+ g incline
+ o grip neutral overhand underhand; sides both one alternating
+ n incline dumbbell row; incline chest-supported dumbbell row; helms row; lying dumbbell row; rowing lying on bench; bench row; prone row; incline bench row
+ v seal row=equipment=barbell&grip=overhand
+ as equipment=barbell&grip=overhand: Seal row
+ c Your chest stays on the pad.
+ h Lie chest down on an incline bench. Row your elbows back. Pause, then stretch.
+ ! Lifting your chest to finish.
+Seated cable row | cable band | mtr9 rho8 lat8 ter6 llt5 ltr5 rd5 brc5 blg3 bsh3 les3 grp3 | 2 2 3 6 2 10 4 | low2 elb1 | bb gs re sw- cy-
+ o grip neutral overhand underhand; width narrow medium wide; sides both one; attachment vhandle bar rope handle
+ n cable row; low row; long-pulley low row; long-pulley narrow; seated row; rowing seated narrow grip; v-grip row; seated band row; unilateral cable row; single-arm cable row; kneeling cable row; horizontal row
+ v wide-grip cable row=width=wide&grip=overhand&attachment=bar; single-arm cable row with rotation=sides=one&attachment=handle; lateral row on cable=sides=one&attachment=handle
+ c Chest tall, no leaning back.
+ h Sit with soft knees. Pull the handle to your belly. Let your shoulder blades reach forward.
+ ! Rocking to move the stack.
+Machine row | machine | mtr10 rho9 lat8 rd6 ltr5 ter6 brc5 blg3 grp3 | 2 3 3 5 2 8 3 | elb1 | bb gs re
+ o sides both one alternating; grip neutral overhand underhand; width medium narrow wide
+ n seated machine row; seated row machine; machine chest-supported row; hammer strength row; iso-lateral row; leverage machine row; remo máquina; plate loaded row; iso row; remo máquina agarre estrecho
+ v remo maquina agarre estrecho supino=grip=underhand&width=narrow
+ c Pause with your shoulder blades together.
+ h Set the pad so you can just reach the handles. Pull your elbows back. Return to a full stretch.
+ ! Pushing off the pad with your chest.
+T-bar row | landmine machine | mtr9 lat9 rho8 ter6 rd5 llt5 ltr5 brc6 blg3 les5 ues4 grp4 | 4 3 6 6 3 8 5 | low5 | bb gs pl-
+ o grip neutral overhand; support none pad; width narrow medium wide
+ n landmine row; tbar row; rowing t-bar; corner row; chest supported t-bar row; bent over landmine row
+ a support=pad: les-5 ues-3 low-3 fatigue-2; equipment=machine: les-2
+ c Pull to your sternum.
+ h Straddle the bar and hinge. Pull the handle to your chest. Lower until your arms are straight.
+ ! Rounding the back to reach the floor.
+Meadows row | landmine | lat9 ter8 mtr9 rho7 rd7 llt5 brc5 grp6 les3 obl2 | 4 4 4 7 3 4 7 | low3 | bb
+ u
+ n landmine single-arm row; perpendicular landmine row; shotgun row
+ c Stand side-on and row the end of the bar.
+ h Stagger your stance beside the bar. Overhand grip on the sleeve. Drive your elbow up and back.
+ ! Opening the hips.
+High row | cable machine band | mtr10 rd8 lat7 ltr6 rho8 ter6 brc5 blg3 ext3 | 3 3 3 5 2 6 3 | sho1 | bb gs
+ o sides both one alternating; position seated standing kneeling; width wide medium
+ n high cable row; alternating high cable row; rear delt row cable; remo alto polea alta; hammer strength high row
+ c Pull from high to your upper chest, elbows out.
+ h Set the pulley above head height. Pull your elbows down and back. Squeeze between your shoulder blades.
+ ! Leaning back to help.
+Rear delt row | dumbbell barbell cable machine | rd10 mtr8 rho7 lat3 brc4 ext3 ltr4 les3 | 3 4 3 4 2 4 3 | low3 | bb
+ o support none pad; sides both one
+ n dumbbell rear delt row; wide elbow row; elbows-out row; bent high pull
+ a support=pad: les-3 low-1
+ c Elbows wide, pull toward your upper chest.
+ h Hinge or lie on an incline. Row with your elbows straight out. Stop level with your torso.
+ ! Tucking the elbows and using the lats.
+Inverted row | bodyweight straps | mtr10 rho8 lat8 rd6 ltr5 ter5 brc6 blg4 dpc3 gmx2 grp4 | 2 4 3 5 1 7 4 | elb2 | ca! gs re ff-
+ b 60
+ g rack
+ o grip overhand underhand neutral; width medium wide narrow
+ n australian pull-up; bodyweight row; rowing with trx; incline row rings; horizontal pull-up; supine row
+ a equipment=straps: stability-1
+ as equipment=straps: Ring row
+ c Body straight, chest to the bar.
+ h Hang under a bar with heels down. Pull your chest to it. Lower with a straight body.
+ ! Letting the hips sag.
+Renegade row | dumbbell kettlebell | lat8 mtr7 rho6 obl8 dpc8 uab6 ser5 brc4 rd4 ter5 | 6 8 5 3 1 4 5 | wri4 low3 | ff cb gs
+ o sides alternating one
+ n plank row; single arm plank to row; man maker row
+ c Row from a plank without twisting.
+ h Hold a high plank on two dumbbells. Row one to your hip. Keep your hips level.
+ ! Rocking the hips side to side.
+Row to external rotation | dumbbell cable band | rd9 ext9 mtr8 rho7 ltr5 lat3 | 4 4 2 3 1 2 2 | sho2 low2 | re bb- sw
+ o sides both one
+ n bent over row to external rotation; tall kneeling row to rotation
+ c Row wide, then rotate your hands up.
+ h Row with your elbows out. Turn your forearms up without dropping your elbows. Reverse slowly.
+ ! Using momentum to rotate.
+@ shrug shoulder strength
+Shrug | barbell dumbbell@.45 trapbar@1 smith@1 machine cable kettlebell axle | utr10 mtr4 grp6 rho2 ues2 | 1 2 3 5 2 8 7 | nck2 low1 | bb pl sm wl- fs
+ o position standing seated; support none pad; sides both one; grip overhand mixed neutral
+ n shoulder shrug; trap shrug; shrugs on multipress; cable shrug-in; barbell shrugs; trapezius shrug; trap press
+ v power shrug=style=explosive; seated dumbbell shrug=equipment=dumbbell&position=seated
+ no equipment=dumbbell&grip=mixed
+ c Straight up, pause, straight down.
+ h Stand tall with the weight at your thighs. Lift your shoulders toward your ears. Lower to a full stretch.
+ ! Rolling the shoulders.
+Kelso shrug | dumbbell barbell machine cable | mtr10 rho9 ltr6 utr4 rd3 grp3 | 2 2 2 5 3 3 4 | nck1 | bb pl
+ g incline
+ n chest-supported shrug; barbell silverback shrug; seated cable mid trap shrug; mid trap shrug; scapular row; silverback shrug; prone scapular retraction
+ v seated mid trap shrug=equipment=cable
+ c Squeeze your shoulder blades together with straight arms.
+ h Lie chest down on an incline. Let your shoulders spread. Pull your blades back without bending your arms.
+ ! Turning it into a row.
+Overhead shrug | barbell dumbbell | utr10 ltr6 ser6 mtr4 dpc3 | 5 6 2 2 3 1 3 | sho3 | wl bb-
+ n snatch-grip overhead shrug
+ c Arms locked overhead, shrug up.
+ h Hold the weight overhead. Reach it toward the ceiling with your shoulders. Lower without bending your elbows.
+ ! Leaning back.
+@ curl arm strength
+Curl | dumbbell barbell@2.2 ezbar@2.2 cable@2 machine band kettlebell straps plate* | bsh10 blg9 brc6 brr4 wfl3 | 1 3 2 4 1 10 3 | elb2 wri1 | bb gs- cl- pl-
+ o position standing seated kneeling lying; sides both alternating one; attachment bar rope handle; width medium narrow wide; grip underhand
+ n biceps curl; bicep curl; arm curl; bizeps curl; rosca; biceps curls with dumbbell; bodyweight biceps curl; cheat curl; suspension curl; cable curl; trx curl; trx gorilla curl
+ v barbell curl=equipment=barbell; ez-bar curl=equipment=ezbar; machine curl=equipment=machine; one-arm cable curl=equipment=cable&sides=one&attachment=handle; strict curl=equipment=barbell; alternating curl=sides=alternating; seated curl=position=seated; trx bicep curl=equipment=straps; dumbbell cheat curl=style=explosive; seated barbell curl=equipment=barbell&position=seated; standing bicep curl=equipment=dumbbell; biceps curl to forehead=equipment=straps; lying dumbbell curl=position=lying; wide curl=width=wide; close-grip curl=equipment=barbell&width=narrow
+ a equipment=machine: stretch+1; equipment=straps: dpc+3
+ as equipment=dumbbell: Dumbbell curl
+ c Elbows still, no swing.
+ h Stand tall with palms forward. Curl without moving your elbows. Lower until your arms are straight.
+ ! Swinging the hips to start the rep.
+Preacher curl | ezbar barbell@1 dumbbell@.42 cable@.9 machine kettlebell@.4 | bsh10 blg7 brc7 brr4 wfl3 | 2 2 1 8 3 8 2 | elb5 wri3 | bb cl-
+ g preacher
+ o sides both one alternating; width medium narrow wide
+ n scott curl; larry scott curl; curl on scott bench; dumbbells on scott machine; preacher bench curl; priest curl; kong curl
+ v machine preacher curl=equipment=machine; preacher curl machine=equipment=machine; preacher curl isometric=style=hold; preacher curl externally rotated=width=wide; preacher curl internally rotated=width=narrow; single-arm preacher curl=equipment=dumbbell&sides=one; bench preacher curl=equipment=dumbbell&sides=one
+ a equipment=cable: stretch-2; equipment=machine: stretch-2; equipment=dumbbell: wri-2
+ c Upper arms stay on the pad. Do not bounce at the bottom.
+ h Set the pad snug under your armpits. Lower until your arms are nearly straight. Curl without lifting your elbows.
+ ! Dropping fast into the bottom.
+Incline curl | dumbbell cable@1 | blg10 bsh8 brc5 brr3 wfl2 | 2 2 1 9 2 8 2 | elb2 sho3 | bb
+ g incline
+ o sides both alternating one
+ n incline dumbbell curl; incline biceps curl
+ c Arms hang behind your body.
+ h Lie back on a bench at about 45 degrees. Let your arms hang straight down. Curl without moving your shoulders.
+ ! Bringing the elbows forward.
+Bayesian curl | cable band | blg10 bsh9 brc5 brr3 wfl2 | 3 3 1 9 2 6 2 | elb2 sho2 | bb
+ o sides one both
+ n behind-the-back cable curl; behind the body cable curl; face-away curl; cable drag curl facing away
+ c Face away from the pulley, arm behind you.
+ h Set the pulley low and step forward. Let your arm trail behind. Curl without bringing the elbow forward.
+ ! Standing too close to feel tension.
+Concentration curl | dumbbell* cable band kettlebell* | bsh10 blg7 brc7 brr3 | 1 1 1 4 1 7 2 | elb2 | bb
+ u
+ n seated concentration curl; cable concentration curl
+ c Brace your upper arm on your thigh.
+ h Sit and lean forward. Rest your elbow inside your thigh. Curl toward your shoulder.
+ ! Pushing with the leg.
+Spider curl | dumbbell ezbar barbell cable | bsh10 blg7 brc7 brr3 wfl2 | 2 2 1 3 3 5 2 | elb2 | bb
+ g incline
+ o sides both alternating one
+ n prone incline curl; chest-supported curl; curl with shoulder elevated
+ c Chest on an incline, arms hanging straight down.
+ h Lie face down on an incline bench. Curl without swinging. Squeeze hard at the top.
+ ! Letting the elbows swing back.
+High cable curl | cable | bsh10 blg7 brc6 brr2 | 2 4 1 3 2 4 1 | elb1 sho2 | bb
+ o sides both one
+ n overhead cable curl; crucifix curl; hercules curl; double biceps curl
+ c Arms out at shoulder height, curl to your ears.
+ h Stand between two high pulleys. Keep your upper arms level. Curl your hands toward your head.
+ ! Letting the elbows drop.
+Drag curl | barbell dumbbell ezbar smith cable | blg10 bsh9 brc5 brr3 rd2 | 2 3 2 3 1 4 3 | elb2 | bb
+ n dumbbell drag curl; body drag curl
+ c Drag the bar up your body, elbows back.
+ h Hold the bar against your thighs. Pull your elbows behind you as it rises. Lower along the same line.
+ ! Curling in an arc.
+Hammer curl | dumbbell cable kettlebell band straps | brc10 brr9 blg6 bsh4 wex2 | 1 2 2 4 1 9 4 | elb2 | bb cl gs- cb-
+ o position standing seated; sides both alternating one; support none incline preacher; attachment rope handle
+ n hammercurl; neutral-grip curl; dumbbell hammer curl; trx hammer curl; one-handed kettlebell curl
+ v rope hammer curl=equipment=cable; cable hammer curl=equipment=cable; hammer preacher curl=support=preacher; preacher hammer curl=support=preacher; incline hammer curl=support=incline; hammer curls=sides=both
+ a support=incline: stretch+3; support=preacher: stretch+3
+ c Thumbs up the whole way.
+ h Hold the weights with palms facing in. Curl without turning your wrists. Lower fully.
+ ! Swinging the elbows forward.
+Cross-body hammer curl | dumbbell cable | brc10 brr9 blg6 bsh4 | 1 2 1 4 1 5 4 | elb2 | bb
+ o sides alternating one
+ n pinwheel curl; db cross body hammer curl
+ c Curl across your body toward the opposite shoulder.
+ h Hold the weights with palms in. Bring one up across your chest. Lower and switch.
+ ! Rotating the torso.
+Reverse curl | ezbar barbell dumbbell@.42 cable band kettlebell | brr10 brc9 wex6 bsh4 blg4 | 2 3 1 4 1 6 4 | elb3 wri3 | bb cl
+ o position standing seated; support none preacher; width medium narrow wide; sides both one
+ n reverse bar curl; reverse grip curl; reverse grip barbell curl; overhand curl; reverse ez bar cable curl; overhand cable curl; pronated curl
+ v reverse preacher curl=support=preacher
+ a support=preacher: stretch+3
+ c Palms down, wrists straight.
+ h Take an overhand grip. Curl with your wrists locked. Lower slowly.
+ ! Letting the wrists bend back.
+Zottman curl | dumbbell | brr10 brc9 bsh8 blg7 wex5 wfl2 | 3 3 2 4 1 5 4 | elb3 | bb cl
+ o position standing seated; support none incline preacher; sides both alternating
+ c Palms up on the way up, palms down on the way down.
+ h Curl with palms up. Turn your palms down at the top. Lower slowly.
+ ! Dropping the lowering half.
+Curl to press | dumbbell kettlebell | fd9 bsh8 blg7 brc5 sd5 tlt6 dpc2 | 3 4 4 3 1 4 3 | sho3 elb2 | ff gs
+ o sides both alternating one
+ n biceps curl to press; dumbbell bicep curl to press; curl and press; pullback curl
+ c Curl, turn your palms forward, press.
+ h Curl to your shoulders. Rotate and press overhead. Reverse both parts.
+ ! Using the back to start the curl.
+@ forearm arm strength
+Wrist curl | dumbbell barbell@2.2 cable band | wfl10 grp7 | 1 1 1 6 1 6 5 | wri3 | bb cl pl- cb
+ o position seated standing; sides both one; support none flat
+ n forearm curl; barbell wrist curl; seated wrist curl; curl de muñeca; behind the back wrist curl; flexbar wrist flexion; standing rope forearm; palms-up wrist curl
+ c Forearms supported, only your wrists move.
+ h Rest your forearms on your thighs, palms up. Let the weight roll to your fingers. Curl your wrists up.
+ ! Lifting the forearms.
+Reverse wrist curl | dumbbell barbell@2.2 cable band | wex10 brr3 | 1 1 1 5 1 5 3 | wri3 elb2 | bb cl re cb-
+ o position seated standing; sides both one
+ n wrist extension; dumbbell wrist extension; barbell reverse wrist curl; flexbar wrist extension; palms-down wrist curl
+ c Palms down, lift your knuckles.
+ h Rest your forearms with palms down. Raise the backs of your hands. Lower slowly.
+ ! Going too heavy to move fully.
+Wrist roller | plate | wfl8 wex9 grp8 brr5 fd3 | 2 2 2 2 2 4 9 | wri3 | cl cb bb fs-
+ n forearm roller; roll-up
+ c Roll the weight up, then down under control.
+ h Hold the roller in front of you. Turn it one hand at a time. Lower with the same turns.
+ ! Letting the weight spin down.
+Forearm rotation | dumbbell* band | brr8 wfl6 wex6 | 2 2 1 3 1 2 4 | elb1 wri1 | re cl cb
+ u
+ n pronation and supination; forearm pronation; wrist rotation; hammer rotation
+ c Elbow bent, turn your palm up and down slowly.
+ h Hold the weight at one end. Rest your forearm on your thigh. Rotate through a full turn.
+ ! Moving the whole arm.
+Eccentric wrist twist | band | wex10 brr4 grp3 | 3 1 1 5 1 2 4 | elb1 | re
+ l r
+ n tyler twist; flexbar tyler twist; reverse tyler twist
+ c Twist with the good hand, release slowly with the other.
+ h Hold the flexible bar upright. Twist it with the other wrist. Straighten your arms and unwind slowly.
+ ! Rushing the release.
+Hand gripper | gripper | grp10 wfl6 | 1 0 1 3 0 5 10 | wri1 | cl sm cb
+ u
+ o style normal hold slow
+ n hand grip; grip trainer; crush grip; captains of crush
+ c Close it fully, open slowly.
+ h Seat the handle against your palm. Squeeze until the handles touch. Resist on the way back.
+ ! Doing half closes.
+Plate pinch | plate | grp10 wfl4 wex3 | 1 1 1 3 1 4 10 | wri1 | cl sm pl-
+ l wt
+ o sides both one
+ n plate pinch hold; pinch grip hold
+ c Pinch smooth plates with your fingertips.
+ h Put two plates together, smooth sides out. Pinch them at the top. Hold without touching your legs.
+ ! Hooking your fingers under the edge.
+Dead hang | bodyweight | grp10 lat5 wfl6 ltr3 ter3 | 1 1 2 7 1 7 9 | sho2 | cl ca re gs yo
+ l wt
+ g pullupbar
+ o sides both one; grip overhand underhand neutral mixed
+ n deadhang; bar hang; hanging; passive hang; active hang; arch hang
+ c Shoulders active, long spine.
+ h Grip the bar and hang with straight arms. Breathe slowly. Step down before you slip.
+ ! Jumping down on tired hands.
+Fingerboard hang | hangboard | grp10 wfl7 lat4 brc3 | 6 2 4 3 2 4 10 | elb4 wri3 | cl!
+ l wt
+ o sides both one; grip overhand
+ n hangboard; fingerboard; sloper hang; edge hang; finger hang; fingerboard 20 mm edge; sloper hanging; half crimp hang; recruitment pull; recruitment pulls
+ c Half-crimp, shoulders engaged, quality over time.
+ h Warm up your fingers well. Hang from an edge you can hold cleanly. Stop before your form slips.
+ ! Hanging hard with cold fingers.
+Fingerboard pull-up | hangboard | lat10 grp9 brc6 ter6 wfl6 mtr5 blg4 | 7 5 5 6 2 2 10 | elb5 | cl!
+ n pull-up on fingerboard; pullup on fingerboard
+ c Pull from an edge with quiet feet.
+ h Choose a comfortable edge. Pull as in a normal pull-up. Lower slowly.
+ ! Using an edge that is too small.
+@ neck neck strength
+Neck flexion | plate* harness band bodyweight machine | nfl10 | 2 2 1 4 2 4 0 | nck4 | cb! fs bb-
+ o position lying seated
+ n neck curl; weighted neck flexion; front neck raise; plate neck curl
+ c Lie on your back and nod your chin to your chest.
+ h Rest a light plate on your forehead with a towel. Tuck your chin and curl up. Lower slowly.
+ ! Starting heavy or moving fast.
+Neck extension | harness plate* band bodyweight machine | nex10 ues3 utr2 | 2 2 1 4 2 4 0 | nck4 | cb! fs bb-
+ o position lying seated standing
+ n neck harness extension; back neck raise
+ c Lift your head from chin down to level.
+ h Lie face down or use a harness. Raise your head slowly. Lower with control.
+ ! Throwing the head back.
+Neck side flexion | bodyweight plate* harness band machine | nfl10 nex8 utr3 | 2 2 1 4 2 2 0 | nck4 | cb! fs
+ u
+ n lateral neck raise; side neck raise; neck lateral flexion
+ c Ear toward shoulder, slow and light.
+ h Lie on your side. Raise your head toward the upper shoulder. Lower slowly.
+ ! Rotating as you lift.
+Wrestler's bridge | bodyweight | nex10 nfl4 ues6 gmx3 | 8 6 4 5 0 1 0 | nck9 | cb
+ l t
+ n neck bridge
+ c Advanced. Use your hands for support first.
+ h Lie on your back with feet flat. Bridge onto your head with hands down. Hold with light pressure.
+ ! Trying it without neck strength or coaching.

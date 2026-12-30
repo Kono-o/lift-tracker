@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Exercise, Template } from '$lib/db';
-import { applySession, clearLift, emptyDetail, estimateSeconds, finishFields, forget, meetsTarget, patchSet, plannedIdFor, readDetail, removeExtra, setLoad, setTotal, trimToFit } from './detail';
+import { applySession, clearLift, emptyDetail, estimateSeconds, finishFields, forget, meetsTarget, patchPain, patchSet, plannedIdFor, readDetail, removeExtra, setLoad, setTotal, stampSets, trimToFit } from './detail';
 
 const ex = (id: string, over: Partial<Exercise> = {}): Exercise => ({ id, user_id: 'u', name: id, exercise_type: 'reps', target_sets: 3, target_reps: 5,
 	target_minutes: 0, target_seconds: 0, rest_minutes: 2, rest_seconds: 0, increment: 2.5, current_weight: 100, ...over });
@@ -67,4 +67,44 @@ test('added exercises can be trimmed, and leaving the session clears what was en
 	expect(applySession(day(ex('a')), [ex('x'), ex('y')], detail).exercises.map((e) => [e.id, e.target_sets, e.increment])).toEqual([['a', 3, 2.5], ['x', 1, 0]]);
 	const entered = { ...patchSet(patchSet(emptyDetail(), 'a-1', { rir: 2 }), 'b-0', { rir: 1 }), extra: { a: 1 }, notes: { a: 'n', b: 'm' } };
 	expect(clearLift(entered, 'a')).toEqual({ ...emptyDetail(), sets: { 'b-0': { rir: 1 } }, notes: { b: 'm' } });
+});
+
+test('a training block sets today’s work and leaves the saved plan alone', () => {
+	const target = { sets: 2, reps: 3, repsMax: null, kg: 85, rest: 200, rir: 2, hold: true };
+	const plan = { block: { id: 'b', name: 'Peak', week: 2, weeks: 6, phase: 'build' }, targets: { a: target, gone: { ...target, sets: 99 } } };
+	const detail = readDetail(JSON.parse(JSON.stringify({ ...emptyDetail(), plan })));
+	expect(detail.plan).toEqual({ ...plan, targets: { a: target } });
+	expect(readDetail({ plan: { block: { id: 'b', week: 0, weeks: 6 }, targets: { a: target } } }).plan).toBeUndefined();
+
+	const template = day(ex('a'), ex('b')), [a, b] = applySession(template, [ex('x')], detail).exercises;
+	expect(a).toMatchObject({ target_sets: 2, target_reps: 3, current_weight: 85, rest_minutes: 3, rest_seconds: 20, increment: 0 });
+	expect(b).toEqual(template.exercises[1]);
+	expect(template.exercises[0].current_weight).toBe(100);
+	expect(finishFields(detail, a, { 'a-0': 3, 'a-1': 3 })).toMatchObject({ set_count: 2, hold: true, target_rir: 2 });
+	expect(finishFields(detail, b, {})).not.toHaveProperty('hold');
+	// Another exercise in its place keeps its own load and progress.
+	const swapped = { ...detail, swaps: { a: 'x' } }, x = applySession(template, [ex('x', { current_weight: 40 })], swapped).exercises[0];
+	expect(x).toMatchObject({ id: 'x', current_weight: 40, increment: 2.5 });
+	expect(finishFields(swapped, x, {})).not.toHaveProperty('hold');
+});
+
+test('sets keep the second they were logged at, and lose it when taken back', () => {
+	const first = stampSets(patchSet(emptyDetail(), 'a-0', { rir: 2 }), { 'a-0': 5 }, {}, 61.4);
+	expect(first.sets).toEqual({ 'a-0': { rir: 2, at: 61 } });
+	const second = stampSets(first, { 'a-0': 6, 'a-1': 5 }, { 'b-0': 30 }, 240);
+	expect(second.sets).toEqual({ 'a-0': { rir: 2, at: 61 }, 'a-1': { at: 240 }, 'b-0': { at: 240 } });
+	expect(stampSets(second, { 'a-0': 6, 'a-1': 5 }, { 'b-0': 30 }, 999)).toBe(second);
+	expect(stampSets(second, { 'a-0': 6 }, {}, 300).sets).toEqual({ 'a-0': { rir: 2, at: 61 } });
+	expect(finishFields(second, ex('a'), { 'a-0': 6 }, true, true).set_details).toMatchObject({ 0: { at: 61 } }); expect(finishFields(second, ex('a'), { 'a-0': 6 }).set_details).toEqual({ 0: { rir: 2 } });
+});
+
+test('what hurt is kept per lift and can be taken back', () => {
+	const detail = patchPain(emptyDetail(), 'a', { level: 3, joint: 'sho' });
+	expect(readDetail(JSON.parse(JSON.stringify(detail))).pain).toEqual({ a: { level: 3, joint: 'sho' } }); expect(finishFields(detail, ex('a'), {}, true, true).pain).toEqual({ level: 3, joint: 'sho' });
+	expect(patchPain(detail, 'a', null)).toEqual(emptyDetail()); expect(patchPain(emptyDetail(), 'a', { level: 9 })).toEqual(emptyDetail()); expect(clearLift(detail, 'a').pain).toBeUndefined();
+});
+
+test('swapping a lift treats its identifier literally and preserves similarly named sets', () => {
+	expect(forget('a.b', { 'a.b-1':5, 'axb-1':6, 'a.b-2-0':7 })).toEqual({ 'axb-1':6, 'a.b-2-0':7 });
+	expect(forget('lift[', { 'lift[-3':4 })).toEqual({});
 });

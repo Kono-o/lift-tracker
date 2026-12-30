@@ -1,0 +1,160 @@
+@ strongman brace strength wt
+Hercules hold | machine | grp10 utr6 mtr6 lat5 wfl6 bsh3 | 2 3 5 7 4 2 10 | sho3 elb2 | sm!
+ n hercules pillars; pillar hold
+ c Hold two falling weights apart for time.
+ h Grip both handles with your arms out. Stand tall. Hold until your grip fails.
+ ! Bending the elbows to hang on.
+Front hold | plate* dumbbell* kettlebell* | fd10 ucp4 utr5 grp5 ues4 dpc4 sd4 | 1 3 3 4 1 2 5 | sho3 low2 | sm! bb-
+ n axe hold; plate front hold; isometric front raise; steering wheel hold
+ c Arms straight in front, do not lean back.
+ h Lift the weight to shoulder height. Lock your elbows. Hold as long as you can.
+ ! Leaning back.
+Crucifix hold | dumbbell kettlebell plate | sd10 utr6 grp5 fd3 rd3 | 1 3 3 3 1 2 5 | sho4 | sm! bb-
+ n lateral raise isometric; crucifix; isometric lateral hold; t hold
+ c Arms straight out to your sides.
+ h Raise the weights to shoulder height. Keep your palms down. Hold without shrugging.
+ ! Letting the elbows bend.
+@ strongman carry strength wdt
+Frame carry | trapbar | grp10 utr8 dpc8 ues6 gmx5 vas4 gas4 | 3 5 9 3 4 2 10 | low4 | sm!
+ n car frame carry; frame walk; trap bar carry
+ c Stand up straight before your first step.
+ h Lift the frame like a trap bar deadlift. Take quick short steps. Keep your chest tall.
+ ! Letting the frame swing.
+Zercher carry | barbell axle sandbag | ues8 dpc9 uab6 brc6 utr5 gmx5 vas4 | 4 5 7 4 3 3 4 | elb5 low3 | sm cb gs ff
+ n conan's wheel; elbow carry
+ c Weight in your elbow creases, tight to your body.
+ h Take the bar in the crooks of your arms. Stand tall. Walk with short steps.
+ ! Leaning back to hold it up.
+@ strongman vpush strength
+Circus dumbbell press | dumbbell* | fd10 tlt8 sd7 utr5 vas4 gmx4 dpc6 obl5 | 8 8 8 3 2 2 5 | sho6 wri4 | sm!
+ u
+ n one-arm circus dumbbell; circus dumbbell clean and press; monster dumbbell
+ c Clean it with two hands, press with one.
+ h Hug the dumbbell to your shoulder. Dip and drive. Lock out and balance.
+ ! Pressing before it is settled.
+Bent press | kettlebell* dumbbell* barbell | obl8 fd7 lat5 tlt6 gmd6 dpc7 hml5 ext5 | 9 9 5 7 1 1 4 | sho5 low4 | ks gs-
+ u
+ n kettlebell bent press; side press
+ c Lean away and push yourself under the weight.
+ h Rack the weight and turn your hips. Bend sideways as your arm straightens. Stand up with it.
+ ! Pressing the weight up instead of moving under it.
+Sots press | barbell kettlebell dumbbell stick | fd9 sd7 utr6 tlt7 ues6 dpc7 vas4 ltr5 | 10 9 5 5 3 2 3 | sho6 low3 | wl! ks-
+ o sides both one
+ n klokov press; press in snatch squat
+ c Press from the bottom of a deep squat.
+ h Sit into your deepest squat with the bar on your shoulders. Press overhead. Stay tall.
+ ! Trying it without the mobility for an overhead squat.
+@ kettlebell shoulder strength
+Kettlebell halo | kettlebell* plate* | sd8 fd7 utr6 mtr5 ext4 dpc4 tlg3 | 2 3 2 5 0 5 3 | sho2 | ks gs cb re
+ n halo; plate halo; around the head
+ c Circle the weight close around your head.
+ h Hold the bell upside down by the horns. Circle it around your head. Switch direction each rep.
+ ! Moving your head instead of the bell.
+Lu raise | plate dumbbell | sd10 fd6 utr6 ltr5 ser4 | 4 4 3 4 1 4 3 | sho4 | wl bb
+ n full range lateral raise; overhead lateral raise; plate lateral raise overhead
+ c Raise your arms all the way overhead.
+ h Hold light plates at your sides. Lift out and up until they are overhead. Lower slowly.
+ ! Going heavy.
+Reverse-grip front raise | dumbbell barbell cable | fd10 ucp7 blg4 sd3 | 2 3 2 3 1 2 2 | sho2 | bb
+ o sides both alternating one
+ n underhand front raise; incline front raise
+ c Palms up, lift to eye level.
+ h Hold the weight with palms forward. Raise it with nearly straight arms. Lower slowly.
+ ! Bending the elbows into a curl.
+@ kettlebell move cardio r
+Kettlebell figure eight | kettlebell* | obl6 gmx5 vas5 dpc5 grp5 hml4 | 3 3 4 3 0 3 4 | low3 | ks cb-
+ n figure 8; kettlebell figure 8
+ c Pass the bell around your legs in an eight.
+ h Stand in a quarter squat. Swap hands behind each leg. Keep your back flat.
+ ! Rounding over the bell.
+@ climbing vpull strength
+Lock-off | bodyweight hangboard | lat10 brc9 blg7 grp7 ter6 bsh5 | 6 5 4 2 1 3 8 | elb5 | cl! ca
+ l wt
+ g pullupbar
+ o sides both one
+ n lock off; bent arm hang; one-arm lock-off; flexed hang
+ c Hold with your elbow bent and chin high.
+ h Pull or jump to the top. Lock one or both arms. Hold without sinking.
+ ! Shrugging into the ears.
+Campus board | hangboard | grp10 lat9 brc7 wfl7 blg5 ter6 mtr4 | 9 7 7 5 3 3 10 | elb7 wri4 | cl!
+ l r
+ n campusing; campus laddering; campus rungs
+ c Explosive hand moves with no feet.
+ h Hang from a rung. Pull hard and reach to the next. Stop while you are still quick.
+ ! Doing it without years of finger strength.
+@ squat squat strength
+Kang squat | barbell ssb stick | hml9 gmx9 vas8 les7 add5 ues4 | 7 6 6 9 3 3 0 | low6 kne3 | wl ff-
+ g rack
+ n good morning squat
+ c Good morning down, squat, then stand.
+ h Hinge until your torso is low. Sink into a squat. Reverse both steps.
+ ! Rushing the change.
+Duck walk | bodyweight | vas10 gmx7 add5 sol5 gas4 | 3 5 5 8 0 2 0 | kne6 | cb
+ l dt
+ n duckwalk; penguin walk; squat walk
+ c Stay low and take small steps.
+ h Sink into a deep squat. Walk forward without rising. Keep your chest up.
+ ! Doing it with sore knees.
+Heel-elevated goblet squat | dumbbell* kettlebell* plate* | vas10 rfe4 gmx5 add4 dpc4 | 2 3 4 8 2 6 3 | kne4 | bb gs re-
+ n elevated goblet squat; heels raised goblet squat; slant board squat
+ c Heels on a wedge, sit straight down.
+ h Put your heels on small plates. Hold a weight at your chest. Sink deep with your knees forward.
+ ! Tipping forward.
+@ swing hinge strength
+Lateral step-up | bodyweight dumbbell | gmd8 gmx8 vas5 hfl4 | 3 5 3 5 1 2 0 | hip2 | bb- re
+ g box
+ u
+ n crossover step-up; curtsy step-up; side step-up
+ c Step up sideways, drive through the heel.
+ h Stand beside a box. Place the near foot on it. Rise and lower with control.
+ ! Pushing off the floor foot.
+Standing glute march | bodyweight kettlebell dumbbell | gmd8 gmx7 dpc6 hml5 hfl5 | 3 6 2 4 0 2 1 | low1 | ru re
+ l r
+ o sides alternating
+ n single-leg march; running man; suitcase march
+ c Stand on one leg, drive the other knee up.
+ h Balance on one foot. Hinge slightly and reach the other leg back. Drive the knee through.
+ ! Dropping the hip.
+@ pull hpull strength
+Shoulder extension | cable band | rd9 ter6 tlg5 llt6 mtr4 | 3 3 2 4 2 2 2 | sho1 | bb
+ o sides one both
+ n rear delt extension; cable shoulder extension; standing shoulder extension; reverse cable pullover
+ c Straight arm, drive it behind you.
+ h Hold a cable at hip height with a straight arm. Pull it back past your hip. Return slowly.
+ ! Rotating your trunk.
+One-arm inverted row | straps bodyweight | mtr9 lat9 rho7 brc6 grp5 dpc4 ter5 | 4 5 4 6 1 2 5 | elb2 | ca ff
+ u
+ n one-arm ring row; one-arm trx row; incline one-arm row
+ c One-arm bodyweight row, hips square.
+ h Hold one handle and lean back. Pull your ribs to your hand. Lower without turning.
+ ! Letting the body rotate open.
+@ jump jump power r
+Approach jump | bodyweight | vas9 gmx9 gas8 hml5 sol5 | 6 6 6 3 0 3 0 | kne5 ank4 | fs!
+ n running vertical jump; dunk jump; spike approach; max vertical
+ c Fast last two steps, then up.
+ h Take a short run-up. Plant quickly. Swing your arms and jump.
+ ! Doing them tired.
+Kneeling jump | bodyweight dumbbell | gmx9 vas7 hfl7 hml5 | 5 6 5 4 0 2 0 | kne3 | fs! cb wl-
+ n knee jump; knees to feet jump; kneeling jump to squat
+ c Snap from your knees to your feet.
+ h Kneel on a soft mat. Swing your arms and drive your hips. Land in a squat.
+ ! Landing on hard floor.
+@ cool move cardio dt
+Power stairs | bodyweight kettlebell* sandbag | gmx9 hml7 vas7 les7 utr6 grp7 | 5 6 9 4 4 1 7 | low6 | sm!
+ l wdt
+ n stair lift; duck walk with weight
+ c Swing the weight up one step at a time.
+ h Straddle the weight. Extend your hips to lift it. Step up and repeat.
+ ! Lifting with a round back.
+@ grip arm strength wr
+Pinch block lift | plate | grp10 wfl4 brr3 | 2 2 2 3 2 2 10 | wri1 | cl sm!
+ o sides one both
+ n block lift; hub lift; pinch block; blob lift
+ c Pinch, stand up, no hooking.
+ h Straddle the block. Pinch it with straight fingers. Stand and pause.
+ ! Resting it on your leg.
+Finger curl | barbell dumbbell cable | grp10 wfl7 | 1 1 1 6 1 3 8 | wri2 | cl cb-
+ n finger rolls; barbell finger curl
+ c Let the bar roll to your fingertips, then close.
+ h Hold the bar with palms up. Open your fingers slowly. Curl them shut.
+ ! Bending the wrists first.

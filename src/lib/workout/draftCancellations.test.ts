@@ -13,8 +13,17 @@ it('retries only the owner’s cancelled drafts across a restart and keeps new r
 		expect(send).not.toHaveBeenCalled();
 		const resumed = new DraftCancellations('alex',send,()=>true);
 		expect(resumed.has(date,101)).toBe(true);
-		await Promise.all([resumed.flush(),resumed.cancel(date,202),resumed.flush()]);
-		expect(send.mock.calls).toEqual([[date,101],[date,202]]);
+		await Promise.all([resumed.flush(),resumed.cancel(date + '.2',202),resumed.flush()]);
+		expect(send.mock.calls).toEqual([[date,101],[date + '.2',202]]);
 		expect(store.size).toBe(0);
+	} finally { vi.unstubAllGlobals(); }
+});
+
+it('continues past a damaged cancellation when restoring the queue',async()=>{
+	const send = vi.fn(async (_day:string,_start:number)=>{});
+	vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify([null,{},['2026-12-18.9',101]]),removeItem:()=>{}});
+	try {
+		await new DraftCancellations('alex',send,()=>true).flush();
+		expect(send.mock.calls).toEqual([['2026-12-18.9',101]]);
 	} finally { vi.unstubAllGlobals(); }
 });

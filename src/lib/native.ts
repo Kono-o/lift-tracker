@@ -20,15 +20,17 @@ export async function initNativeShell(): Promise<void> {
 	} catch {
 		/* iOS-only */
 	}
-
+	await applyChrome();
 }
 
-export async function applyChrome() {
+/** The app is always black, so the bars are too. */
+async function applyChrome() {
 	if (!isNativeApp()) return;
 	try {
 		const { StatusBar, Style } = await import('@capacitor/status-bar');
+		// The style names the background, not the icons.
 		await StatusBar.setStyle({ style: Style.Dark });
-		await StatusBar.setBackgroundColor({ color: '#0a0a0a' });
+		await StatusBar.setBackgroundColor({ color: '#000000' });
 	} catch {
 		// Android may draw edge-to-edge and ignore a requested bar color.
 	}

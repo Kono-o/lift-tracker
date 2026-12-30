@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -20,10 +20,15 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".StepsPrivacyActivity" android:exported="false"
-            android:theme="@style/AppTheme.NoActionBar" />
-        <activity-alias android:name=".StepsPermissionUsage"
-            android:targetActivity=".StepsPrivacyActivity" android:exported="true"
+        <activity
+            android:name=".StepsPrivacyActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.NoActionBar"
+        />
+        <activity-alias
+            android:name=".StepsPermissionUsage"
+            android:targetActivity=".StepsPrivacyActivity"
+            android:exported="true"
             android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
@@ -32,6 +37,17 @@
         </activity-alias>
 
         <receiver android:name=".WorkoutNoticePlugin$Controls" android:exported="false" />
+        <!-- Counts steps for a second or two about every half hour, whether or not the app is open. -->
+        <service
+            android:name=".ActivityTracker"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"
+        />
+        <service
+            android:name=".WorkoutDelivery$DeliveryJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"
+        />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -42,7 +58,24 @@
         </provider>
     </application>
 
+    <!-- Read from Health Connect, each one only after you allow it there. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_FLOORS_CLIMBED" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- Share finished workouts with other health apps. -->
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+    <!-- The phone's own step counter, for Android 13 and older and as a second opinion. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- When the screen was in use, to work out sleep. Switched on by hand in the system settings, and off until then. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Required for sideloading / self-update APK installs from GitHub releases -->
@@ -50,9 +83,7 @@
 
     <!-- Scale readings. neverForLocation asserts scan results are never turned into
          a location, so Android 12+ asks for Bluetooth only, never for location. -->
-    <uses-permission
-        android:name="android.permission.BLUETOOTH_SCAN"
-        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Pre-Android-12 Bluetooth, and the location prompt LE scanning needs there. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />

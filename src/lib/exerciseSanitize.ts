@@ -5,7 +5,7 @@ export const MIN_REPS = 1;
 export const MAX_REPS = 999;
 export const MAX_BASE_KG = 500;
 export const MAX_INCREMENT_KG = 500;
-export const MAX_EXERCISE_NAME_LEN = 24;
+export const MAX_EXERCISE_NAME_LEN = 40;
 export const MAX_TEMPLATE_NAME_LEN = 18;
 export const MAX_MINS = 99;
 export const MAX_SECS = 59;
@@ -46,6 +46,7 @@ export type DraftExerciseLike = {
 	rest_seconds?: number;
 	increment?: number;
 	current_weight?: number | null;
+	catalog_key?: string | null;
 };
 
 function clampInt(n: number, min: number, max: number): number {
@@ -241,14 +242,14 @@ export function sanitizeTrackedReps(n: number): number {
 }
 
 export function sanitizeExerciseName(raw: string): string {
-	return raw.slice(0, MAX_EXERCISE_NAME_LEN).toUpperCase();
+	return raw.slice(0, MAX_EXERCISE_NAME_LEN);
 }
 
 export function sanitizeTemplateName(raw: string): string {
 	return raw.slice(0, MAX_TEMPLATE_NAME_LEN).toUpperCase();
 }
 
-/** Live typing for exercise names (24 chars, uppercase). */
+/** Live typing for exercise names (40 chars). */
 export function clampExerciseNameFieldInput(raw: string): ClampedTextFieldInput {
 	const value = sanitizeExerciseName(raw);
 	return { value, display: value };
@@ -308,7 +309,7 @@ export function bumpIncrementSec(value: number, delta: number): number {
 }
 
 export function validateDraftExercise(ex: DraftExerciseLike): string | null {
-	const name = sanitizeExerciseName(ex.name ?? '').trim() || 'NEW EXERCISE';
+	const name = sanitizeExerciseName(ex.name ?? '').trim() || 'New exercise';
 
 	const sets = sanitizeSets(ex.target_sets ?? 0);
 	if (sets === 0) return `"${name}" must have at least 1 set.`;
@@ -343,11 +344,12 @@ export function validateDraftExercises(
 
 /** Normalize draft row in place (clamps fields; does not fix invalid 0 reps/time). */
 export function normalizeDraftExercise(ex: DraftExerciseLike): void {
-	ex.name = sanitizeExerciseName(ex.name ?? '').trim() || 'NEW EXERCISE';
+	ex.name = sanitizeExerciseName(ex.name ?? '').trim() || 'New exercise';
 	ex.target_sets = sanitizeSets(ex.target_sets ?? 0);
 	if (ex.exercise_type === "reps") {
 		ex.target_reps = sanitizeReps(ex.target_reps ?? 0);
-		ex.current_weight = sanitizeBaseKg(ex.current_weight ?? 0);
+		// A catalog lift with no weight yet asks for one at the first session.
+		ex.current_weight = ex.current_weight == null && ex.catalog_key ? null : sanitizeBaseKg(ex.current_weight ?? 0);
 		ex.increment = sanitizeIncrementKg(ex.increment ?? 0);
 		ex.target_minutes = 0;
 		ex.target_seconds = 0;
@@ -360,7 +362,8 @@ export function normalizeDraftExercise(ex: DraftExerciseLike): void {
 			ex.increment ?? DEFAULT_INCREMENT_SEC,
 		);
 		ex.target_reps = 0;
-		ex.current_weight = null;
+		// A carry or a weighted hold. Most timed exercises have none.
+		ex.current_weight = ex.current_weight ? sanitizeBaseKg(ex.current_weight) : null;
 	}
 	// Rest time is common to both exercise types (default 0, and UI shows 0)
 	ex.rest_minutes = sanitizeMinutes(ex.rest_minutes ?? DEFAULT_REST_MINUTES);
@@ -427,6 +430,7 @@ export function applyDraftExerciseType(
 ): void {
 	ex.exercise_type = type;
 	if (type === "time") {
+		ex.current_weight = null;
 		const saved = stash?.time;
 		ex.target_minutes = saved?.target_minutes ?? DEFAULT_TARGET_MINUTES;
 		const secs = saved?.target_seconds ?? ex.target_seconds ?? 0;

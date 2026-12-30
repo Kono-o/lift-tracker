@@ -1,58 +1,25 @@
-/**
- * Every log this account has, kept on the device. Charts, records and "last
- * time" then work with no signal and open without a wait.
- *
- * Recent days are refetched on every sync. Older days rarely change, so a count
- * detects additions and deletions there, and a weekly full pass catches edits
- * made on another device.
- */
+import { snapshot } from '$lib/offline/storage';
+import { pendingFinishes, pendingLog } from '$lib/workout/outbox';
 import { db, type WorkoutHistory } from '$lib/db';
 import { addDays, toDateStr } from '$lib/dates';
+import { logKey } from './analytics';
+import { unpackLogs, type PackedLog } from './packed';
 
-const DB_NAME = 'lift-tracker';
-const STORE = 'training';
 const RECENT_DAYS = 28;
-const FULL_SYNC_MS = 7 * 24 * 60 * 60 * 1000;
+const FULL_SYNC_MS = 6 * 60 * 60 * 1000;
 const PAGE = 200;
-type Saved = { v: 1; fullAt: number; logs: WorkoutHistory[] };
-
-function openStore(): Promise<IDBDatabase> {
-	return new Promise((resolve, reject) => {
-		const request = indexedDB.open(DB_NAME, 1);
-		request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => reject(request.error);
-		request.onblocked = () => reject(new Error('Storage is busy'));
-	});
-}
-
-async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest): Promise<T | null> {
-	try {
-		const database = await openStore();
-		try {
-			return await new Promise<T>((resolve, reject) => {
-				const tx = database.transaction(STORE, mode);
-				const request = action(tx.objectStore(STORE));
-				tx.oncomplete = () => resolve(request.result as T);
-				tx.onerror = tx.onabort = () => reject(tx.error);
-			});
-		} finally { database.close(); }
-	} catch {
-		// Private windows and full disks: memory still holds this session's copy.
-		return null;
-	}
-}
+const PACKED_PAGE = 500;
 
 /** Oldest first. Everything from `since` on is replaced by the fresh rows. */
 export function mergeLogs(cached: WorkoutHistory[], fresh: WorkoutHistory[], since: string): WorkoutHistory[] {
-	const byDate = new Map<string, WorkoutHistory>();
-	for (const log of cached) if (log.workout_date < since) byDate.set(log.workout_date, log);
-	for (const log of fresh) byDate.set(log.workout_date, log);
-	return [...byDate.values()].sort((a, b) => a.workout_date.localeCompare(b.workout_date));
+	const byKey = new Map<string, WorkoutHistory>();
+	for (const log of cached) if (log.workout_date < since) byKey.set(logKey(log), log);
+	for (const log of fresh) byKey.set(logKey(log), log);
+	return [...byKey].sort(([a], [b]) => a.localeCompare(b)).map(([, log]) => log);
 }
 
 class TrainingLog {
-	/** Oldest first, all statuses. */
+	/** Oldest first, all statuses. A day can have several. */
 	logs = $state.raw<WorkoutHistory[]>([]);
 	ready = $state(false);
 	syncing = $state(false);
@@ -60,6 +27,8 @@ class TrainingLog {
 	stale = $state(false);
 	private owner: string | null = null;
 	private fullAt = 0;
+	/** The database's own clock at the last compact answer. */
+	private since: string | null = null;
 	private inFlight: Promise<void> | null = null;
 	/** Edits made while a sync is in the air must survive its older answer. */
 	private touched = new Map<string, WorkoutHistory | null>();
@@ -68,19 +37,17 @@ class TrainingLog {
 		if (this.owner !== userId) {
 			this.reset();
 			this.owner = userId;
-			const saved = await run<Saved>('readonly', (store) => store.get(userId));
-			if (this.owner !== userId) return;
-			if (saved?.v === 1 && Array.isArray(saved.logs)) {
-				this.logs = this.withTouched(saved.logs);
-				this.fullAt = saved.fullAt;
-				this.ready = true;
-			}
+			void snapshot.load<WorkoutHistory[]>('history:' + userId).then(rows => {
+				if (this.owner !== userId || this.ready || !Array.isArray(rows)) return;
+				this.logs = this.withTouched(mergeLogs(rows, pendingFinishes(userId).map(pendingLog), '9999'));
+				this.ready = this.stale = true;
+			});
 		}
 		await this.sync();
 	}
 
 	sync(full = false): Promise<void> {
-		if (full) this.fullAt = 0;
+		if (full) { this.fullAt = 0; this.since = null; }
 		if (this.inFlight) return this.inFlight;
 		const task: Promise<void> = this.pull().finally(() => { if (this.inFlight === task) this.inFlight = null; });
 		return this.inFlight = task;
@@ -92,10 +59,12 @@ class TrainingLog {
 		this.syncing = true;
 		this.touched.clear();
 		try {
-			const since = addDays(toDateStr(new Date()), -RECENT_DAYS);
-			let next: WorkoutHistory[] | null = null;
-			if (this.fullAt && Date.now() - this.fullAt < FULL_SYNC_MS) {
-				const [fresh, older] = await Promise.all([db.getTrainingLogs({ since, limit: RECENT_DAYS + 5 }), db.countLogsBefore(since)]);
+			const since = addDays(toDateStr(new Date()), -RECENT_DAYS), packed = await db.getPackedLogs(this.since ? { since: this.since } : { limit: PACKED_PAGE });
+			if (this.owner !== owner) return;
+			let next: WorkoutHistory[] | null = packed && await this.unpack(packed);
+			if (this.owner !== owner) return;
+			if (!next && this.fullAt && Date.now() - this.fullAt < FULL_SYNC_MS) {
+				const [fresh, older] = await Promise.all([db.getTrainingLogs({ since, limit: (RECENT_DAYS + 5) * 9 }), db.countLogsBefore(since)]);
 				if (older === this.logs.filter((log) => log.workout_date < since).length) next = mergeLogs(this.logs, fresh, since);
 			}
 			if (!next) {
@@ -105,60 +74,70 @@ class TrainingLog {
 					if (this.owner !== owner) return;
 					all.push(...page);
 					if (page.length < PAGE) break;
-					before = page[page.length - 1].workout_date;
+					before = logKey(page[page.length - 1]);
 				}
 				next = mergeLogs([], all, '');
 				this.fullAt = Date.now();
 			}
 			if (this.owner !== owner) return;
-			this.logs = this.withTouched(next);
+			if (!packed || packed.rows.length || !this.ready || this.stale || this.touched.size || next.length !== this.logs.length)
+				void snapshot.save('history:' + owner, next);
+			const queued = pendingFinishes(owner).filter(item => !item.refused);
+			this.logs = this.withTouched(queued.length ? mergeLogs(next, queued.map(pendingLog), '9999') : next);
 			this.ready = true;
 			this.stale = false;
-			await this.save();
 		} catch (error) {
 			if (this.owner === owner) this.stale = true;
 			console.warn('training history sync failed', error);
 		} finally {
-			this.syncing = false;
+			if (owner === this.owner) this.syncing = false;
 		}
+	}
+
+	/** Everything known, brought up to date with a compact answer. */
+	private async unpack(first: PackedLog): Promise<WorkoutHistory[]> {
+		const owner = this.owner;
+		if (this.since) {
+			const next = mergeLogs(this.logs, unpackLogs(first), '9999');
+			if (next.length === first.count && first.rows.length < PACKED_PAGE) { this.since = first.at; return next; }
+			// Something was deleted elsewhere, or a lot changed.
+			first = (await db.getPackedLogs({ limit: PACKED_PAGE }))!;
+		}
+		const all = unpackLogs(first);
+		for (let page = first; page.rows.length === PACKED_PAGE && this.owner === owner;) {
+			page = (await db.getPackedLogs({ before: logKey(all[all.length - 1]), limit: PACKED_PAGE }))!;
+			all.push(...unpackLogs(page));
+		}
+		if (this.owner === owner) this.since = first.at;
+		return mergeLogs([], all, '');
 	}
 
 	private withTouched(logs: WorkoutHistory[]): WorkoutHistory[] {
 		if (!this.touched.size) return logs;
-		const kept = logs.filter((log) => !this.touched.has(log.workout_date));
+		const kept = logs.filter((log) => !this.touched.has(logKey(log)));
 		return mergeLogs(kept, [...this.touched.values()].filter((log) => log != null), '9999');
 	}
 
-	private async save() {
-		const owner = this.owner;
-		if (!owner) return;
-		const value: Saved = { v: 1, fullAt: this.fullAt, logs: this.logs };
-		await run('readwrite', (store) => store.put(value, owner));
-	}
-
-	/** Reflect a finish, correction or deletion at once. */
-	put(date: string, log: WorkoutHistory | null) {
+	/** Reflect a finish, correction or deletion at once. `key` is a day, or a day and session such as `2026-12-29.2`. */
+	put(key: string, log: WorkoutHistory | null) {
 		if (!this.owner) return;
-		this.touched.set(date, log);
+		this.touched.set(key, log);
 		this.logs = this.withTouched(this.logs);
-		void this.save();
 	}
 
-	/** Leave the account. The device copy goes too, so the next user cannot read it. */
-	async forget() {
-		const owner = this.owner;
-		this.reset();
-		if (owner) await run('readwrite', (store) => store.delete(owner));
-	}
+	/** Leave the account. */
+	forget() { this.reset(); }
 
 	private reset() {
 		this.owner = null;
+		this.syncing = false;
+		this.fullAt = 0;
+		this.since = null;
 		this.inFlight = null;
+		this.touched.clear();
 		this.logs = [];
 		this.ready = false;
 		this.stale = false;
-		this.fullAt = 0;
-		this.touched.clear();
 	}
 }
 

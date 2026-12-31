@@ -37,7 +37,7 @@ import { checkConnection } from '$lib/supabaseStatus';
 import { sanitizeStatLogValue } from '$lib/statSanitize';
 import { checkForPostUpdateChangelog, dismissUpdateThisLaunch, openInstallPermissionSettings, promptInstallApk, shouldShowUpdatePrompt, UpdaterNative, type UpdateInfo } from '$lib/updater';
 import { isNativeApp } from '$lib/native';
-import { storedSession } from '$lib/session';
+import { AUTH_KEY, isSessionRevoked, storedSession } from '$lib/session';
 import { App } from '@capacitor/app';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { remainingSets, mergeNoticeSets, type NoticeChanges } from '$lib/workout/noticePlan';
@@ -2760,12 +2760,41 @@ export function createApp() {
   }
 
   onMount(() => {
+    let sessionCheck: AbortController | undefined;
+    async function verifyCurrentSession() {
+      if (sessionCheck || !currentUser || document.hidden || !navigator.onLine) return;
+      const stored = storedSession();
+      if (!stored || stored.user.id !== currentUser.id || stored.expired || !stored.accessToken) return;
+      const request = new AbortController();
+      sessionCheck = request;
+      const timeout = setTimeout(() => request.abort(), 8000);
+      try {
+        if (!(await isSessionRevoked(stored.accessToken, request.signal)) || request.signal.aborted) return;
+        if (currentUser?.id !== stored.user.id || storedSession()?.accessToken !== stored.accessToken) return;
+        // Auth has already revoked the session. Drop the confirmed token so the
+        // SDK can emit SIGNED_OUT without making another network request.
+        localStorage.removeItem(AUTH_KEY);
+        const { error } = await supabase.auth.signOut({ scope: 'local' });
+        if (error) throw error;
+        if (!currentUser) void setAuthError('Your session ended. Sign in or create a new account.');
+      } catch (error) {
+        console.error('Clearing the revoked session failed', error);
+      } finally {
+        clearTimeout(timeout);
+        sessionCheck = undefined;
+      }
+    }
+
     // Load the persisted auth preference (signup for first install, signin thereafter)
     loadPreferredAuthMode();
     dropOldCopies();
 
     refreshTodayIfNeeded();
-    todayCheckTimer = setInterval(() => { refreshTodayIfNeeded(); if (!document.hidden) advanceSession(); }, 30_000);
+    todayCheckTimer = setInterval(() => {
+      refreshTodayIfNeeded();
+      if (!document.hidden) advanceSession();
+      void verifyCurrentSession();
+    }, 30_000);
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       void (async () => {
@@ -2774,6 +2803,9 @@ export function createApp() {
         const previousOwner = currentUser?.id;
         // No session at start can also mean the token could not be renewed without a connection.
         currentUser = session?.user ?? (event === 'INITIAL_SESSION' ? storedSession()?.user : null) ?? null;
+        if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          void verifyCurrentSession();
+        }
         if (previousOwner !== currentUser?.id) {
           if (previousOwner) {
             clearBootCache(previousOwner);
@@ -2914,6 +2946,7 @@ export function createApp() {
       if (document.visibilityState === 'hidden') {
         persistOnBackground();
       } else if (document.visibilityState === 'visible') {
+        void verifyCurrentSession();
         if (canShowLive && workoutState === 'active') noticeRefresh++;
         refreshTodayIfNeeded();
         resyncActiveSessionFromWallClock();
@@ -2931,6 +2964,7 @@ export function createApp() {
       scheduleLoadRetry();
     };
     const onOnline = () => {
+      void verifyCurrentSession();
       void cancellations?.flush().catch(() => {});
       void flushPreferences();
       if (!currentUser) return;
@@ -2963,6 +2997,7 @@ export function createApp() {
     window.addEventListener('online', onOnline);
 
     return () => {
+      sessionCheck?.abort();
       if (todayCheckTimer) {
         clearInterval(todayCheckTimer);
         todayCheckTimer = null;

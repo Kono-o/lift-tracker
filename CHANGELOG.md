@@ -2,6 +2,11 @@
 
 All notable changes to Lift Tracker are documented here.
 
+## [1.0.19] - 2026-12-31
+
+- Sign out when Supabase confirms the current account or session was deleted. Offline workouts stay available during connection outages.
+- Show Android update prompts on the sign-in screen.
+
 ## [1.0.18] - 2026-12-30
 
 Apply `20261225000000_set_detail_and_records.sql`, `20261226000000_api_access.sql`, `20261229000000_exercise_catalog.sql`, `20261230000000_training_intelligence.sql`, `20261231000000_sessions_and_discipline.sql` and `20270101000000_smart_coach.sql` to use everything below. Older databases keep working with the new parts hidden.

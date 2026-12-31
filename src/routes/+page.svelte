@@ -11,6 +11,7 @@
 	import Loading from '$lib/screens/Loading.svelte';
 	import Onboarding from '$lib/screens/Onboarding.svelte';
 	import Shell from '$lib/screens/Shell.svelte';
+	import UpdateSheets from '$lib/screens/UpdateSheets.svelte';
 
 	/** Which of the four faces of the app to show: signed out, loading, first run, or the app itself. */
 	const app = provideApp();
@@ -64,3 +65,4 @@
 {:else if running === user}<Onboarding onfinish={finish} />
 {:else if isNew && done === null}<Loading />
 {:else}{#key user}<Shell />{/key}{/if}
+<UpdateSheets />

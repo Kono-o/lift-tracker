@@ -186,6 +186,26 @@ test('signing out asks first and dark mode is black', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Welcome back' }).or(page.getByRole('heading', { name: 'Create an account' }))).toBeVisible();
 });
 
+test('a deleted account signs out on reconnect, while an outage keeps it signed in', async ({ page }) => {
+  await installBackend(page);
+  await signIn(page);
+  await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
+  const authUser = '**/auth/v1/user';
+  await page.route(authUser, (route) => route.abort('internetdisconnected'));
+  const outage = page.waitForEvent('requestfailed', { predicate: request => request.url().endsWith('/auth/v1/user') });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await outage;
+  await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
+  await page.unroute(authUser);
+  await page.route(authUser, (route) => route.fulfill({ status: 403, json: { error_code: 'session_not_found' } }));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByLabel('Username', { exact: true })).toBeVisible();
+  await expect(page.getByText('Your session ended. Sign in or create a new account.')).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).some(key => key.endsWith('-auth-token')))).toBe(false);
+  await page.reload();
+  await expect(page.getByLabel('Username', { exact: true })).toBeVisible();
+});
+
 test('a long workout title fits in the workout header on a compact phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 658 });
   const state = await installBackend(page);

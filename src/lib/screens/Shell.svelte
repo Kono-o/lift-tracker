@@ -17,7 +17,6 @@
   import Orb from './Orb.svelte';
   import Sheets from './shared/Sheets.svelte';
   import SyncSheet from './SyncSheet.svelte';
-  import UpdateSheets from './UpdateSheets.svelte';
   import Daylight from '$lib/ui/Daylight.svelte';
   import TabIcon from '$lib/ui/TabIcon.svelte';
   import Plan from './plan/Plan.svelte';
@@ -86,7 +85,6 @@
 {#if find}<Find onclose={() => find = false} />{/if}
 {#if sync}<SyncSheet onclose={() => sync = false} />{/if}
 <Sheets />
-<UpdateSheets />
 <Host />
 <style>
   .page { isolation:isolate; position:relative; overflow-x:clip; }

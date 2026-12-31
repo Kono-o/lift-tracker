@@ -2,8 +2,8 @@
 	"name": "lift-tracker",
 	"description": "Workout logging app with templates, timed exercises, stats, and Supabase sync",
 	"private": true,
-	"version": "1.0.18",
-	"androidVersionCode": 10019,
+	"version": "1.0.19",
+	"androidVersionCode": 10020,
 	"homepage": "https://lift-tracker-self.vercel.app",
 	"repository": {
 		"type": "git",

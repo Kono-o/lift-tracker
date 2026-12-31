@@ -9,13 +9,39 @@ export const AUTH_KEY = `sb-${new URL(PUBLIC_SUPABASE_URL).hostname.split('.')[0
  * run out and there is no connection to renew it. The auth client answers
  * "nobody" in that case, but only deletes this record on a real sign-out.
  */
-export function storedSession(now = Date.now()): { user: User; expired: boolean } | null {
+export function storedSession(now = Date.now()): { user: User; expired: boolean; accessToken: string | null } | null {
 	try {
 		const session = JSON.parse(localStorage.getItem(AUTH_KEY) ?? 'null');
 		if (typeof session?.user?.id !== 'string' || !session.refresh_token) return null;
 		// The auth client renews 90 seconds early.
-		return { user: session.user, expired: (session.expires_at ?? 0) * 1000 - now < 90_000 };
+		return {
+			user: session.user,
+			expired: (session.expires_at ?? 0) * 1000 - now < 90_000,
+			accessToken: typeof session.access_token === 'string' ? session.access_token : null
+		};
 	} catch { return null; }
+}
+
+/** Ask Auth whether this token's user and session still exist without refreshing it. */
+export async function isSessionRevoked(accessToken: string, signal: AbortSignal): Promise<boolean> {
+	try {
+		const response = await fetch(`${PUBLIC_SUPABASE_URL.replace(/\/$/, '')}/auth/v1/user`, {
+			headers: {
+				apikey: PUBLIC_SUPABASE_ANON_KEY,
+				Authorization: 'Bearer ' + accessToken,
+				'X-Supabase-Api-Version': '2024-01-01'
+			},
+			cache: 'no-store',
+			signal
+		});
+		if (response.ok) return false;
+		const { code, error_code } = await response.json();
+		const reason = error_code ?? code;
+		return reason === 'user_not_found' || reason === 'session_not_found';
+	} catch {
+		// A missing connection is inconclusive. Keep the offline session.
+		return false;
+	}
 }
 
 /**

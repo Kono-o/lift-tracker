@@ -1,21 +1,16 @@
-<script lang="ts" module>
-  import { FAMILIES, type Family } from './heat';
-  const NAMES = (Object.keys(FAMILIES) as Family[]).filter((name) => name !== 'silver');
-  /** The colour that belongs to someone's picture. */
-  export const familyOf = (id: string, seed: string | null = null): Family => NAMES[[...`${id}${seed ?? ''}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % NAMES.length];
-</script>
 <script lang="ts">
-  import { heat } from './heat';
-  /** A mirrored 5 by 5 pattern of dots made from the account, so everyone has a picture without uploading one. */
+  import { calm } from './heat';
+  import { faceUrl } from './identicon';
+  /** Everyone's own emblem of heat, made from the account, so nobody has to upload a picture. See identicon.ts. */
   let { id, seed = null, size = 48 }: { id: string; seed?: string | null; size?: number } = $props();
-  const cells = $derived.by(() => {
-    let hash = 2166136261;
-    for (const c of seed ? `${id}:${seed}` : id) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
-    const bits = Array.from({ length: 15 }, () => { hash = Math.imul(hash ^ (hash >>> 15), 2246822507) + 0x9e3779b9; return { on: ((hash >>> 16) & 1) === 1, warm: .3 + ((hash >>> 20) & 7) / 7 * .65 }; });
-    return bits.flatMap(({ on, warm }, i) => { const x = Math.floor(i / 5), y = i % 5; return on ? x === 2 ? [[2, y, warm]] : [[x, y, warm], [4 - x, y, warm]] : []; });
-  });
-  const family = $derived(familyOf(id, seed));
+  const src = $derived(faceUrl(id, seed, size > 60 ? 112 : 72));
+  /** A new one turns into place. */
+  let first = true;
+  const turn = (node: HTMLElement) => { void src; if (first) { first = false; return; } if (!calm()) node.animate([{ transform: 'rotate(-70deg) scale(.72)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, easing: 'cubic-bezier(.2, .9, .2, 1)' }); };
 </script>
-<svg width={size} height={size} viewBox="-1.4 -1.4 7.8 7.8" aria-hidden="true" style:background={heat(.13, family)}>{#each cells as [x, y, warm]}<circle cx={x + .5} cy={y + .5} r=".45" fill={heat(warm, family)} />{/each}</svg>
-<style>svg { border-radius: 50%; }</style>
-
+<span class="face" style:width={`${size}px`} style:height={`${size}px`} aria-hidden="true"><img {src} width={size} height={size} alt="" draggable="false" {@attach turn} /></span>
+<style>
+  .face { flex: none; display: block; border-radius: 50%; overflow: hidden; position: relative; background: #000; } img { display: block; width: 100%; height: 100%; }
+  /* Light catches the upper edge, as on glass. */
+  .face::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 1px rgb(255 255 255 / .28), inset 0 0 0 1px rgb(255 255 255 / .08); }
+</style>

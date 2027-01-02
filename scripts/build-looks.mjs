@@ -33,3 +33,9 @@ for (const [name, [edge, low, full, bright, foot]] of Object.entries(DAY)) {
 	const at = ramp(.052, [[0, '#000000'], [.1, edge], [.27, low], [.44, full], [.68, bright], [.98, foot]]);
 	draw(`day-${name}`, 120, 190, (u, v) => at((v - .36 - .11 * Math.cos((u - .42) * 3.1) * -1 - .11 + .02 * Math.sin(u * 7)) / .64));
 }
+/** Film grain that lies over every light: dark specks only, so black stays black and light gets a tooth. Shown at two pixels for one. */
+{
+	const S = 160, data = Buffer.alloc(S * S * 2), bell = () => (random() + random() + random() + random()) / 2 - 1;
+	for (let i = 0; i < S * S; i++) { const n = bell(); data[i * 2] = 0; data[i * 2 + 1] = Math.min(255, Math.max(0, n) * 135); }
+	execFileSync('convert', ['-size', `${S}x${S}`, '-depth', '8', 'graya:-', '-define', 'webp:lossless=true', '-define', 'webp:method=6', `${out}/grain.webp`], { input: data });
+}

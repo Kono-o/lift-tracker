@@ -89,7 +89,7 @@
       </div>
     {/if}
     <div class="row between"><p class="small">{results.length} exercises{kit ? ' for your equipment' : ''}</p>{#if gym.length}<button type="button" class="link small" onclick={() => anywhere = !anywhere}>{anywhere ? 'Only my equipment' : 'Any equipment'}</button>{/if}</div>
-    <ul class="list results">{#each results.slice(0, shown) as v (v.id)}<Item title={v.name} sub={alias(v) + about(v)} value={planned.has(trackKey(v.key)) ? 'Added' : stars.has(v.key) ? 'Saved' : ''} onclick={() => show(v)} />
+    <ul class="list results">{#each results.slice(0, shown) as v (v.id)}<Item title={v.name} sub={alias(v) + about(v)} onclick={() => show(v)}>{#snippet end()}{#if planned.has(trackKey(v.key))}<span class="has"><Glyph name="check" size={17} /><span class="sr">Added</span></span>{:else if stars.has(v.key)}<span class="has"><Glyph name="star" size={17} /><span class="sr">Saved</span></span>{/if}{/snippet}</Item>
       {:else}<li class="item">{saved && !favorites.length ? 'Star an exercise to save it here.' : 'Nothing matches.'}</li>{/each}</ul>
     {#if results.length > shown}<button type="button" class="btn wide" onclick={() => shown += 60}>Show more</button>{/if}
     {#if query.trim()}{@render none?.(query.trim())}{/if}

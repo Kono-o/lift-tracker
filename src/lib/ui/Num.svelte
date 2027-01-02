@@ -48,6 +48,6 @@
   .hold:global([data-scrubbing]) { transform: scale(1.06); }
   .num-field:focus-within { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .8); }
   /* With a dial under it, the number is what the page is about. */
-  .dial { gap: 2px; } .dial .num-field { background: none; box-shadow: none; height: 84px; padding: 0 18px; } .dial .hold input { font-size: 5.5rem; font-weight: 330; letter-spacing: -.065em; line-height: 1; field-sizing: content; width: auto; min-width: 1.2em; max-width: 100%; flex: none; }
+  .dial { gap: 2px; } .dial .num-field { background: none; box-shadow: none; height: 84px; padding: 0 18px; } .dial .hold input { font-size: 4.95rem; font-stretch: 125%; font-weight: 360; letter-spacing: -.012em; line-height: 1; field-sizing: content; width: auto; min-width: 1.2em; max-width: 100%; flex: none; }
   .dial button { width: 46px; height: 46px; background: rgb(0 0 0 / .26); } .dial small { font-size: 1.15rem; font-weight: 520; align-self: flex-end; padding: 0 0 15px 5px; pointer-events: none; }
 </style>

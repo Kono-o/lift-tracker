@@ -32,7 +32,7 @@
 <style>
   .bar { display: flex; align-items: stretch; height: 72px; border-radius: 36px; background: #151517; overflow: hidden; }
   .end, i { flex: none; width: 76px; display: grid; place-items: center; text-align: center; font-size: 1.14rem; font-weight: 540; text-decoration: none; color: #fff; transition: opacity .2s, transform .25s var(--spring); } .end:active:not(:disabled) { transform: scale(.86); }
-  .go { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 1.34rem; font-weight: 560; letter-spacing: -.03em; text-align: center; line-height: 1.1; text-decoration: none; transition: transform .25s var(--spring), opacity .2s; } .go:active:not(:disabled) { transform: scale(.96); } .go span { font-weight: 450; opacity: .62; }
+  .go { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 1.24rem; font-stretch: 118%; font-weight: 470; letter-spacing: -.035em; text-align: center; line-height: 1.1; text-decoration: none; transition: transform .25s var(--spring), opacity .2s; } .go:active:not(:disabled) { transform: scale(.96); } .go span { font-weight: 400; opacity: .62; }
   .bar:has(.go:active:not(:disabled)) { background: #222226; } :is(.go, .end):focus-visible { outline-offset: -6px; border-radius: 30px; }
   @media (min-width: 900px) { .bar { background: #232327; } }
   @media (hover: hover) { .bar:has(.go:hover:not(:disabled)) { background: #2a2a2e; } }

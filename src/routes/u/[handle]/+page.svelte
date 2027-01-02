@@ -17,7 +17,7 @@
 </svelte:head>
 <main>
 	<a class="brand" href="/"><Logo size={26} />Lift Tracker</a>
-	<section class="field"><Glow family="ember" />
+	<section class="field"><Glow live family="ember" />
 		<div class="row who"><Avatar id={profile.username} size={52} /><h1>@{profile.username}</h1></div>
 		<Face figure h="h2" name={`${profile.sessions.toLocaleString('en-US')} ${profile.sessions === 1 ? 'workout' : 'workouts'}`} stats={[{ value: profile.sets.toLocaleString('en-US'), label: 'Sets' }, { value: profile.minutes.toLocaleString('en-US'), label: 'Minutes' }]} />
 	</section>
@@ -26,5 +26,5 @@
 <style>
 	main { max-width: 560px; margin: auto; padding: calc(var(--safe-t) + 28px) 18px 40px; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 26px; }
 	.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 540; } .field { min-height: 440px; display: flex; flex-direction: column; border-radius: 38px; }
-	h1 { font-size: 1.5rem; font-weight: 520; letter-spacing: -.03em; overflow-wrap: anywhere; } .who { gap: 14px; padding: 24px 26px 0; }
+	h1 { font-size: 1.4rem; font-stretch: 125%; font-weight: 430; letter-spacing: -.028em; overflow-wrap: anywhere; } .who { gap: 14px; padding: 24px 26px 0; }
 </style>

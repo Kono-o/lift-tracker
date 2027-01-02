@@ -61,6 +61,6 @@
   {#if calendar}<Sheet title="Calendar" onclose={() => calendar = false}><Month selected={date} onpick={(day) => { go(day); calendar = false; }} /></Sheet>{/if}
 {/if}
 <style>
-  .back { min-height: 42px; background: rgb(0 0 0 / .34); } .two { display: flex; flex-direction: column; gap: 8px; } .state { display: flex; align-items: baseline; gap: 10px; font-size: 2.9rem; font-weight: 350; letter-spacing: -.055em; line-height: 1; } .state span { font-size: 1.05rem; font-weight: 560; letter-spacing: -.02em; }
+  .back { min-height: 42px; background: rgb(0 0 0 / .34); } .two { display: flex; flex-direction: column; gap: 8px; } .state { display: flex; align-items: baseline; gap: 10px; font-size: 2.61rem; font-stretch: 125%; font-weight: 360; letter-spacing: -.012em; line-height: 1; } .state span { font-size: 1.05rem; font-weight: 560; letter-spacing: -.02em; }
   @media (min-width: 1000px) { .two { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 24px; align-items: start; padding-top: 4px; } }
 </style>

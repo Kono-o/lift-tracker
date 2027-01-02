@@ -15,6 +15,7 @@
   import Glow from '$lib/ui/Glow.svelte';
   import Empty from '$lib/ui/Empty.svelte';
   import { warmSounds } from '$lib/sounds';
+  import { pulse } from '$lib/ui/alive';
   import { calm } from '$lib/ui/heat';
   import { ignite } from '$lib/ui/ignite';
   import Item from '$lib/ui/Item.svelte';
@@ -102,6 +103,9 @@
   const rested = $derived.by(() => { const ex = template?.exercises.find((row) => row.id === app.activeRestExerciseId), i = app.activeRestSetIndex; return ex && app.detailed && ex.exercise_type !== 'time' && i != null ? { ex, i, rir: detail.sets[setKey(ex.id, i)]?.rir ?? null } : null; });
   const LEFT = [[4, 'Easy', '4 or more left'], [3, '3 left', '3 left'], [2, '2 left', '2 left'], [1, '1 left', '1 left'], [0, 'Limit', '0 left']] as const;
   const range = (ex: Exercise) => ex.exercise_type === 'time' ? timer(ex.target_minutes * 60 + ex.target_seconds) : `${ex.target_reps}${ex.target_reps_max ? `–${ex.target_reps_max}` : ''}`;
+  /** Every logged set sends a ring through the light. */
+  let logged = untrack(() => app.setCounts.done);
+  $effect(() => { const n = app.setCounts.done; if (n > logged) pulse(1.1); logged = n; });
   let below = $state<HTMLElement[]>([]);
   const toSets = (n: number) => below[n]?.scrollIntoView({ block: 'center', behavior: calm() ? 'instant' : 'smooth' });
   async function finish(e?: MouseEvent) {
@@ -118,7 +122,7 @@
 </script>
 <div class="session" class:counting={clockUp}>
 <header class="sky tall top">
-  <Glow family={app.activeRestExerciseId ? 'jade' : 'ember'} warm={app.activeRestExerciseId ? .9 : .7 + .3 * (app.setCounts.total ? app.setCounts.done / app.setCounts.total : 0)} />
+  <Glow live family={app.activeRestExerciseId ? 'jade' : 'ember'} warm={app.activeRestExerciseId ? .9 : .7 + .3 * (app.setCounts.total ? app.setCounts.done / app.setCounts.total : 0)} />
   <div class="sky-top"><div class="grow"><h1>{nice(template?.name) || 'Workout'} <small class="num">{timer(app.workoutDuration)}</small></h1></div>
     <button type="button" class="btn done" disabled={app.finishSyncPending} onclick={finish}>Finish</button>
     <button type="button" class="round" aria-label="Workout menu" onclick={() => menu = true}><Glyph name="more" size={24} /></button></div>
@@ -196,14 +200,14 @@
   .lift, .none { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0; } .none { padding: 0 10px; }
   .lift { display: flex; flex-direction: column; scroll-margin: 120px 0 190px; }
   .front { position: relative; height: calc(var(--sky) - 84px); display: flex; flex-direction: column; justify-content: flex-end; gap: clamp(8px, 2.2svh, 22px); padding: 0 0 12px; transition: opacity .35s; } .counting .front { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
-  .stats { position: absolute; right: 26px; top: 12px; display: grid; gap: clamp(8px, 1.9svh, 20px); text-align: right; } .stats > * { display: flex; flex-direction: column; align-items: flex-end; text-align: right; } dd { font-size: clamp(1.9rem, 4.3svh, 2.5rem); font-weight: 350; letter-spacing: -.05em; line-height: 1; } dt { margin-top: 2px; font-size: .9rem; line-height: 1.25; opacity: .86; } .side { max-width: 10em; text-wrap: balance; font-size: .9rem; font-weight: 500; letter-spacing: -.01em; line-height: 1.25; opacity: .86; }
+  .stats { position: absolute; right: 26px; top: 12px; display: grid; gap: clamp(8px, 1.9svh, 20px); text-align: right; } .stats > * { display: flex; flex-direction: column; align-items: flex-end; text-align: right; } dd { font-size: clamp(1.71rem, 3.87svh, 2.25rem); font-stretch: 125%; font-weight: 360; letter-spacing: -.012em; line-height: 1; } dt { margin-top: 2px; font-size: .9rem; line-height: 1.25; opacity: .86; } .side { max-width: 10em; text-wrap: balance; font-size: .9rem; font-weight: 500; letter-spacing: -.01em; line-height: 1.25; opacity: .86; }
   .head { padding: 0 28px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; transition: opacity .2s; } .head:active { opacity: .7; }
-  .name { max-width: 7.6em; font-size: clamp(2.2rem, 10.8vw, 2.95rem); line-height: .98; font-weight: 560; letter-spacing: -.05em; overflow-wrap: anywhere; text-wrap: balance; } .long { font-size: clamp(1.8rem, 8.4vw, 2.3rem); max-width: 8.6em; } .goal { margin-top: 7px; font-weight: 500; line-height: 1.3; } .tags { gap: 6px; margin-top: 3px; } .tags .tag { background: rgb(0 0 0 / .3); }
+  .name { max-width: 7.6em; font-size: clamp(1.98rem, 9.72vw, 2.66rem); font-stretch: 125%; line-height: .98; font-weight: 430; letter-spacing: -.032em; overflow-wrap: anywhere; text-wrap: balance; } .long { font-size: clamp(1.62rem, 7.56vw, 2.07rem); font-stretch: 125%; max-width: 8.6em; } .goal { margin-top: 7px; font-weight: 500; line-height: 1.3; } .tags { gap: 6px; margin-top: 3px; } .tags .tag { background: rgb(0 0 0 / .3); }
   .details { display: flex; align-items: center; gap: 2px; min-height: 24px; font-weight: 580; }
   .rest { display: flex; flex-direction: column; gap: 12px; padding: 62px 28px 4px; }
   .bubbles { display: flex; flex-wrap: wrap; gap: 8px; }
   .set-bubble { position: relative; flex: 1 1 64px; max-width: 170px; height: 66px; min-width: 58px; border-radius: 22px; background: #151517; transition: background-color .3s, color .3s; }
-  .set-bubble button { width: 100%; height: 100%; border-radius: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 420; font-size: 1.7rem; letter-spacing: -.05em; line-height: 1; transition: transform .25s var(--spring); } .set-bubble button:active { transform: scale(.88); } .set-bubble button:disabled { opacity: .5; }
+  .set-bubble button { width: 100%; height: 100%; border-radius: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 360; font-size: 1.58rem; font-stretch: 125%; letter-spacing: -.012em; line-height: 1; transition: transform .25s var(--spring); } .set-bubble button:active { transform: scale(.88); } .set-bubble button:disabled { opacity: .5; }
   .set-bubble.next { box-shadow: inset 0 0 0 1.5px var(--now); } .set-bubble.next button { opacity: 1; }
   .set-bubble--logged { background: #fff; color: #000; animation: load .45s var(--spring); } @keyframes load { from { transform: scale(.8); } } .set-bubble--logged.short { background: #b9b9bf; }
   .tiny { font-size: .78rem; font-weight: 520; letter-spacing: 0; opacity: .66; }
@@ -211,10 +215,10 @@
   .taken { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; width: 100%; border-top: var(--line); font-weight: 540; } .taken > :global(svg) { color: var(--soft); } .to { min-width: 0; margin-left: auto; font-weight: 450; color: var(--soft); } .taken:disabled { opacity: .5; }
   .why { padding: 0 var(--side); } .last { padding: 6px 0; }
   @media (min-width: 900px) {
-    .session { gap: 14px; --sky: 320px; } .top { min-height: 320px !important; } .tally { display: block; margin: auto 34px 30px; font-size: 1.1rem; font-weight: 500; } .map { margin: 14px 34px 0; } h1 { font-size: 1.6rem !important; } .counting .tally { visibility: hidden; }
+    .session { gap: 14px; --sky: 320px; } .top { min-height: 320px !important; } .tally { display: block; margin: auto 34px 30px; font-size: 1.1rem; font-weight: 500; } .map { margin: 14px 34px 0; } h1 { font-size: 1.49rem !important; font-stretch: 125%; } .counting .tally { visibility: hidden; }
     .lifts { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); overflow: visible; gap: 12px; align-items: start; } .none { grid-column: 1 / -1; padding: 0; }
     .lift { padding: 20px 22px 12px; border-radius: 30px; background: #0f0f11; transition: background-color .3s; } .lift.now { background: #19191c; }
-    .front { height: auto; gap: 8px; padding: 0; opacity: 1 !important; visibility: visible !important; } .stats { display: none; } .head { padding: 0; } .name, .long { font-size: 1.7rem; max-width: none; }
+    .front { height: auto; gap: 8px; padding: 0; opacity: 1 !important; visibility: visible !important; } .stats { display: none; } .head { padding: 0; } .name, .long { font-size: 1.58rem; font-stretch: 125%; max-width: none; }
     .rest { padding: 6px 0 0; } .set-bubble { background: #232327; } .set-bubble--logged { background: #fff; } .set-bubble--logged.short { background: #b9b9bf; }
     .words { position: static; } .left { order: 0; justify-content: center; gap: 34px; }
   }

@@ -6,6 +6,13 @@ All notable changes to Lift Tracker are documented here.
 
 No database change is needed.
 
+- **New type.** Wide, light names and numbers, quiet text.
+- **The light moves.** The colour on top of a page drifts like warm air while you are there, a touch or a logged set sends a ring through it, and it rests when you do. Fine film grain over every colour.
+- **Your picture is your own emblem now**, a folded pattern of heat made from your account. It is also on your public profile and in the picture for links.
+- History opens with every day of the past months as points of light, and lists workouts by date with what you lifted.
+- Lifts opens with the lift that came furthest, and every lift shows its curve.
+- The schedule is a line of days, each workout lit in its own colour. Routines are cards.
+- Pages open with a single short movement: names spread out, needles run to their value, the week is dealt like cards.
 - **Pages are instruments now.** Recovery, the routine check, habits and every muscle open with a dial. Muscles and the year in review open as a flower of petals. Body weight and the max of a lift stand on a round scale with your goal and best on it.
 - Progress is a stack of colour cards on a phone.
 - The week in Plan is a row of glowing cards with the first lifts of each day. Every workout keeps its own colour.

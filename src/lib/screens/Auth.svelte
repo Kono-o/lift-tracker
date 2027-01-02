@@ -39,7 +39,7 @@
 <svelte:head><title>{joining ? 'Create an account' : 'Sign in'} · Lift Tracker</title></svelte:head>
 <main>
   <section class="field art" aria-label="Lift Tracker">
-    {#key failed}<div class="flare" class:failed={failed > 0}><Glow {warm} family={failed && app.authError ? 'orchid' : 'ember'} /></div>{/key}
+    {#key failed}<div class="flare" class:failed={failed > 0}><Glow live {warm} family={failed && app.authError ? 'orchid' : 'ember'} /></div>{/key}
     <div class="brand"><Logo size={24} /><b>Lift Tracker</b></div>
     <Athlete who="press" /><div class="say" class:long={name.length > 9} class:longer={name.length > 15}><p>{name ? `@${name}` : 'Lift, log, repeat.'}</p></div>
   </section>
@@ -76,8 +76,8 @@
   main { min-height: 100dvh; display: flex; flex-direction: column; gap: 4px; padding: 0 0 calc(var(--safe-b) + 24px); max-width: 540px; margin: 0 auto; }
   .art { flex: 1 1 200px; min-height: 210px; max-height: 430px; display: flex; flex-direction: column; justify-content: space-between; padding: calc(var(--safe-t) + 16px) 28px 22px; border-radius: 0 0 38px 38px; --at: 40% 12%; }
   .flare { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; isolation: isolate; } .failed { animation: shake .45s var(--out); } @keyframes shake { 0% { transform: translateX(-14px); } 40% { transform: translateX(9px); } 75% { transform: translateX(-4px); } }
-  .brand { display: flex; align-items: center; gap: 10px; } .brand b { font-weight: 560; } .brand, .say { position: relative; z-index: 1; } .say p { font-size: 2.5rem; line-height: 1; font-weight: 560; letter-spacing: -.05em; overflow-wrap: anywhere; } .long p { font-size: 1.9rem; } .longer p { font-size: 1.35rem; }
-  .side { padding: 0 28px; display: flex; flex-direction: column; gap: 14px; } h1 { font-size: 1.7rem; }
+  .brand { display: flex; align-items: center; gap: 10px; } .brand b { font-weight: 560; } .brand, .say { position: relative; z-index: 1; } .say p { font-size: 2.25rem; font-stretch: 125%; line-height: 1; font-weight: 430; letter-spacing: -.032em; overflow-wrap: anywhere; } .long p { font-size: 1.77rem; font-stretch: 125%; } .longer p { font-size: 1.35rem; }
+  .side { padding: 0 28px; display: flex; flex-direction: column; gap: 14px; } h1 { font-size: 1.58rem; font-stretch: 125%; }
   .modes { padding: 0; }
   form { display: flex; flex-direction: column; gap: 14px; } form > div { min-width: 0; } label { display: block; font-weight: 520; margin-bottom: 7px; }
   .in { position: relative; } .in input { min-height: 54px; } .in i { position: absolute; left: 17px; top: 0; line-height: 53px; font-style: normal; color: var(--faint); } .in i + input { padding-left: 37px; } .in .secret { padding-right: 56px; }
@@ -87,8 +87,8 @@
   .else { display: flex; justify-content: center; gap: 26px; }
   @media (min-width: 900px) {
     main { max-width: none; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); padding: 16px; gap: 0; } .art { max-height: none; height: calc(100dvh - 32px); padding: 30px 38px 34px; border-radius: 38px; justify-content: flex-start; gap: 18px; }
-    .say { margin-top: auto; } .say p { font-size: clamp(3rem, 5.4vw, 5.4rem); } .long p { font-size: 3.4rem; } .longer p { font-size: 2.2rem; }
-    .side { align-self: center; justify-self: center; width: min(400px, 100% - 60px); gap: 16px; padding: 0; } h1 { font-size: 2.4rem; } .modes > :first-child { margin-left: 0; }
+    .say { margin-top: auto; } .say p { font-size: clamp(2.7rem, 4.86vw, 4.86rem); font-stretch: 125%; } .long p { font-size: 3.06rem; font-stretch: 125%; } .longer p { font-size: 1.98rem; font-stretch: 125%; }
+    .side { align-self: center; justify-self: center; width: min(400px, 100% - 60px); gap: 16px; padding: 0; } h1 { font-size: 2.16rem; font-stretch: 125%; } .modes > :first-child { margin-left: 0; }
   }
   @media (min-width: 900px) and (max-height: 620px) { .art { height: auto; } }
 </style>

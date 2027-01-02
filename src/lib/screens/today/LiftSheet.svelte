@@ -113,7 +113,7 @@
         <div><dt>Sessions</dt><dd>{history.length}</dd></div></dl>
       <a class="btn wide" href={to('progress', 'lift', identityOf(exercise))} onclick={close}>Everything about this lift</a>
       {#if all.repMax.length > 1}<Section title="Rep records"><div class="tiles reps">{#each all.repMax.slice(0, 10) as row}<div><p class="label">{row.reps} {row.reps === 1 ? 'rep' : 'reps'}</p><p class="value">{show(row.kg)}</p></div>{/each}</div></Section>{/if}
-      <Section title="Sessions"><ul class="list">{#each [...history].reverse().slice(0, 30) as session, i (i)}<li class="item top"><span class="small" style="width:72px;flex:none">{dateShort(session.date)}</span><span class="grow num">{session.sets.map((set) => `${set.kind === 'warmup' ? 'w ' : ''}${describe(set)}${set.rir != null ? ` @${set.rir}` : ''}${set.prs.length ? ' ★' : ''}`).join(', ')}{#if session.note}<span class="small">{session.note}</span>{/if}</span></li>{/each}</ul>
+      <Section title="Sessions"><ul class="list">{#each [...history].reverse().slice(0, 30) as session, i (i)}<li class="item top"><span class="small" style="width:58px;flex:none">{dateShort(session.date).replace(/,? ?\d{4}$/, '')}</span><span class="grow num">{session.sets.map((set) => `${set.kind === 'warmup' ? 'w ' : ''}${describe(set)}${set.rir != null ? ` @${set.rir}` : ''}${set.prs.length ? ' ★' : ''}`).join(', ')}{#if session.note}<span class="small">{session.note}</span>{/if}</span></li>{/each}</ul>
         <p class="small">w is a warm-up, @ is reps left, ★ is a record.</p></Section>
     {:else}<p>Finish a session with this exercise to see its progress and records.</p>{/if}
   {:else if tab === 'Loading'}

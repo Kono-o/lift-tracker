@@ -39,14 +39,14 @@
     <section data-part={key} aria-labelledby={`part-${key}`}><div><h2 id={`part-${key}`}>{name}</h2><p class="small">{about}</p></div><div class="body stack"><Part /></div></section>{/each}</div>
 </div>
 <style>
-  header { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; } header h1 { font-size: 1.62rem; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; } header h1 { font-size: 1.51rem; font-stretch: 125%; }
   nav { position: sticky; top: var(--safe-t); z-index: 5; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 10px 14px; background: linear-gradient(#000 78%, transparent); } nav::-webkit-scrollbar { display: none; }
   nav button { position: relative; flex: none; display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 12px; font-size: 1.1rem; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; color: var(--soft); transition: color .25s, background-color .25s; } nav button[aria-current] { color: #fff; font-weight: 600; } nav button > :global(svg) { display: none; }
   .parts { display: flex; flex-direction: column; gap: 38px; padding: 8px var(--side) 0; }
-  [data-part] { display: flex; flex-direction: column; gap: 10px; scroll-margin-top: calc(var(--safe-t) + 74px); min-width: 0; } [data-part] > div > h2 { font-size: 1.75rem; font-weight: 560; letter-spacing: -.045em; line-height: 1.1; margin-bottom: 3px; }
+  [data-part] { display: flex; flex-direction: column; gap: 10px; scroll-margin-top: calc(var(--safe-t) + 74px); min-width: 0; } [data-part] > div > h2 { font-size: 1.63rem; font-stretch: 125%; font-weight: 430; letter-spacing: -.028em; line-height: 1.1; margin-bottom: 3px; }
   .body { gap: 20px; } .body :global(:is(.cols, .cols.half)) { display: flex; flex-direction: column; align-items: stretch; gap: 20px; } .body :global(.stack.loose) { gap: 20px; } .body :global(section h2) { font-size: 1.06rem; font-weight: 560; letter-spacing: -.01em; } .body :global(section.stack) { gap: 8px; }
   @media (min-width: 900px) {
-    header { margin-bottom: 14px; } header h1 { font-size: 2.7rem; }
+    header { margin-bottom: 14px; } header h1 { font-size: 2.43rem; font-stretch: 125%; }
     .page { display: grid; grid-template-columns: 210px minmax(0, 640px); gap: 0 clamp(50px, 9vw, 130px); align-items: start; }
     nav { top: 124px; flex-direction: column; margin: 0 0 0 -15px; padding: 0; background: none; } nav button { min-height: 44px; } nav button > :global(svg) { display: block; }  nav button:hover { color: #fff; }
     .parts { gap: 56px; padding: 0 0 30vh; } [data-part] { scroll-margin-top: 124px; }

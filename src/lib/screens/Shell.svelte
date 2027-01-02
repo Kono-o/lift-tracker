@@ -6,6 +6,7 @@
   import { logKey } from '$lib/training/analytics';
   import Avatar from '$lib/ui/Avatar.svelte';
   import Glyph from '$lib/ui/Glyph.svelte';
+  import { pulse } from '$lib/ui/alive';
   import { calm } from '$lib/ui/heat';
   import Host from '$lib/ui/Host.svelte';
   import Item from '$lib/ui/Item.svelte';
@@ -61,7 +62,7 @@
   $effect(() => { void nav.tab; const el = tabs?.querySelector<HTMLElement>('[aria-current]'); if (el) mark = { x: el.offsetLeft, w: el.offsetWidth }; });
   /** Someone with music on sees that the rest is over. */
   let flash = $state(false), seen = app.restsEnded;
-  $effect(() => { const n = app.restsEnded; if (n !== seen) { seen = n; if (app.preferences.rest_flash) flash = true; } });
+  $effect(() => { const n = app.restsEnded; if (n !== seen) { seen = n; pulse(1.3); if (app.preferences.rest_flash) flash = true; } });
   const seek = (e: KeyboardEvent) => {
     if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !(e.target as Element).closest('input, textarea, select, dialog'))) { e.preventDefault(); base.finding = true; }
   };
@@ -128,7 +129,7 @@
 {#if flash}{#key app.restsEnded}<div class="flash" aria-hidden="true" onanimationend={() => flash = false}></div>{/key}{/if}
 <style>
   .page { padding-top: var(--safe-t); overflow-x: clip; }
-  main { padding: 0 10px calc(var(--foot) + 14px); gap: 8px; } .time { font-size: 1.7rem; font-weight: 380; letter-spacing: -.05em; }
+  main { padding: 0 10px calc(var(--foot) + 14px); gap: 8px; } .time { font-size: 1.58rem; font-stretch: 125%; font-weight: 360; letter-spacing: -.012em; }
   .flash { position: fixed; inset: 0; z-index: 40; pointer-events: none; background: #fff; opacity: 0; animation: flash .5s ease-out 3; } @keyframes flash { from { opacity: .9; } to { opacity: 0; } }
   /* One slow fade instead of blinking. */
   @media (prefers-reduced-motion: reduce) { .flash { animation: flash 1.6s ease-out 1 !important; } }

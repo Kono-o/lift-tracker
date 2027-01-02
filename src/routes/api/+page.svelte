@@ -159,9 +159,9 @@
 <style>
   main { max-width: 1240px; margin: auto; padding: calc(var(--safe-t) + 22px) 18px 90px; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 540; }
-  header { padding: 34px 0 20px; max-width: 46rem; } h1 { font-size: clamp(2.6rem, 9vw, 4.4rem); font-weight: 560; letter-spacing: -.055em; line-height: 1; } header p { margin-top: 12px; font-size: 1.1rem; color: var(--soft); }
+  header { padding: 34px 0 20px; max-width: 46rem; } h1 { font-size: clamp(2.34rem, 8.1vw, 3.96rem); font-stretch: 125%; font-weight: 430; letter-spacing: -.032em; line-height: 1; } header p { margin-top: 12px; font-size: 1.1rem; color: var(--soft); }
   article { min-width: 0; max-width: 820px; }
-  h2 { font-size: 1.6rem; font-weight: 580; letter-spacing: -.035em; margin-top: 40px; scroll-margin-top: 24px; } h3 { margin-top: 30px; }
+  h2 { font-size: 1.49rem; font-stretch: 125%; font-weight: 430; letter-spacing: -.028em; margin-top: 40px; scroll-margin-top: 24px; } h3 { margin-top: 30px; }
   nav { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; padding-bottom: 20px; } nav a { flex: none; color: var(--soft); text-decoration: none; min-height: 40px; display: flex; align-items: center; transition: color .2s; } nav a:hover { color: #fff; }
   .steps li > span { flex: 1; }
   .steps input { margin-top: 10px; }

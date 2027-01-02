@@ -26,7 +26,7 @@
       </svelte:element>{/each}
     {#if middle !== ''}<text x="200" y="212" class="mid">{middle}</text>{/if}
   </svg>
-  {#if title || text}<div class="say">{#if title}<h2>{title}</h2>{/if}{#if text}<p>{text}</p>{/if}</div>{/if}
+  {#if title || text}<div class="say">{#if title}<h2 class="opens">{title}</h2>{/if}{#if text}<p>{text}</p>{/if}</div>{/if}
 </div>{/snippet}
 {#if stage.mine}<Stand host={stage.host}>{@render body()}</Stand>{:else}<section class="field"><Glow family={heat} look="dark" />{@render body()}</section>{/if}
 <style>
@@ -35,6 +35,6 @@
   /* The flower opens as one layer. Petals that move on their own have to be drawn again for every frame. */
   svg { animation: open .5s var(--out) backwards; } @keyframes open { from { transform: scale(.88) rotate(-7deg); opacity: 0; } }
   text { fill: #fff; text-anchor: middle; font-weight: 540; letter-spacing: -.01em; } .n { font-size: 21px; font-weight: 520; letter-spacing: -.04em; } .ink text { fill: #160400; } .mid { font-size: 42px; font-weight: 350; letter-spacing: -.05em; }
-  .say { padding: 0 18px; } h2 { font-size: 1.7rem; font-weight: 560; letter-spacing: -.045em; line-height: 1.05; } p { margin-top: 5px; font-size: 1.02rem; font-weight: 500; line-height: 1.3; }
-  @media (min-width: 900px) { .flower { flex-direction: row; align-items: flex-end; padding: 0 34px 30px; } svg { order: 2; margin: -34px 40px 0 auto; width: 440px; } .say { padding: 0; max-width: 30rem; } h2 { font-size: 2.9rem; } }
+  .say { padding: 0 18px; } h2 { font-size: 1.58rem; font-stretch: 125%; font-weight: 430; letter-spacing: -.028em; line-height: 1.05; } p { margin-top: 5px; font-size: 1.02rem; font-weight: 500; line-height: 1.3; }
+  @media (min-width: 900px) { .flower { flex-direction: row; align-items: flex-end; padding: 0 34px 30px; } svg { order: 2; margin: -34px 40px 0 auto; width: 440px; } .say { padding: 0; max-width: 30rem; } h2 { font-size: 2.61rem; font-stretch: 125%; } }
 </style>

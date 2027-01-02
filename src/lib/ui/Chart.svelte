@@ -149,7 +149,7 @@
   figure { min-width: 0; } figcaption { font-weight: 600; } .plot { position: relative; } .plot svg { position: relative; display: block; }
   svg { overflow: visible; }
   svg[tabindex] { border-radius: 8px; }
-  text { font: 500 11.5px var(--sans); fill: #fff; opacity: .6; font-variant-numeric: tabular-nums; }
+  text { font: 500 11.5px var(--sans); fill: #fff; opacity: .6; }
   .read { color: var(--soft); min-height: 1.4em; }
   .line { stroke-dasharray: 1; animation: draw 1.1s var(--out); } @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   .legend { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding-right: 10px; } .legend::after { content: ''; position: absolute; inset: -4px 0; }

@@ -43,6 +43,8 @@ export function heatRgb(v: number, family: Family = 'ember'): Rgb {
 export const heat = (v: number, family: Family = 'ember', alpha = 1) => { const [r, g, b] = heatRgb(v, family); return alpha === 1 ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${alpha})`; };
 /** Colours for things that are different, not more or less. Each is the clearest step of its family. */
 export const SERIES = ['#4497ff', '#ff8a2a', '#3fcaa8', '#f2639f', '#a39fff'];
+/** The light of each workout of a routine, in order: its picture in looks/day-*.webp, and the clearest colour of it. */
+export const LIGHTS = [['hot', '#ff3b2e'], ['pink', '#c935f2'], ['gold', '#ffa82e'], ['sea', '#12a6e6']] as const;
 /** What each chart of the coach is about. */
 export const FAMILY_OF: Record<string, Family> = { strength: 'cobalt', records: 'cobalt', dose: 'cobalt', intensity: 'ember', volume: 'ember', muscles: 'ember', load: 'ember', effort: 'ember', reps: 'ember', rest: 'ember', monotony: 'ember', sessions: 'ember', plan: 'iris', calendar: 'ember', times: 'ember', adherence: 'iris', discipline: 'iris', punctuality: 'iris', steps: 'ember', active: 'ember', sleep: 'jade', bedtimes: 'jade', sleep_debt: 'jade', heart: 'orchid', readiness: 'jade', feeling: 'jade', mark: 'jade', weight: 'orchid', body: 'orchid', phone: 'iris' };
 export const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

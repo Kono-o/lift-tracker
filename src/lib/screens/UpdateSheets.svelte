@@ -45,7 +45,7 @@
   <button type="button" class="pill" onclick={() => updates.open = true}><i style:--done={`${updates.progress * 360}deg`}></i>{stage === 'ready' ? `Version ${found.version} is ready` : `Fetching ${found.version}, ${percent}%`}</button>
 {/if}
 <style>
-  .art { height: 148px; display: flex; align-items: flex-end; padding: 20px 24px; flex: none; } .art p { font-size: 3.9rem; font-weight: 350; letter-spacing: -.06em; line-height: .9; }
+  .art { height: 148px; display: flex; align-items: flex-end; padding: 20px 24px; flex: none; } .art p { font-size: 3.51rem; font-stretch: 125%; font-weight: 360; letter-spacing: -.012em; line-height: .9; }
   .notes { line-height: 1.5; color: rgb(255 255 255 / .8); } .notes :global(:is(ul, ol)) { display: grid; gap: 7px; } .notes :global(li) { padding-left: 16px; position: relative; } .notes :global(li::before) { content: ''; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: #fff; opacity: .5; }
   .notes :global(:is(h1, h2, h3, h4)) { font-size: 1.05rem; font-weight: 560; letter-spacing: -.01em; margin: 18px 0 8px; color: #fff; } .notes :global(:first-child) { margin-top: 0; } .notes :global(strong) { color: #fff; font-weight: 560; } .notes :global(p + *) { margin-top: 8px; } .plain { white-space: pre-line; }
   .bar { height: 6px; border-radius: 9px; background: var(--control); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 9px; background: #fff; transition: width .4s var(--out); } .run i { width: 35%; animation: run 1.3s ease-in-out infinite alternate; } @keyframes run { to { transform: translateX(186%); } }

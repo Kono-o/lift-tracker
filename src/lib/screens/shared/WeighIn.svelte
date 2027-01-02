@@ -116,6 +116,6 @@
   {/if}
 </Sheet>
 <style>
-  .face { flex: none; height: 210px; display: flex; align-items: flex-end; gap: 10px; padding: 24px; } .face p { display: flex; align-items: baseline; gap: 8px; font-size: 5.4rem; font-weight: 350; letter-spacing: -.065em; line-height: .9; } .face span { font-size: 1.3rem; font-weight: 500; letter-spacing: -.02em; }
-  .weight { font-size: 3.4rem !important; font-weight: 350 !important; letter-spacing: -.045em; min-height: 78px !important; border-radius: 24px !important; text-align: center; }
+  .face { flex: none; height: 210px; display: flex; align-items: flex-end; gap: 10px; padding: 24px; } .face p { display: flex; align-items: baseline; gap: 8px; font-size: 4.86rem; font-stretch: 125%; font-weight: 360; letter-spacing: -.012em; line-height: .9; } .face span { font-size: 1.3rem; font-weight: 500; letter-spacing: -.02em; }
+  .weight { font-size: 3.06rem !important; font-stretch: 125%; font-weight: 360 !important; letter-spacing: -.012em; min-height: 78px !important; border-radius: 24px !important; text-align: center; }
 </style>

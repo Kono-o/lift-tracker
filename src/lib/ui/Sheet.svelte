@@ -67,7 +67,7 @@
   .sheet { flex: 1; min-width: 0; display: flex; flex-direction: column; max-height: 100%; }
   header { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 21px 12px 8px 18px; touch-action: none; }
   header::before { content: ''; position: absolute; left: 50%; top: 8px; width: 36px; height: 4px; margin-left: -20px; border-radius: 9px; background: rgb(255 255 255 / .22); }
-  header h2 { font-size: 1.5rem; line-height: 1.15; padding-top: 2px; }
+  header h2 { font-size: 1.4rem; font-stretch: 125%; line-height: 1.15; padding-top: 2px; }
   header p { margin-top: 2px; }
   header:has(.btn:first-child + .grow) { padding-left: 12px; }
   header .btn { flex: none; width: 36px; min-width: 36px; min-height: 36px; } header .btn::after { inset: -6px; }

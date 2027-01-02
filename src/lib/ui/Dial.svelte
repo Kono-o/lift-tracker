@@ -58,7 +58,7 @@
   .dial { position: relative; width: 100%; overflow: hidden; cursor: grab; user-select: none; -webkit-user-select: none; }
   .dial:active { cursor: grabbing; }
   svg { position: absolute; inset: 0; }
-  text { font: 560 13px var(--sans); font-variant-numeric: tabular-nums; fill: #fff; }
+  text { font: 560 13px var(--sans); fill: #fff; }
   /* The needle. */
   i { position: absolute; left: 50%; top: 0; width: 2px; height: 28px; margin-left: -1px; background: var(--now); transition: height .25s var(--spring); } i::before { content: ''; position: absolute; left: -4px; top: 0; border: 5px solid transparent; border-top: 7px solid var(--now); border-bottom: 0; }
   .turning i { height: 34px; }

@@ -47,3 +47,5 @@ export const nice = (name: string | null | undefined) => !name ? '' : name === n
 /** Days inside a finished sentence, written like everywhere else. */
 export const dated = (text: string) => text.replace(/\b\d{4}-\d\d-\d\d\b/g, (day) => dateShort(day) || day);
 export const words = (cause: unknown, fallback = 'That did not work. Try again.') => cause instanceof Error ? cause.message : (cause as { message?: string } | null)?.message ?? fallback;
+/** "77.5 kg" as its number and its unit, to set them in different sizes. Words stay whole. */
+export function halves(text: string): [string, string] { const hit = /^([+−-]?\d[\d.,:\s]*?)\s*([a-z%]+)?$/i.exec(text); return hit ? [hit[1], hit[2] ?? ''] : [text, '']; }

@@ -8,6 +8,7 @@
   import { isFinished, weekStreaks } from '$lib/training/analytics';
   import { kit } from '$lib/training/kit.svelte';
   import { training } from '$lib/training/store.svelte';
+  import Cells from '$lib/ui/Cells.svelte';
   import Glyph from '$lib/ui/Glyph.svelte';
   import Item from '$lib/ui/Item.svelte';
   import Notice from '$lib/ui/Notice.svelte';
@@ -28,14 +29,14 @@
   {#snippet actions()}<button type="button" class="round phone-only" aria-label="Find anything" onclick={() => foot.finding = true}><Glyph name="find" size={21} /></button><a class="round" href="#/you/settings" aria-label="Settings"><Glyph name="gear" size={22} /></a>{/snippet}
   <Profile id={app.currentUser?.id ?? ''} seed={app.avatarSeed} name={app.accountDisplayName ?? 'You'} since={app.accountMemberSince ? `Training here since ${app.accountMemberSince}` : ''} stats={[{ value: logs.length, label: logs.length === 1 ? 'workout' : 'workouts' }, { value: streak, label: streak === 1 ? 'week in a row' : 'weeks in a row' }, ...(a.days_per_week ? [{ value: a.days_per_week, label: 'days a week' }] : [])]} />
   <div class="top">
-    <Section title="What the plan is built around"><ul class="list">
-      <Item icon="target" title="Goals" sub={coaching.ready ? `${GOALS[a.goal]}${a.level ? `, ${LEVELS[a.level].toLowerCase()}` : ''}` : 'What you train for'} href="#/you/goals" />
-      <Item icon="trophy" title="Targets" sub={targets || 'A lift, a body weight, an event'} href={to('progress', 'targets')} />
-      <Item icon="body" title="Body details" sub="Height, age, everyday activity" href="#/you/body" />
-      <Item icon="pin" title="Gyms" sub={kit.place?.name ?? (kit.places.length ? 'Somewhere else' : 'Plates, dumbbells, machines')} href="#/you/gyms" />
-      <Item icon="spark" title="Coach" sub="How it plans, and how much it says" href="#/you/coach" />
-      <Item icon="pause" title="Breaks" sub={pause ? `On a break until ${dateShort(pause.to)}` : 'Holidays, illness, injuries'} href="#/you/pauses" />
-    </ul></Section>
+    <Section title="What the plan is built around" bare><Cells label="What the plan is built around" items={[
+      { icon: 'target', title: 'Goals', sub: coaching.ready ? `${GOALS[a.goal]}${a.level ? `, ${LEVELS[a.level].toLowerCase()}` : ''}` : 'What you train for', href: '#/you/goals' },
+      { icon: 'trophy', title: 'Targets', sub: targets || 'A lift, a body weight, an event', href: to('progress', 'targets') },
+      { icon: 'body', title: 'Body details', sub: 'Height, age, everyday activity', href: '#/you/body' },
+      { icon: 'pin', title: 'Gyms', sub: kit.place?.name ?? (kit.places.length ? 'Somewhere else' : 'Plates, dumbbells, machines'), href: '#/you/gyms' },
+      { icon: 'spark', title: 'Coach', sub: 'How it plans, and how much it says', href: '#/you/coach' },
+      { icon: 'pause', title: 'Breaks', sub: pause ? `On a break until ${dateShort(pause.to)}` : 'Holidays, illness, injuries', href: '#/you/pauses' }
+    ]} /></Section>
   <Section title="Settings" href="#/you/settings" more="Open all"><ul class="list">
     {#each SECTIONS as [key, name, icon, about]}<Item {icon} title={name} sub={about} href={to('you', key)} />{/each}
     <Item icon="sync" title="Sync" sub={app.offlineMode ? 'You are offline' : waiting ? `${many(waiting, 'entry', 'entries')} waiting` : 'Everything is saved'} onclick={() => sync = true} />

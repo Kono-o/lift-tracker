@@ -18,7 +18,7 @@
 {#if inside}{#if actions}<div class="row wrap">{@render actions()}</div>{/if}{@render children()}
 {:else}
   <header class="sky" class:tall={show?.tall}>
-    <Glow family={show?.heat ?? heatOf(nav.path)} warm={show?.warm ?? .86} />
+    <Glow look={show ? show.look ?? 'wave' : 'orb'} family={show?.heat ?? heatOf(nav.path)} warm={show?.warm ?? .86} />
     <div class="sky-top">
       {#if parent}<button type="button" class="round back" aria-label="Back" onclick={() => nav.back(parent)}><Glyph name="arrowLeft" size={20} /></button>{/if}
       <div class="grow">{#if show}<h1>{title}{#if sub}<small>{sub}</small>{/if}</h1>{/if}</div>
@@ -35,5 +35,5 @@
   small { margin-left: 8px; font-size: .96rem; font-weight: 500; letter-spacing: -.01em; opacity: .78; }
   .back { margin-left: -12px; } .acts { flex: none; gap: 8px; }
   .big-name { margin-top: auto; padding: 34px 26px 22px 28px; } .big-name h1 { font-size: clamp(2.3rem, 11.4vw, 3.2rem); } .big-name.long h1 { font-size: clamp(1.9rem, 9vw, 2.6rem); } .big-name p { margin-top: 7px; max-width: 34rem; font-weight: 500; line-height: 1.3; }
-  @media (min-width: 900px) { .big-name { padding: 60px 34px 30px; } .big-name h1, .big-name.long h1 { font-size: 3.8rem; } .back { margin-left: -14px; } }
+  @media (min-width: 900px) { .sky:has(.big-name) { min-height: 200px; } .big-name { padding: 26px 34px 30px; } .big-name h1, .big-name.long h1 { font-size: 3.8rem; } .back { margin-left: -14px; } }
 </style>

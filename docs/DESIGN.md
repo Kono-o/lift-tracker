@@ -1,6 +1,6 @@
 # Design
 
-Plain black with one field of heat on top of each page. The chrome is greyscale, and white is the only colour that asks for a tap. Colour belongs to what a page or a number is about.
+Plain black with one light on top of each page. Where a page is about one number or one set of numbers, the light comes in from the rim and an instrument stands in the dark middle. The chrome is greyscale, and white is the only colour that asks for a tap. Colour belongs to what a page or a number is about.
 
 ## Colour
 
@@ -22,6 +22,12 @@ Dots are rare on purpose. Only the clock of a rest or a timed set is written in 
 |---|---|
 | `Page` | The field on top with the page's name. Whatever is big on the page stands in that field (`useStage`, `Stand`) |
 | `Glow` | The field itself: one still picture per colour, drawn ahead of time by `scripts/build-fields.mjs`. One a page |
+| `Glow look` | How the light falls, from `scripts/build-looks.mjs`: `wave` is the field of heat (training, the plan), `rim` a lit edge around an instrument, `dark` and `side` the same rim seen in part, `orb` a lamp for pages that only have a name |
+| `Console`, `Gauge` | A score: a dial of ticks with the number inside, and what it is made of in glass under it. Recovery, routine check, habits, one muscle. The ring alone is the rest clock |
+| `Petals` | Alike things around a middle: sets for every muscle, workouts in every month. The further a petal reaches, the hotter it is |
+| `Tuner` | A weight on a round scale with a fixed needle, and marks for a goal or a best. Body weight, the max of a lift |
+| `Fold` | One of a stack of cards that lie over each other, on the Progress page of a phone. A desktop shows `Tile`s |
+| `WeekStrip` | The week as cards that glow from below. Every workout of a routine keeps its own light, rest is green |
 | `Hero`, `Face` | The one name or number a page is about, bottom left, with a few light numbers down the right |
 | `Bar` | The next step, always under the thumb: an action in the middle, a small one at each end. Above the tabs on a phone, in place on a desktop |
 | `.words` | Switches what is on show: plain words, the chosen one in white, no pill behind it |

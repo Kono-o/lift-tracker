@@ -6,6 +6,11 @@ All notable changes to Lift Tracker are documented here.
 
 No database change is needed.
 
+- **Pages are instruments now.** Recovery, the routine check, habits and every muscle open with a dial. Muscles and the year in review open as a flower of petals. Body weight and the max of a lift stand on a round scale with your goal and best on it.
+- Progress is a stack of colour cards on a phone.
+- The week in Plan is a row of glowing cards with the first lifts of each day. Every workout keeps its own colour.
+- Resting counts down on a ring.
+- Your profile takes the colour of your picture, and shows your weeks in a row.
 - **Much smoother.** Backgrounds and tiles no longer draw all the time, so the app does nothing while you look at it, and swipes, tabs and scrolling keep up with your finger.
 - **Far less vibration.** Only for a logged set, start, finish, the end of a rest, an error and the wheels. Taps, tabs and cards are silent, and the vibrations that are left are shorter.
 - **Pages stay where they are.** Today, past days and the bottom bar no longer jump while data loads, and logging a set no longer moves the page.

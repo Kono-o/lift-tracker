@@ -8,7 +8,7 @@
   import Chart from '$lib/ui/Chart.svelte';
   import Item from '$lib/ui/Item.svelte';
   import Meter from '$lib/ui/Meter.svelte';
-  import Hero from '$lib/ui/Hero.svelte';
+  import Console from '$lib/ui/Console.svelte';
   import Page from '$lib/ui/Page.svelte';
   import Section from '$lib/ui/Section.svelte';
   import Coached from '../shared/Coached.svelte';
@@ -18,11 +18,11 @@
 <Page title="Habits" parent="progress">
   <Coached heat="iris">{#snippet children(coach)}{@const d = coach.discipline}{@const h = coach.habits}{@const day = coach.facts.days.find((row) => row.day === today)}
     <div data-heat="iris" class="cols half"><div class="stack loose">
-      {#if d?.score != null}<Hero heat="iris" value={Math.round(d.score)} title={d.level ?? ''} text={d.change ? `${d.change > 0 ? 'Up' : 'Down'} ${Math.abs(round(d.change))} in four weeks.` : ''} warm={.25 + d.score / 130} />{/if}
+      {#if d?.score != null}<Console heat="iris" value={Math.round(d.score)} share={d.score / 100} title={d.level ?? ''} text={d.change ? `${d.change > 0 ? 'Up' : 'Down'} ${Math.abs(round(d.change))} in four weeks.` : ''} parts={d.parts.filter((p) => p.weight).map((p) => ({ label: p.label, value: p.score == null ? '–' : Math.round(p.score), share: p.score == null ? null : p.score / 100 }))} />{/if}
       {#if d}<Section title="Discipline" href={to('you', 'coach', 'discipline')} more="Rules">
         {#if d.score == null}<p>Your score starts after {many(d.needs, 'more planned session')}.</p>{/if}
         {#if d.next}<p class="b">{d.next.text}{d.next.points ? ` (+${round(d.next.points)})` : ''}</p>{/if}
-        {#each d.parts.filter((p) => p.weight) as p (p.key)}<Meter label={p.label} value={p.score ?? 0} max={100} text={p.score == null ? 'nothing yet' : `${Math.round(p.score)}`} />{/each}
+        {#if d.score == null}{#each d.parts.filter((p) => p.weight) as p (p.key)}<Meter label={p.label} value={p.score ?? 0} max={100} text={p.score == null ? 'nothing yet' : `${Math.round(p.score)}`} />{/each}{/if}
         <dl class="tiles"><div><dt>Streak</dt><dd>{many(d.streak, 'session')}</dd><span class="small">best {d.best_streak}</span></div><div><dt>Done</dt><dd>{d.sessions.done} of {d.sessions.planned}</dd></div><div><dt>On time</dt><dd>{d.sessions.on_time}</dd>{#if d.sessions.average_late}<span class="small">late ones by {Math.round(d.sessions.average_late)} min</span>{/if}</div><div><dt>Missed</dt><dd>{d.sessions.missed}</dd>{#if d.sessions.moved || d.sessions.excused}<span class="small">{[d.sessions.moved ? `${d.sessions.moved} made up` : '', d.sessions.excused ? `${d.sessions.excused} excused` : ''].filter(Boolean).join(', ')}</span>{/if}</div></dl>
         {#if d.costs.length}<h3>What cost points</h3><ul class="list">{#each d.costs as c}<Item title={c.what} sub={`${dateShort(c.date)}, ${dated(c.why)}`} value={`−${round(Math.abs(c.points))}`} />{/each}</ul>{/if}
         {@render draw('discipline')}{@render draw('punctuality')}</Section>

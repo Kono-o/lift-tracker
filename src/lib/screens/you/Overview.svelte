@@ -1,15 +1,13 @@
 <script lang="ts">
   import { useApp } from '$lib/app/app.svelte';
   import { dateShort, many } from '$lib/app/fmt';
-  import { nav, to } from '$lib/app/nav.svelte';
+  import { to } from '$lib/app/nav.svelte';
   import { foot } from '$lib/app/stage.svelte';
   import { GOALS, LEVELS, pausedOn } from '$lib/coach/athlete';
   import { coaching } from '$lib/coach/store.svelte';
-  import { isFinished } from '$lib/training/analytics';
+  import { isFinished, weekStreaks } from '$lib/training/analytics';
   import { kit } from '$lib/training/kit.svelte';
   import { training } from '$lib/training/store.svelte';
-  import Avatar from '$lib/ui/Avatar.svelte';
-  import Hero from '$lib/ui/Hero.svelte';
   import Glyph from '$lib/ui/Glyph.svelte';
   import Item from '$lib/ui/Item.svelte';
   import Notice from '$lib/ui/Notice.svelte';
@@ -17,16 +15,18 @@
   import Section from '$lib/ui/Section.svelte';
   import SignOut from '../SignOut.svelte';
   import SyncSheet from '../SyncSheet.svelte';
+  import Profile from './Profile.svelte';
   import { SECTIONS } from './sections';
   /** Who is training, what the plan is built around, and the way into every setting. */
   const app = useApp(), a = $derived(coaching.athlete), pause = $derived(pausedOn(a, app.REAL_TODAY_STR)), waiting = $derived(app.waitingFinishes.length + app.changes.length);
   const logs = $derived(training.logs.filter((log) => isFinished(log)));
   const targets = $derived([a.targets.length ? many(a.targets.length, 'lift') : '', a.weight_target ? 'body weight' : '', a.event?.name].filter(Boolean).join(', '));
+  const streak = $derived(coaching.ready && coaching.coach ? weekStreaks(logs, app.REAL_TODAY_STR, coaching.coach.facts.weekStart, coaching.coach.facts.weeklyGoal).current : 0);
   let sync = $state(false), leaving = $state(false);
 </script>
 <Page title="You">
   {#snippet actions()}<button type="button" class="round phone-only" aria-label="Find anything" onclick={() => foot.finding = true}><Glyph name="find" size={21} /></button><a class="round" href="#/you/settings" aria-label="Settings"><Glyph name="gear" size={22} /></a>{/snippet}
-  <Hero heat="silver" value={app.accountDisplayName ?? 'You'} title={app.accountMemberSince ? `Training here since ${app.accountMemberSince}` : ''} stats={[{ value: logs.length, label: logs.length === 1 ? 'workout' : 'workouts' }, ...(a.days_per_week ? [{ value: a.days_per_week, label: 'days a week' }] : [])]}><Avatar id={app.currentUser?.id ?? ''} seed={app.avatarSeed} size={42} /><button type="button" class="btn edit" onclick={() => nav.go('you/account')}>Edit profile</button></Hero>
+  <Profile id={app.currentUser?.id ?? ''} seed={app.avatarSeed} name={app.accountDisplayName ?? 'You'} since={app.accountMemberSince ? `Training here since ${app.accountMemberSince}` : ''} stats={[{ value: logs.length, label: logs.length === 1 ? 'workout' : 'workouts' }, { value: streak, label: streak === 1 ? 'week in a row' : 'weeks in a row' }, ...(a.days_per_week ? [{ value: a.days_per_week, label: 'days a week' }] : [])]} />
   <div class="top">
     <Section title="What the plan is built around"><ul class="list">
       <Item icon="target" title="Goals" sub={coaching.ready ? `${GOALS[a.goal]}${a.level ? `, ${LEVELS[a.level].toLowerCase()}` : ''}` : 'What you train for'} href="#/you/goals" />
@@ -44,4 +44,4 @@
 </Page>
 {#if sync}<SyncSheet onclose={() => sync = false} />{/if}
 {#if leaving}<SignOut onclose={() => leaving = false} />{/if}
-<style>.edit { background: rgb(0 0 0 / .34); } .top { display: flex; flex-direction: column; gap: 8px; } @media (min-width: 900px) { .top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; } }</style>
+<style>.top { display: flex; flex-direction: column; gap: 8px; } @media (min-width: 900px) { .top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; } }</style>

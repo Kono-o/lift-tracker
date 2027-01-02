@@ -3,6 +3,7 @@
   import { useDays } from '$lib/app/days.svelte';
   import { daysFrom, many, nearBy, nice } from '$lib/app/fmt';
   import { nav, to } from '$lib/app/nav.svelte';
+  import { targetText } from '$lib/app/routines';
   import { blockEnd, PHASES, weekAt } from '$lib/coach/block';
   import { coaching } from '$lib/coach/store.svelte';
   import { minutesOf } from '$lib/coach/routine';
@@ -25,7 +26,8 @@
     const items = coach?.agenda.on(date).items.filter(i => i.planned);
     const name = items ? items.map(i => nice(i.planned!.name)).join(', ') : nice(days.plan(date));
     const minutes = coach?.agenda.on(date).items.reduce((n, i) => n + (i.planned?.minutes ?? 0), 0) ?? 0;
-    return {date, name:name || 'Rest', rest:!name, minutes};
+    const main = workouts.find((t) => nice(t.name) === nice(days.plan(date))) ?? workouts.find((t) => t.id === items?.find((i) => i.planned?.main)?.planned?.day?.id);
+    return { date, name: name || 'Rest', rest: !name, minutes, hue: main ? workouts.indexOf(main) : workouts.length, lifts: name && main ? main.exercises.map((ex) => ({ name: nice(ex.name), text: targetText(ex) })) : [] };
   }));
   const GRADE = { excellent: 'Excellent', good: 'Good', fair: 'Fair', needs_work: 'Needs work' };
   const active = $derived(schedule.filter((d) => !d.rest).length);
@@ -34,8 +36,8 @@
 <Page title="Plan">
   {#snippet actions()}<a class="round" href={to('plan', 'new')} aria-label="New routine"><Glyph name="plus" size={22} /></a>{/snippet}
   {#if routine}<Hero heat="iris" value={nice(routine.name)} title={[many(workouts.length, 'workout'), routine.source === 'bookmarked' ? `by ${routine.owner_username ?? 'someone else'}` : routine.schedule_mode === 'cycle' ? `a ${routine.cycle_length}-day cycle` : ''].filter(Boolean).join(', ')} stats={[{ value: active, label: active === 1 ? 'day this week' : 'days this week' }, ...(check ? [{ value: Math.round(check.score), label: 'routine check', href: to('plan', 'analysis') }] : [])]} />{:else}<Empty heat="iris" who="press" title="No active routine" text="A routine says what you train on which day. You can have several and switch between them."><a class="btn solid big" href={to('plan', app.preloadedRoutineList.length ? 'routines' : 'new')}>{app.preloadedRoutineList.length ? 'Choose a routine' : 'Create a routine'}</a></Empty>{/if}
+  <WeekStrip week={schedule} {open} />
   <div class="cols"><div class="stack">
-    <WeekStrip week={schedule} {open} />
     {#if routine}<div class="act"><Bar href={to('plan', 'routine', routine.id)} label={routine.is_readonly ? 'Open routine' : 'Edit routine'} left={{ icon: 'calendar', label: 'Full schedule', href: to('plan', 'schedule') }} right={{ icon: 'swap', label: 'Switch routine', href: to('plan', 'routines') }} /></div>{/if}
   </div><div class="stack">
     <div class="grid2">

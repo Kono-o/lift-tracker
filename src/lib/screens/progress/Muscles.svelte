@@ -16,8 +16,9 @@
   import Meter from '$lib/ui/Meter.svelte';
   import Notice from '$lib/ui/Notice.svelte';
   import Num from '$lib/ui/Num.svelte';
-  import Hero from '$lib/ui/Hero.svelte';
+  import Console from '$lib/ui/Console.svelte';
   import Page from '$lib/ui/Page.svelte';
+  import Petals from '$lib/ui/Petals.svelte';
   import Pick from '$lib/ui/Pick.svelte';
   import Section from '$lib/ui/Section.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
@@ -32,6 +33,9 @@
   const says = (n: number, low: number, high: number, max: number) => n < low ? 'below your range' : n > max ? 'more than you can recover from' : n > high ? 'above your range' : 'in your range';
   const when = (h: number) => h <= 0 ? 'ready' : h < 24 ? `ready in ${h} h` : `ready in ${many(Math.ceil(h / 24), 'day')}`;
   const rows = (coach: Coach, every = all) => { const sets = setsOf(coach), fresh = new Map(coach.freshness.map((f) => [f.muscle, f])); return Object.keys(MUSCLES).map(Number).map((m) => ({ m, sets: sets.get(m) ?? 0, span: spanOf(coach, m), fresh: fresh.get(m) })).filter((r) => every || r.sets || r.span.key).sort((a, b) => b.sets - a.sets); };
+  /** Once around the body, neighbours next to each other. */
+  const AROUND = [4, 2, 16, 1, 5, 12, 9, 6, 10, 11, 8, 7], LOW = .62;
+  const petals = (coach: Coach) => { const sets = setsOf(coach); return AROUND.map((m) => { const s = spanOf(coach, m), n = sets.get(m) ?? 0; return { name: muscleName(m), value: round(n), share: n < s.low ? n / Math.max(1, s.low) * LOW : LOW + (1 - LOW) * Math.min(1, (n - s.low) / Math.max(1, s.high - s.low)), href: to('progress', 'muscles', m), say: `${muscleName(m)}, ${round(n)} sets, ${says(n, s.low, s.high, s.max)}` }; }); };
   const lifts = (coach: Coach, m: number) => coach.histories.flatMap((s) => { const last = s[s.length - 1]; return last && musclesFor(last).primary.includes(m) ? [{ last, n: s.length }] : []; }).sort((a, b) => b.last.date.localeCompare(a.last.date)).slice(0, 8);
   const saveOwn = async (clear = false) => { if (muscle == null || !own) return; const volume = { ...coaching.athlete.volume }; if (clear) delete volume[muscle]; else volume[muscle] = [own[0], Math.max(own[0], own[1]), Math.max(own[0], own[1], own[2])]; if (await task.run(() => coaching.setGoals({ volume }), 'Range saved')) own = null; };
 </script>
@@ -39,7 +43,7 @@
   <Page title={muscleName(muscle)} parent="progress/muscles"><Coached heat="ember" needs={1}>{#snippet children(coach)}
     {@const span = spanOf(coach, muscle)}{@const sets = setsOf(coach).get(muscle) ?? 0}{@const fresh = coach.freshness.find((f) => f.muscle === muscle)}{@const dose = chart(coach, 'dose', { muscle })}{@const response = coach.responseOf(muscle)}{@const list = lifts(coach, muscle)}
     <div data-heat="ember" class="cols half"><div class="stack loose">
-      <Hero heat="ember" value={sets} unit="sets a week" title={says(sets, span.low, span.high, span.max)[0].toUpperCase() + says(sets, span.low, span.high, span.max).slice(1)} text="Average of the last four weeks" warm={.2 + .8 * Math.min(1, sets / Math.max(1, span.low))} />
+      <Console heat="ember" value={sets} unit="sets a week" share={sets / Math.max(1, span.max)} parts={[{ label: 'Keeps it', value: span.min, share: null }, { label: 'Your range', value: `${span.low}–${span.high}`, share: null }, { label: 'Recovered', value: fresh ? `${Math.round(fresh.fresh)}%` : '–', share: fresh ? fresh.fresh / 100 : null }]} title={says(sets, span.low, span.high, span.max)[0].toUpperCase() + says(sets, span.low, span.high, span.max).slice(1)} text="Average of the last four weeks" />
       <Section title="Your range">
         <Meter label="Useful range" value={sets} max={Math.max(span.max, sets) * 1.15} low={span.low} high={span.high} text={`${span.low} to ${span.high} sets`} />
         <p class="small">{span.min} keep what you have. Above {span.max}, more sets hardly help.{coach.facts.athlete.volume[muscle] ? ' This is your own range.' : ''}</p>
@@ -56,6 +60,7 @@
 {:else}
   <Page title="Muscles" parent="progress"><Coached heat="ember" needs={1}>{#snippet children(coach)}{@const list = rows(coach)}
     <Pick label="Time" hide options={[[7, 'This week'], [28, 'Four-week average']]} value={days} onpick={(v) => days = v} />
+    {@const ring = petals(coach)}<Petals petals={ring} label="Weekly sets for each muscle" title={`${ring.filter((p) => p.share >= LOW).length} of ${ring.length} in range`} text="Sets a week. A petal that reaches its edge has all the sets that pay off." />
     <Section title="On your body" about="The hotter, the closer to your range."><BodyMap levels={new Map(rows(coach, true).map((r) => [r.m, r.sets ? Math.min(1, r.sets / Math.max(1, r.span.low)) : 0]))} label="Weekly sets for each muscle" /></Section><div data-heat="ember" class="cols"><Section title="Sets a week" about="The white line is the range that pays off for your goal and level.">
       <ul class="stack">{#each list as r (r.m)}<li><a class="muscle" href={to('progress', 'muscles', r.m)}><Meter label={muscleName(r.m)} value={r.sets} max={Math.max(30, ...list.map((x) => x.sets))} low={r.span.low} high={r.span.high} text={`${r.sets} of ${r.span.low}–${r.span.high}`} /></a></li>{/each}</ul>
       <button type="button" class="btn" style="align-self:flex-start" onclick={() => all = !all}>{all ? 'Only the main ones' : 'Show every muscle'}</button></Section>

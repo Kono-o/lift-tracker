@@ -10,7 +10,7 @@
   let { kind, share = null, values = [], height = 44 }: { kind: Kind; share?: number | null; values?: (number | null)[]; height?: number } = $props();
   /** Long readings are drawn as wide as they are shown, so their lines keep their weight. */
   let room = $state(140);
-  const W = $derived(kind === 'wave' || kind === 'ticks' || kind === 'line' ? Math.max(60, room) : 140), H = $derived(height), has = $derived(share != null), at = $derived(clamp(share ?? 0));
+  const W = $derived(kind === 'wave' || kind === 'ticks' || kind === 'line' || kind === 'scatter' ? Math.max(60, room) : 140), H = $derived(height), has = $derived(share != null), at = $derived(clamp(share ?? 0));
   const path = (list: [number, number][]) => list.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
   /** Two strands winding around the axis until the needle. */
   const strand = (turn: number, tall: number) => path(Array.from({ length: 49 }, (_, i) => { const u = i / 48; return [u * at * W, H / 2 + Math.sin(u * Math.PI * (1.4 + at * W / 52) + turn) * tall * Math.sin(Math.min(1, u * 1.02) * Math.PI) ** .6] as [number, number]; }));

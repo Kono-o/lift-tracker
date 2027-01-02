@@ -7,8 +7,7 @@
   import { muscleName } from '$lib/training/library';
   import Chart from '$lib/ui/Chart.svelte';
   import Item from '$lib/ui/Item.svelte';
-  import Meter from '$lib/ui/Meter.svelte';
-  import Hero from '$lib/ui/Hero.svelte';
+  import Console from '$lib/ui/Console.svelte';
   import Page from '$lib/ui/Page.svelte';
   import Section from '$lib/ui/Section.svelte';
   import Coached from '../shared/Coached.svelte';
@@ -22,11 +21,11 @@
   <Coached heat="jade">{#snippet children(coach)}
     {@const r = coach.readiness}{@const s = coach.sleep}{@const load = coach.load.at(-1)}{@const drivers = coach.drivers}{@const lost = coach.dropOff}{@const speed = coach.learnedSpeed}{@const effort = coach.effortError}{@const reserve = coach.usualReserve}
     <div data-heat="jade" class="cols half"><div class="stack loose">
-      <Hero heat="jade" value={Math.round(r.score)} title={r.title} text={r.advice} warm={.25 + r.score / 130} />
+      <Console heat="jade" value={Math.round(r.score)} share={r.score / 100} title={r.title} text={r.advice} parts={r.parts.map((part) => ({ label: PART[part.key], value: Math.round(part.score), share: part.score / 100 }))} />
       <Section title="Why">
         {#if !r.certain}<p class="small">Based on little data. A check-in makes it surer.</p>{/if}
         {#if r.expect && Math.abs(r.expect.change) >= .005}<p class="small b">Expect about {percent(r.expect.change, true)} strength. {r.expect.why}</p>{/if}
-        {#each r.parts as part (part.key)}<div><Meter label={PART[part.key]} value={part.score} max={100} text={`${Math.round(part.score)}`} /><p class="small">{part.why}</p></div>{/each}
+        <ul class="list">{#each r.parts as part (part.key)}<Item title={PART[part.key]} sub={part.why} value={Math.round(part.score)} />{/each}</ul>
         {#if r.avoid.length}<p class="small">Not ready yet: {r.avoid.map(muscleName).join(', ')}.</p>{/if}
         {#each coach.fatigue as line}<p class="small">{line}</p>{/each}
       </Section>

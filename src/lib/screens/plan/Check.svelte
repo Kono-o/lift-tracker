@@ -10,7 +10,7 @@
   import { coaching } from '$lib/coach/store.svelte';
   import { muscleName } from '$lib/training/library';
   import Empty from '$lib/ui/Empty.svelte';
-  import Hero from '$lib/ui/Hero.svelte';
+  import Console from '$lib/ui/Console.svelte';
   import Glyph from '$lib/ui/Glyph.svelte';
   import Meter from '$lib/ui/Meter.svelte';
   import Notice from '$lib/ui/Notice.svelte';
@@ -49,7 +49,7 @@
   {:else}
     <Notice text={task.error} />
     <div class="cols"><div class="stack loose">
-      <Hero heat="iris" warm={.45 + check.score / 180} value={Math.round(check.score)} unit="of 100" title={GRADE[check.grade]} text={`${round(check.weekly.sessions)} sessions, ${round(check.weekly.sets)} sets and ${span(check.weekly.minutes)} a week.`}>{#if better === undefined}{#if check.findings.some((f) => f.changes.length)}<button type="button" class="btn solid" onclick={find}>Improve it for me</button>{/if}{:else if !better?.steps.length}<p>There is nothing to change that would raise the score.</p>{/if}</Hero>
+      <Console heat="iris" value={Math.round(check.score)} unit="of 100" share={check.score / 100} parts={Object.entries(PARTS).map(([part, label]) => ({ label, value: Math.round(check.parts[part as Part]), share: check.parts[part as Part] / 100 })).sort((a, b) => a.value - b.value).slice(0, 3)} title={GRADE[check.grade]} text={`${round(check.weekly.sessions)} sessions, ${round(check.weekly.sets)} sets and ${span(check.weekly.minutes)} a week.`}>{#if better === undefined}{#if check.findings.some((f) => f.changes.length)}<button type="button" class="btn solid" onclick={find}>Improve it for me</button>{/if}{:else if !better?.steps.length}<p>There is nothing to change that would raise the score.</p>{/if}</Console>
       {#if better?.steps.length}<Section title="Suggested changes" about="Untick what you do not want. Nothing changes until you apply it."><ul class="list">{#each better.steps as step, i}<li><label class="item"><input type="checkbox" checked={chosen.includes(i)} onchange={() => chosen = chosen.includes(i) ? chosen.filter((n) => n !== i) : [...chosen, i].sort((a, b) => a - b)} /><span class="grow"><span class="b">{step.fix}</span><span class="small">{step.title}</span></span><span class="num">+{round(step.gain)}</span></label></li>{/each}</ul>
         {#if after}<Meter label="Then" value={after.score} max={100} text={`${Math.round(after.score)} of 100, now ${Math.round(check.score)}`} />{/if}{#if result}<details><summary class="link">See the changed routine</summary><RoutinePreview routine={result} units={app.units} /></details>{/if}
         <div class="stack tight">{#if mine}<button type="button" class="btn solid wide" disabled={!chosen.length || task.busy || app.workoutState === 'active'} onclick={() => write(better!.steps.filter((_, i) => chosen.includes(i)).flatMap((s) => s.changes))}>{task.busy ? 'Saving…' : app.workoutState === 'active' ? 'Finish your workout first' : `Apply ${many(chosen.length, 'change')}`}</button>{/if}<button type="button" class="btn wide" disabled={!chosen.length || task.busy} onclick={saveNew}>Save as a new routine</button><button type="button" class="link" onclick={() => better = undefined}>Never mind</button></div></Section>{/if}

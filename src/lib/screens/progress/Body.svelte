@@ -6,13 +6,13 @@
   import { chart as drawChart } from '$lib/coach/charts';
   import { coaching } from '$lib/coach/store.svelte';
   import { toDateStr } from '$lib/dates';
-  import { formatBodyMass, massUnit } from '$lib/units';
+  import { formatBodyMass, massUnit, toDisplayMass } from '$lib/units';
   import { confirm } from '$lib/ui/ask.svelte';
   import Chart from '$lib/ui/Chart.svelte';
   import Empty from '$lib/ui/Empty.svelte';
   import Item from '$lib/ui/Item.svelte';
   import Notice from '$lib/ui/Notice.svelte';
-  import Hero from '$lib/ui/Hero.svelte';
+  import Tuner from '$lib/ui/Tuner.svelte';
   import Page from '$lib/ui/Page.svelte';
   import Pick from '$lib/ui/Pick.svelte';
   import Section from '$lib/ui/Section.svelte';
@@ -39,7 +39,7 @@
   <Notice text={app.bodySaveError} />
   {#if !latest}<Empty heat="orchid" title="No weigh-ins yet" text="Use a Bluetooth scale or type in a number. Weight also sharpens strength estimates for pull-ups, dips and the like."><div class="row wrap"><button type="button" class="btn solid" onclick={() => sheets.open({ kind: 'weigh' })}>Weigh in</button><button type="button" class="btn" onclick={() => sheets.open({ kind: 'weigh', manual: true })}>Type it in</button></div></Empty>
   {:else}<div data-heat="orchid" class="cols"><div class="stack loose">
-    <Hero heat="orchid" value={formatBodyMass(latest.reading.weight_kg, units)} title={body?.verdict ? body.title : ''} text={`${formatMeasuredAt(latest.reading.measured_at)}${goal ? `, goal ${formatBodyMass(goal.kg, units)}${goal.by ? ` by ${dateShort(goal.by)}` : ''}` : ''}`} />
+    <Tuner heat="orchid" name="Weight" value={round(toDisplayMass(latest.reading.weight_kg, units))} unit={massUnit(units)} step={massUnit(units) === 'lb' ? 2 : 1} marks={goal ? [{ at: toDisplayMass(goal.kg, units), label: 'goal' }] : []} title={body?.verdict ? body.title : ''} text={`${formatMeasuredAt(latest.reading.measured_at)}${goal ? `, goal ${formatBodyMass(goal.kg, units)}${goal.by ? ` by ${dateShort(goal.by)}` : ''}` : ''}`} />
     {#if body?.verdict}<div class="stack tight"><p>{body.advice}</p>{#if body.based_on.length}<p class="small">Based on {body.based_on.join(', ')}.</p>{/if}</div>{/if}
     <Section title="History">
       <select aria-label="Metric" bind:value={key}>{#each metrics as m (m.key)}<option value={m.key}>{nice(m.label)}</option>{/each}</select>

@@ -4,6 +4,8 @@ All notable changes to Lift Tracker are documented here.
 
 ## [Unreleased]
 
+## [1.1.1] - 2027-01-02
+
 No database change is needed.
 
 - **New type.** Wide, light names and numbers, quiet text.

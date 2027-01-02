@@ -120,7 +120,8 @@ export class Agenda {
 			});
 		};
 		const template = (p: Plan | null | undefined) => p?.template_id ? routine?.days.find((d) => d.id === p.template_id) ?? { id: p.template_id, name: p.name ?? 'Workout', lifts: [] } : null;
-		const mainPlan = fits.find((p) => p.main && !p.on_date) ?? null, mainOnce = once((p) => p.main), scheduled = routine && slot != null ? routine.days.find((d) => d.id === routine.slots[slot]) ?? null : null;
+		const mainPlan = fits.find((p) => p.main && !p.on_date) ?? null, mainOnce = once((p) => p.main), held = routine?.moved && date < routine.moved ? this.byDate.get(date) ?? [] : null;
+		const scheduled = held ? routine!.days.find((d) => held.some((log) => log.template_id === d.id)) ?? null : routine && slot != null ? routine.days.find((d) => d.id === routine.slots[slot]) ?? null : null;
 		const day = template(mainOnce) ?? template(mainPlan) ?? scheduled;
 		if (day && (day.lifts.length || mainOnce?.template_id) && (date >= this.since || date >= today || mainOnce)) add(mainPlan, mainOnce, day, true);
 		for (const p of fits) if (!p.main && !p.replaces) { const change = p.on_date ? undefined : once((c) => c.replaces === p.id); add(p, change, template(change) ?? template(p), false); }

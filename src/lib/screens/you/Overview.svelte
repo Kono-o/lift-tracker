@@ -7,6 +7,7 @@
   import { hasPhone } from '$lib/coach/phone';
   import { notificationsAvailable } from '$lib/notifications';
   import { isFinished } from '$lib/training/analytics';
+  import { kit } from '$lib/training/kit.svelte';
   import { training } from '$lib/training/store.svelte';
   import { APP_VERSION } from '$lib/version';
   import { confirm } from '$lib/ui/ask.svelte';
@@ -32,6 +33,7 @@
     <Section title="Training"><ul class="list">
       <Item icon="target" title="Goals" sub={coaching.ready ? `${GOALS[a.goal]}${a.level ? `, ${LEVELS[a.level].toLowerCase()}` : ''}${a.days_per_week ? `, ${many(a.days_per_week, 'day')} a week` : ''}` : 'What you train for'} href="#/you/goals" />
       <Item icon="scale" title="Body details" href="#/you/body" />
+      <Item icon="bar" title="Gyms" sub={kit.place?.name ?? (kit.places.length ? 'Somewhere else' : '')} href="#/you/gyms" />
       <Item icon="today" title="Targets" sub={a.targets.length || a.weight_target || a.event ? [a.targets.length ? many(a.targets.length, 'lift') : '', a.weight_target ? 'body weight' : '', a.event?.name].filter(Boolean).join(', ') : ''} href={to('progress', 'targets')} />
       <Item icon="pulse" title="Coach" href="#/you/coach" />
       <Item icon="pause" title="Breaks" sub={pause ? `On a break until ${dateShort(pause.to)}` : ''} href="#/you/pauses" />

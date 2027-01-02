@@ -41,7 +41,7 @@ test('reads both Strong layouts and joins two workouts of a day for an older ser
 });
 
 test('rejects other files with a clear message', () => {
-	expect(() => parseTrainingCsv('a,b\n1,2', 'kg')).toThrow(/Strong or Hevy/);
+	expect(() => parseTrainingCsv('a,b\n1,2', 'kg')).toThrow(/Strong, Hevy or FitNotes/);
 	expect(() => parseTrainingCsv('', 'kg')).toThrow();
 	expect(() => parseTrainingCsv(hevy.split('\n')[0], 'kg')).toThrow(/No sets/);
 	expect(parseCsv('a,"b ""c"" d"\r\n\r\n1,2')).toEqual([['a', 'b "c" d'], ['1', '2']]);
@@ -117,4 +117,19 @@ test('honors per-row units and skips corrupted numbers instead of recording zero
 test('uses actual elapsed time across a clock change and keeps the local start day', () => {
 	const csv = 'start_time,end_time,exercise_title,duration_seconds\n2026-11-01T01:50:00-04:00,2026-11-01T01:10:00-05:00,Walk,1200';
 	expect(parseTrainingCsv(csv, 'kg').workouts[0]).toMatchObject({date:'2026-11-01', start:110, seconds:1200});
+});
+
+test('reads a FitNotes export', () => {
+	const result = parseTrainingCsv(`Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment
+2024-03-04,Flat Barbell Bench Press,Chest,80.0,kgs,8,,,,"Felt easy"
+2024-03-04,Flat Barbell Bench Press,Chest,82.5,kgs,6,,,,
+2024-03-04,Plank,Abs,,,,,,0:01:30,
+2024-03-06,Running (Treadmill),Cardio,,,,5,km,0:28:00,`, 'lb');
+	expect(result).toMatchObject({ app: 'FitNotes', needsUnit: false, skipped: 0 });
+	expect(result.workouts.map((day) => day.date)).toEqual(['2024-03-04', '2024-03-06']);
+	expect(result.workouts[0].exercises[0]).toMatchObject({ note: 'Felt easy', sets: [{ kg: 80, reps: 8 }, { kg: 82.5, reps: 6 }] });
+	expect(result.workouts[0].exercises[1].sets[0]).toMatchObject({ reps: null, seconds: 90 });
+	expect(result.workouts[1].exercises[0].sets[0]).toMatchObject({ seconds: 1680, distance: 5000 });
+	const pounds = parseTrainingCsv('Date,Exercise,Category,Weight (lbs),Reps,Distance,Distance Unit,Time\n2024-03-04,Row,Back,100,5,,,', 'kg');
+	expect(pounds.workouts[0].exercises[0].sets[0].kg).toBeCloseTo(45.36, 1);
 });

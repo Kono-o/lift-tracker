@@ -9,6 +9,7 @@
   import Host from '$lib/ui/Host.svelte';
   import Logo from '$lib/ui/Logo.svelte';
   import Notice from '$lib/ui/Notice.svelte';
+  import { DEMO } from '$lib/demo/mode';
   import Today from './today/Today.svelte';
   import Dock from './today/Dock.svelte';
   import LiftSheet from './today/LiftSheet.svelte';
@@ -28,7 +29,7 @@
   const SUB: Record<string, [string, string][]> = {
     today: [], plan: [['routines', 'My routines'], ['exercises', 'Exercises'], ['schedule', 'Schedule'], ['analysis', 'Routine check'], ['block', 'Training block'], ['browse', 'Find routines']],
     progress: [['history', 'History'], ['lifts', 'Lifts'], ['muscles', 'Muscles'], ['body', 'Body'], ['recovery', 'Recovery'], ['habits', 'Habits'], ['metrics', 'Metrics'], ['charts', 'All charts']],
-    you: [['goals', 'Goals'], ['settings', 'Settings'], ['notifications', 'Notifications'], ['coach', 'Coach'], ['phone', 'Phone'], ['sharing', 'Sharing'], ['api', 'API'], ['data', 'Your data'], ['account', 'Account']]
+    you: [['goals', 'Goals'], ['gyms', 'Gyms'], ['settings', 'Settings'], ['notifications', 'Notifications'], ['coach', 'Coach'], ['phone', 'Phone'], ['sharing', 'Sharing'], ['api', 'API'], ['data', 'Your data'], ['account', 'Account']]
   };
   const active = $derived(app.workoutState === 'active');
   const inSession = $derived(active && nav.tab === 'today' && app.isViewingToday);
@@ -44,6 +45,9 @@
     const order = TABS.map(([key]) => key as string), side = now[0] !== before[0] ? Math.sign(order.indexOf(now[0]) - order.indexOf(before[0])) : Math.sign(now.length - before.length);
     main.animate([{ opacity: 0, transform: `translateX(${side * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   });
+  /** Someone with music on sees that the rest is over. */
+  let flash = $state(false), seen = app.restsEnded;
+  $effect(() => { const n = app.restsEnded; if (n !== seen) { seen = n; if (app.preferences.rest_flash) flash = true; } });
   const seek = (e: KeyboardEvent) => {
     if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !(e.target as Element).closest('input, textarea, select, dialog'))) { e.preventDefault(); find = true; }
   };
@@ -65,6 +69,7 @@
   </nav>
   <div class="page">
     <Daylight page={nav.tab} />
+    {#if DEMO}<a class="strip" href="/" data-sveltekit-reload><span class="grow small">Demo. Nothing is saved.</span><span class="small b">Create an account</span></a>{/if}
     {#if app.offlineMode || refused}<button type="button" class="strip" onclick={() => sync = true}>
       {#if app.offlineMode}<Glyph name="offline" size={14} /><span class="offline-chip" role="status">Offline</span>{/if}
       <span class="grow small">{refused ? `${many(refused, 'change')} could not be saved` : waiting ? `${many(waiting, 'change')} will sync later` : 'Showing your saved data'}</span><span class="small b">Details</span></button>{/if}
@@ -86,11 +91,15 @@
 {#if sync}<SyncSheet onclose={() => sync = false} />{/if}
 <Sheets />
 <Host />
+{#if flash}{#key app.restsEnded}<div class="flash" aria-hidden="true" onanimationend={() => flash = false}></div>{/key}{/if}
 <style>
   .page { isolation:isolate; position:relative; overflow-x:clip; }
   .page { padding-top: var(--safe-t); }
   main { padding: 14px clamp(12px,4vw,22px) calc(var(--foot) + 24px); max-width: 1220px; margin: 0 auto; }
-  .strip { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 4px 16px; text-align: left; background: linear-gradient(90deg, rgb(15 56 100 / .55), rgb(94 134 255 / .16)); }
+  .flash { position:fixed; inset:0; z-index:40; pointer-events:none; background:var(--h5); opacity:0; animation:flash .5s ease-out 3; } @keyframes flash { from { opacity:.85; } to { opacity:0; } }
+  /* One slow fade instead of blinking. */
+  @media (prefers-reduced-motion: reduce) { .flash { animation:flash 1.6s ease-out 1 !important; } }
+  .strip { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 4px 16px; text-align: left; text-decoration:none; background: linear-gradient(90deg, rgb(15 56 100 / .55), rgb(94 134 255 / .16)); }
   .foot { position: fixed; inset: auto 0 0; z-index: 5; background: linear-gradient(transparent, #000 26px); }
   .mini { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); margin: 0 12px 8px; min-height: 46px; padding: 6px 16px; border-radius: 16px; background: var(--control); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 12px 30px #000; }
   .mini i { position: absolute; z-index: -1; inset: 0 auto 0 0; background: linear-gradient(90deg, rgb(20 82 179 / .5), rgb(69 165 255 / .6)); transition: width .5s var(--out); }

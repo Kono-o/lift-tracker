@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import '../app.css';
 	import Failure from '$lib/ui/Failure.svelte';
+	import { DEMO } from '$lib/demo/mode';
 	import { initNativeShell, isNativeApp } from '$lib/native';
 	import { installTapHaptics } from '$lib/haptics';
 
@@ -10,7 +11,7 @@
 	onMount(() => {
 		void initNativeShell();
 		// The Android app carries its own files.
-		if (import.meta.env.PROD && !isNativeApp()) navigator.serviceWorker?.register('/service-worker.js').catch((error) => console.warn('[offline]', error));
+		if (import.meta.env.PROD && !isNativeApp() && !DEMO) navigator.serviceWorker?.register('/service-worker.js').catch((error) => console.warn('[offline]', error));
 		// Every control gets the same selection tick; handlers can override with stronger kinds.
 		return installTapHaptics();
 	});

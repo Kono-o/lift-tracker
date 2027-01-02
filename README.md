@@ -27,7 +27,7 @@ Swipe between workouts on Today. Tap to log the target reps, or slide across the
 - **Coach without AI** — builds a first routine, scores your routine against your goal and says what to fix, plans blocks with deloads and peaks, estimates readiness, forecasts lifts and explains plateaus. Fixed rules on your own data. See [how it works](docs/COACH.md)
 - **Steps and sleep with the app closed** — Android counts through Health Connect and the phone’s step sensor. No watch or band needed. Nights come from Health Connect or, if you allow it, from when the phone was last and first used. Daily totals go to your account
 - **History you can correct** — edit or delete a saved workout and its records and load increases follow. Import from Strong or Hevy with a preview, export CSV or [back up your account](docs/DATA.md)
-- **Settings** — units, first day of the week, sounds, vibration, equipment, rest alerts and reminders
+- **Settings** — units, first day of the week, sounds, vibration, gyms and their equipment, rest alerts and reminders
 - **Accounts** — username and password through Supabase Auth
 - **PWA & Android** — installable web app and sideloadable APK via Capacitor with in-app updates
 - **Phone and desktop** — the same four places, Today, Plan, Progress and You. Tabs at the bottom on a phone, a sidebar and columns on a desktop
@@ -37,7 +37,7 @@ Swipe between workouts on Today. Tap to log the target reps, or slide across the
 
 ## First workout
 
-Create an account with a username and a password. A few questions about your goal, days and equipment lead to a first routine, or skip them and build your own under **Plan**.
+Try it at `/demo` on the website without an account, or create an account with a username and a password. A few questions about your goal, days and equipment lead to a first routine, or skip them and build your own under **Plan**.
 
 **Today** shows the workout of the day. Press **START WORKOUT**. Tap a set to log it as planned. Tap it again to change the reps, the weight, the reps you had left or the type. For an exercise without a weight, enter one first, 0 for body weight. The bar at the bottom always offers the next set, runs the rest timer and finishes the workout. A timed set starts its own clock.
 

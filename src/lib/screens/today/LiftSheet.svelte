@@ -9,6 +9,8 @@
   import { advise, describeSets, estimated1rm, exerciseHistory, lastSession, records, setRecords } from '$lib/training/analytics';
   import { identityOf, muscleName, musclesFor } from '$lib/training/library';
   import { BARS, PLATES, platesPerSide, warmupSets } from '$lib/training/plates';
+  import { kit } from '$lib/training/kit.svelte';
+  import { barOf, fitTip, hasStack, loadsFor, nearest, plateSide, readSteps, showSteps } from '$lib/training/places';
   import { training } from '$lib/training/store.svelte';
   import { distanceUnit, formatDistance, formatLoad, formatVolume, fromDisplayDistance, fromDisplayLoad, toDisplayDistance, toDisplayLoad } from '$lib/units';
   import { MAX_DISTANCE, MAX_SETS_LOGGED, plannedIdFor, setKey, setLoad, setTotal, type SetTag } from '$lib/workout/detail';
@@ -18,6 +20,7 @@
   import Pick from '$lib/ui/Pick.svelte';
   import Section from '$lib/ui/Section.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
+  import Backup from '../shared/Backup.svelte';
   import ExerciseInfo from '../shared/ExerciseInfo.svelte';
   import Picker from '../shared/Picker.svelte';
   import { fieldsOf, RECORD_NAMES, TAG_NAMES } from './set';
@@ -28,7 +31,7 @@
   const history = $derived(exerciseHistory(training.logs, exercise)), past = $derived(history.filter((s) => s.date < today)), last = $derived(lastSession(history, today)), best = $derived(records(past)), all = $derived(records(history));
   const has = $derived(fieldsOf(exercise, app.withCatalog, all)), v = $derived(has.v), timed = $derived(has.timed);
   const far = (metres: number) => formatDistance(metres, units, has.long), show = (kg: number | null) => formatLoad(kg, units);
-  const advice = $derived(coaching.tipFor(exercise, detail, app.trackedReps, today, live) ?? advise(history, today, { kg: exercise.current_weight, increment: exercise.increment, targetReps: exercise.target_reps, targetRepsMax: exercise.target_reps_max, timed }));
+  const advice = $derived(coaching.tipFor(exercise, detail, app.trackedReps, today, live) ?? fitTip(advise(history, today, { kg: exercise.current_weight, increment: exercise.increment, targetReps: exercise.target_reps, targetRepsMax: exercise.target_reps_max, timed }), exercise, kit.place, units));
   const tabs = $derived([...(live ? ['Sets'] : []), 'History', ...(timed ? [] : ['Loading']), ...(live ? ['Swap'] : []), ...(v ? ['How to'] : [])]);
   // svelte-ignore state_referenced_locally
   let tab = $state(live ? 'Sets' : 'History');
@@ -43,10 +46,24 @@
     if (value == null) { if (!input.value.trim()) patch(index, { weight: null }); } else patch(index, { weight: Math.min(500, fromDisplayLoad(value, units)) });
     input.value = String(toDisplayLoad(setLoad(detail, exercise, index) ?? 0, units));
   }
+  /** The bar of this lift in the gym someone is in. */
+  const place = $derived(kit.place), barKind = $derived(barOf(exercise)), here = $derived(place && barKind ? { place, kind: barKind } : null);
+  const stack = $derived(place?.stacks[identityOf(exercise)] ?? []);
+  let stackError = $state('');
+  function setStack(text: string) {
+    const list = readSteps(text);
+    stackError = !list ? 'Write the weights like 5, 10, 15 or 5-100/5.' : list.length === 1 ? 'Enter at least two weights.' : '';
+    if (stackError) return;
+    kit.setStack(exercise, list!); app.refitSession(exercise.id);
+  }
   const barOptions = $derived(BARS[units]);
-  const bar = $derived.by(() => { const shown = toDisplayLoad(app.preferences.bar_kg, units); return barOptions.reduce<number>((a, b) => Math.abs(b - shown) < Math.abs(a - shown) ? b : a, barOptions[0]); });
+  const bar = $derived.by(() => { if (here) return toDisplayLoad(fromDisplayLoad(here.place.bars[here.kind], here.place.unit), units); const shown = toDisplayLoad(app.preferences.bar_kg, units); return barOptions.reduce<number>((a, b) => Math.abs(b - shown) < Math.abs(a - shown) ? b : a, barOptions[0]); });
   let loadText = $state('');
-  const loadTarget = $derived(parse(loadText) ?? toDisplayLoad(exercise.current_weight ?? 0, units)), side = $derived(platesPerSide(loadTarget, bar, PLATES[units])), ramp = $derived(warmupSets(loadTarget, bar, units === 'lb' ? 2.5 : 1.25));
+  const loadTarget = $derived(parse(loadText) ?? toDisplayLoad(exercise.current_weight ?? 0, units)), sideUnit = $derived(here?.place.unit ?? units), sizes = $derived(here ? here.place.plates.length ? here.place.plates.map(([size]) => size) : PLATES[here.place.unit] : PLATES[units]);
+  const side = $derived(here?.place.plates.length ? plateSide(fromDisplayLoad(loadTarget, units), here.place, here.kind) : here ? platesPerSide(toDisplayLoad(fromDisplayLoad(loadTarget, units), sideUnit), here.place.bars[here.kind], PLATES[sideUnit]) : platesPerSide(loadTarget, bar, PLATES[units]));
+  /** Warm-ups use loads that exist here too, each once. */
+  const ramp = $derived.by(() => { const list = loadsFor(exercise, place), sets = warmupSets(loadTarget, barKind || !place ? bar : 0, units === 'lb' ? 2.5 : 1.25); return list ? [...new Map(sets.map((set) => { const load = toDisplayLoad(nearest(list, fromDisplayLoad(set.load, units)), units); return [load, { ...set, load }]; })).values()].filter((set) => set.load < loadTarget * .95) : sets; });
+  const bars = $derived(!place || !!barKind);
   const kind = $derived(timed ? 'time' : history.some((s) => s.e1rm) ? 'e1rm' : 'reps');
   const chart = $derived({ title: { time: 'Longest set', e1rm: 'Estimated one-rep max', reps: 'Most reps in a set' }[kind], kind: 'line' as const, unit: { time: 's', e1rm: 'kg', reps: 'reps' }[kind], x: 'date' as const, series: [{ key: 'v', label: '', unit: { time: 's', e1rm: 'kg', reps: 'reps' }[kind], band: null, points: [...new Map(history.slice(-60).map((s) => [s.date, { x: s.date, y: kind === 'time' ? s.seconds : kind === 'e1rm' ? s.e1rm : s.topReps }])).values()].filter((p) => p.y > 0) }] });
   const swappedFrom = $derived(detail.swaps[plannedIdFor(detail, exercise.id)] ? app.sessionBase?.exercises.find((ex) => ex.id === plannedIdFor(detail, exercise.id)) ?? null : null);
@@ -100,10 +117,12 @@
     {:else}<p>Finish a session with this exercise to see its progress and records.</p>{/if}
   {:else if tab === 'Loading'}
     <div class="grid2"><Field label={`Total (${units})`}><input inputmode="decimal" autocomplete="off" placeholder={String(toDisplayLoad(exercise.current_weight ?? 0, units))} bind:value={loadText} /></Field>
-      <Field label="Bar"><select value={String(bar)} onchange={(e) => app.setPreference('bar_kg', fromDisplayLoad(Number(e.currentTarget.value), units))}>{#each barOptions as option}<option value={String(option)}>{option ? `${option} ${units}` : 'No bar'}</option>{/each}</select></Field></div>
-    <Section title="Plates per side">
-      {#if side.belowBar}<p>Lighter than the bar.</p>{:else if side.plates.length}<div class="plates" role="img" aria-label={`${side.plates.join(', ')} ${units} per side`}>{#each side.plates as plate}<span class="num" style:height={`${44 + 44 * Math.min(1, plate / PLATES[units][0])}px`}>{plate}</span>{/each}</div>{:else}<p>Empty bar.</p>{/if}
-      {#if side.off > 0}<p class="small">{side.off} {units} cannot be loaded with these plates.</p>{/if}</Section>
+      {#if here}<Field label={`Bar (${here.place.unit})`}><input readonly value={here.place.bars[here.kind]} /></Field>{:else if bars}<Field label="Bar"><select value={String(bar)} onchange={(e) => app.setPreference('bar_kg', fromDisplayLoad(Number(e.currentTarget.value), units))}>{#each barOptions as option}<option value={String(option)}>{option ? `${option} ${units}` : 'No bar'}</option>{/each}</select></Field>{/if}</div>
+    {#if hasStack(exercise)}<Section title="This machine">{#if place}<Notice text={stackError} /><Field label={`Weights on its stack (${place.unit})`}><input autocomplete="off" placeholder="5-100/5 or 7, 14, 21" value={showSteps(stack)} onchange={(e) => setStack(e.currentTarget.value)} /></Field><p class="small">{stack.length ? `At ${place.name}. Your weight moves from one to the next.` : `5-100/5 means 5 to 100 in steps of 5. Kept for ${place.name}.`}</p>
+      {:else}<p class="small"><a href={to('you', 'gyms')} onclick={close}>Add your gym</a> to keep the weights this machine has.</p>{/if}</Section>{/if}
+    {#if bars}<Section title="Plates per side">
+      {#if side.belowBar}<p>Lighter than the bar.</p>{:else if side.plates.length}<div class="plates" role="img" aria-label={`${side.plates.join(', ')} ${sideUnit} per side`}>{#each side.plates as plate}<span class="num" style:height={`${44 + 44 * Math.min(1, plate / sizes[0])}px`}>{plate}</span>{/each}</div>{:else}<p>Empty bar.</p>{/if}
+      {#if side.off > 0}<p class="small">{side.off} {sideUnit} cannot be loaded with these plates.</p>{/if}</Section>{/if}
     <Section title="Warm-up">
       {#if ramp.length}<ul class="list">{#each ramp as set}{@const kg = fromDisplayLoad(set.load, units)}{@const added = order.some((i) => { const d = detail.sets[setKey(exercise.id, i)]; return d?.type === 'warmup' && d.weight === kg; })}
         <li class="item"><span class="grow num"><span><b>{set.load} {units}</b> × {set.reps}</span></span>{#if live && app.detailed}<button type="button" class="btn" disabled={added || total >= MAX_SETS_LOGGED} onclick={() => app.addLiveSet(exercise, { kg, reps: set.reps })}>{added ? 'Logged' : 'Log'}</button>{/if}</li>{/each}</ul>
@@ -112,6 +131,7 @@
   {:else if tab === 'How to' && v}<ExerciseInfo {v} />
   {:else}
     {#if swappedFrom}<button type="button" class="btn wide" disabled={app.sheetBusy} onclick={() => app.swapLift(exercise, null)}>Go back to {nice(swappedFrom.name)}</button>{/if}
+    <Backup lift={exercise} />
     <p class="small">These train the same muscles. The change is for today only.</p>
     <Picker exclude={[exercise.id, ...inSession]} like={exercise} busy={app.sheetBusy} onpick={(choice) => app.swapLift(exercise, choice)} />
     <button type="button" class="btn wide" disabled={app.sheetBusy} onclick={() => app.leaveOutLift(exercise)}>Leave this out today</button>

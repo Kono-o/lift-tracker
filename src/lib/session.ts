@@ -1,8 +1,9 @@
 import type { User } from '@supabase/supabase-js';
+import { DEMO, DEMO_KEY } from '$lib/demo/mode';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$lib/publicConfig';
 
-/** Where the auth client keeps the session. Same as its default, named so it can be read here. */
-export const AUTH_KEY = `sb-${new URL(PUBLIC_SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
+/** Where the auth client keeps the session. Same as its default, named so it can be read here. Tabs of one key share sign-outs, so the demo has its own. */
+export const AUTH_KEY = DEMO ? DEMO_KEY : `sb-${new URL(PUBLIC_SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 
 /**
  * Who is signed in according to this device, even when the access token has

@@ -392,6 +392,8 @@ export interface Exercise {
 
 	increment: number;
 	current_weight: number | null;
+	/** Today's load is all this gym has, so it must not become the working weight. Never stored. */
+	hold?: boolean;
 	/** Top of a rep range. The load goes up only when every set reaches it. */
 	target_reps_max?: number | null;
 

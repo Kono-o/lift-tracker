@@ -7,9 +7,10 @@
   import { dateShort, many, percent, round, span } from '$lib/app/fmt';
   import { to } from '$lib/app/nav.svelte';
 
-  import { weeklyTotals, weekStreaks } from '$lib/training/analytics';
+  import { isFinished, weeklyTotals, weekStreaks } from '$lib/training/analytics';
+  import { training } from '$lib/training/store.svelte';
   import { formatLoad, formatVolume } from '$lib/units';
-  import { addDays } from '$lib/dates';
+  import { addDays, daysBetween } from '$lib/dates';
   import WeeklyChart from './WeeklyChart.svelte';
   import Item from '$lib/ui/Item.svelte';
   import Meter from '$lib/ui/Meter.svelte';
@@ -18,6 +19,7 @@
   import Coached from '../shared/Coached.svelte';
   /** How training is going, in one look, with a way to every page behind it. */
   const app = useApp(), today = $derived(app.REAL_TODAY_STR);
+  const first = $derived(training.logs.find((log) => isFinished(log))?.workout_date ?? null);
   let every = $state(false), browsing = $state(false);
   const PAGES = [
     ['history','History','back'], ['lifts','Lifts','bar'], ['muscles','Muscles','run'],
@@ -33,9 +35,9 @@
     <button type="button" onclick={() => browsing = true}><Glyph name="more" size={19} />More</button>
   </nav>
   <Coached needs={1} text="Finish your first workout and your progress shows up here.">{#snippet children(coach)}
-    {@const start = coach.facts.weekStart}{@const weeks = weeklyTotals(coach.facts.logs, today, 12, start)}{@const now = weeks[11]}{@const before = weeks[10]}{@const goal = coach.facts.weeklyGoal}{@const streak = weekStreaks(coach.facts.logs, today, start, goal)}{@const review = coach.review(addDays(today, -7))}{@const insights = coach.insights}{@const discipline = coach.discipline}
+    {@const start = coach.facts.weekStart}{@const weeks = weeklyTotals(coach.facts.logs, today, 12, start)}{@const now = weeks[11]}{@const before = weeks[10]}{@const ever = first ? weeklyTotals(coach.facts.logs, today, Math.ceil(daysBetween(first, today) / 7) + 1, start) : []}{@const lifted = ever.reduce((sum, week) => sum + week.volume, 0)}{@const count = ever.reduce((sum, week) => sum + week.sessions, 0)}{@const goal = coach.facts.weeklyGoal}{@const streak = weekStreaks(coach.facts.logs, today, start, goal)}{@const review = coach.review(addDays(today, -7))}{@const insights = coach.insights}{@const discipline = coach.discipline}
     <div class="cols"><div class="stack loose">
-      <Section title="Last 12 weeks" href={to('progress', 'charts')} more="All charts"><WeeklyChart {weeks} units={app.units} /></Section>
+      <Section title="Last 12 weeks" href={to('progress', 'charts')} more="All charts"><WeeklyChart {weeks} units={app.units} />{#if lifted}<p class="small num">{formatVolume(lifted, app.units)} lifted in {many(count, 'workout')} so far.</p>{/if}</Section>
       <Section title="This week">
         <div class="week"><div class="total"><b>{now.sessions}</b> / {goal}<span>Workouts</span></div><dl class="tiles"><div><dt>Sets</dt><dd>{round(now.sets)}</dd></div><div><dt>Volume</dt><dd>{formatVolume(now.volume, app.units)}</dd></div><div><dt>Time</dt><dd>{span(now.minutes)}</dd></div><div><dt>Streak</dt><dd>{many(streak.current, 'week')}</dd><span class="small">best {streak.best}</span></div></dl></div>
         {#if now.volume && before.volume}<p class="small">Volume {change(now.volume, before.volume)} so far.</p>{/if}

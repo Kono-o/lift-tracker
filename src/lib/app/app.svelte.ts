@@ -7,13 +7,17 @@ import { getContext, setContext } from 'svelte';
 import { formatDistance, formatLoad } from '$lib/units';
 import { DraftCancellations } from '$lib/workout/draftCancellations';
 import { nextSet } from '$lib/workout/nextSet';
-import { applySession, clearLift, emptyDetail, forget, MAX_SETS_LOGGED, meetsTarget, patchPain, patchSet, plannedIdFor, readDetail, removeExtra, setKey, setLoad, setTotal, stampSets, type LiftPain, type SessionDetail } from '$lib/workout/detail';
+import { applySession, clearLift, closeLift, emptyDetail, forget, MAX_SETS_LOGGED, meetsTarget, patchPain, patchSet, plannedIdFor, readDetail, removeExtra, setKey, setLoad, setTotal, stampSets, type Fit, type LiftPain, type SessionDetail } from '$lib/workout/detail';
 import { dropFinish, finishKey, isRetryable, pendingFinishes, pendingLog, queueFinish, type PendingFinish } from '$lib/workout/outbox';
 import { liveCounts, loggedSet, snapshotCounts, snapshotOutcome } from '$lib/workout/status';
 import { dayLog, describeSets, exerciseHistory, isFinished, keyOf, logKey, nextSession, records, setRecords } from '$lib/training/analytics';
 import { carryOver } from '$lib/catalog/engine';
 import { exerciseFrom, sameLift, variationOf, type Variation } from '$lib/training/library';
 import { training } from '$lib/training/store.svelte';
+import { kit } from '$lib/training/kit.svelte';
+import { fitLift } from '$lib/training/places';
+import { catchUp } from '$lib/training/waiting';
+import { keepAwake } from '$lib/awake';
 import { coaching } from '$lib/coach/store.svelte';
 import { planNudges } from '$lib/coach/nudges';
 import { shareWorkout, unshareWorkout, workoutRunning } from '$lib/coach/phone';
@@ -56,6 +60,7 @@ export function createApp() {
     }) | {start:0; finishing?:true}): Promise<NoticeChanges|undefined>;
     addListener(event:'control', fn:(event:{token:string;command:string;sentAt:number})=>void): Promise<PluginListenerHandle>;
     addListener(event:'openSession', fn:()=>void): Promise<PluginListenerHandle>;
+    keepAwake(options:{on:boolean}): Promise<void>;
   }>('WorkoutNotice');
   const canShowLive = Capacitor.isPluginAvailable('WorkoutNotice');
 
@@ -153,11 +158,13 @@ export function createApp() {
   let activeRoutinePlan = $state<ActiveRoutinePlan | null>(null);
   let activeRoutineMeta = $derived.by<ActiveRoutinePlan | UserRoutineListItem | null>(() => {
     if (!activeRoutineId) return null;
-    const listed = preloadedRoutineList.find((r) => r.id === activeRoutineId);
-    if (listed) return listed;
-    if (activeRoutinePlan?.id === activeRoutineId) return activeRoutinePlan;
-    return null;
+    return waits(preloadedRoutineList.find((r) => r.id === activeRoutineId) ?? (activeRoutinePlan?.id === activeRoutineId ? activeRoutinePlan : null));
   });
+  /** A cycle that waits is counted from the day it last moved to. The server hears about it when there is a connection. */
+  function waits<T extends { id: string; schedule_mode?: string } | null>(row: T): T {
+    const held = row?.schedule_mode === 'cycle' ? kit.waiting[row.id] : undefined;
+    return held ? { ...row, cycle_anchor_date: held.anchor, moved_on: held.moved } : row;
+  }
   let activeRoutineIsCycle = $derived(activeRoutineMeta?.schedule_mode === 'cycle');
 
   /** User preference blob (theme, haptics, reminders, …). */
@@ -172,6 +179,39 @@ export function createApp() {
     preferences = { ...preferences, [key]: value } as Required<AppPreferences>;
     queuePreferencesSave();
   }
+  /** Moves a waiting cycle past the days that were missed, and tells the server where it stands now. */
+  let cyclePush = '';
+  $effect(() => {
+    const row = activeRoutineMeta, held = row && kit.waiting[row.id], today = REAL_TODAY_STR;
+    // Logs of another device may still be on their way. Without a connection there is nothing better to go by.
+    if (!row || !held || row.schedule_mode !== 'cycle' || !hasInitialLoad || !currentUser || !(offlineMode ? training.ready : training.fresh)) return;
+    const slots = Array.from({ length: Math.max(1, row.cycle_length ?? 1) }, (_, i) => row.cycle_slots?.[i] ?? null), logs = training.logs;
+    untrack(() => {
+      const own = new Set(slots), done = new Map<string, string[]>();
+      for (const log of logs) if (log.workout_date >= held.from && log.template_id && own.has(log.template_id) && (log.workout_status === 1 || isFinished(log))) done.set(log.workout_date, [...(done.get(log.workout_date) ?? []), log.template_id]);
+      const next = catchUp(slots, held, (date) => done.get(date) ?? [], today);
+      if (next !== held) kit.setWaiting(row.id, next);
+      if (next.anchor === next.sent || offlineMode || cyclePush === next.anchor || activeRoutineIsReadonly) return;
+      const anchor = cyclePush = next.anchor, owner = currentUser!.id;
+      void db.saveRoutineCycle(row.id, slots.length, anchor, slots).then(() => {
+        const now = kit.waiting[row.id];
+        if (owner !== currentUser?.id || !now) return;
+        changeRevision++;
+        kit.setWaiting(row.id, { ...now, sent: anchor });
+      }, (err) => console.warn('cycle start not saved', err)).finally(() => { if (cyclePush === anchor) cyclePush = ''; });
+    });
+  });
+  /** Somebody set the day of the cycle elsewhere, such as through the API. That choice wins. */
+  function adoptCycles(rows: { id: string; schedule_mode?: string; cycle_anchor_date?: string | null }[], asked: number) {
+    for (const row of rows) {
+      const held = kit.waiting[row.id], anchor = row.cycle_anchor_date;
+      if (held && anchor && row.schedule_mode === 'cycle' && anchor !== held.sent && anchor !== held.anchor && kit.changedAt < asked) kit.setWaiting(row.id, { anchor, sent: anchor, from: REAL_TODAY_STR, moved: REAL_TODAY_STR });
+    }
+  }
+  /** The screen stays on between sets. */
+  $effect(() => { void keepAwake(workoutState === 'active' && preferences.keep_awake !== false, isNativeApp() ? noticePlugin.keepAwake : undefined); });
+  /** Counts finished rests, so the screen can flash for each. */
+  let restsEnded = $state(0);
   let preferenceRevision = 0;
   let preferenceDirty = false;
   let preferenceWriter: symbol | null = null;
@@ -267,14 +307,14 @@ export function createApp() {
 
   /** What the coach knows. Snapshots, because it keeps answers it already worked out. */
   coaching.give(() => currentUser && hasInitialLoad ? {
-    today: REAL_TODAY_STR, logs: training.logs, preferences: $state.snapshot(preferences) as typeof preferences, routine: $state.snapshot(activeRoutinePlan) as typeof activeRoutinePlan,
+    today: REAL_TODAY_STR, logs: training.logs, preferences: $state.snapshot(preferences) as typeof preferences, routine: waits($state.snapshot(activeRoutinePlan) as typeof activeRoutinePlan),
     schedule: $state.snapshot(schedule), templates: $state.snapshot(templates) as Template[], library: $state.snapshot(exerciseLibrary) as Exercise[], readings: $state.snapshot(bodyReadings),
     stats: trackedStats.map((s) => ({ name: s.name, unit: s.unit, values: { ...fullStatHistory[s.id], ...statLogs[s.id] } })),
   } : null);
   /** Plan the coach's notifications again after anything they depend on changed. Android shows them with the app closed. */
   $effect(() => {
     if (!notificationsAvailable()) return;
-    void [bodyReadings, statLogs, trackedStats, training.logs, training.ready, coaching.ready, coaching.athlete, coaching.block, schedule, templates, activeRoutinePlan, REAL_TODAY_STR, currentUser, hasInitialLoad];
+    void [bodyReadings, statLogs, trackedStats, training.logs, training.ready, coaching.ready, coaching.athlete, coaching.block, schedule, templates, activeRoutinePlan, kit.waiting, kit.place, REAL_TODAY_STR, currentUser, hasInitialLoad];
     if (workoutState === 'active') return;
     const timer = setTimeout(() => {
       if (!currentUser) { void syncCoachNudges([]); return; }
@@ -344,6 +384,9 @@ export function createApp() {
 
   function plannedTemplateId(dateStr: string, weekday: number): string | null {
     if (activeRoutineMeta?.schedule_mode === 'cycle') {
+      // Before the cycle last moved it stood somewhere else, so only the logs can say.
+      const moved = kit.waiting[activeRoutineMeta.id]?.moved;
+      if (moved && dateStr < moved) return null;
       return resolveRoutineTemplateForDate(activeRoutineMeta, dateStr);
     }
     return scheduleByDay.get(weekday)?.template_id ?? null;
@@ -1471,6 +1514,7 @@ export function createApp() {
 
   let progressDirty = false;
   let progressRevision = 0;
+  const fit: Fit = (ex, snap, planned) => fitLift(ex, kit.place, snap, planned);
   function sessionWeights(template: Template | null | undefined): Record<string, number> {
     return Object.fromEntries((template?.exercises ?? []).flatMap(ex =>
       ex.current_weight != null && (ex.exercise_type === 'reps' || ex.current_weight) ? [[ex.id, ex.current_weight]] : []));
@@ -1576,7 +1620,7 @@ export function createApp() {
     progressDirty = !!backup.unsynced;
     sessionBase = $state.snapshot(template) as Template;
     sessionDetail = readDetail(backup.detail);
-    activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, sessionDetail, backup.weights);
+    activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, sessionDetail, backup.weights, fit);
     template = activeWorkoutTemplate;
     trackedReps = { ...backup.trackedReps };
     completedTimers = { ...backup.completedTimers };
@@ -1738,7 +1782,7 @@ export function createApp() {
     progressDirty = false;
     sessionBase = $state.snapshot(template) as Template;
     sessionDetail = readDetail(log.performance_snapshot?.detail);
-    activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, sessionDetail, log.performance_snapshot?.weights);
+    activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, sessionDetail, log.performance_snapshot?.weights, fit);
     const { reps, times } = hydrateTrackingFromLog(log, template);
     trackedReps = reps;
     completedTimers = times;
@@ -1762,6 +1806,8 @@ export function createApp() {
     if (!activeWorkoutTemplate || !workoutExercisesEditable || !(kg >= 0)) return;
     activeWorkoutTemplate = { ...activeWorkoutTemplate, exercises: activeWorkoutTemplate.exercises.map((ex) =>
       ex.id === exerciseId && ex.exercise_type === 'reps' ? { ...ex, current_weight: Math.min(500, kg) } : ex) };
+    // The step to the next load depends on this one.
+    if (kit.place && sessionBase) activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, sessionDetail, sessionWeights(activeWorkoutTemplate), fit);
     scheduleWorkoutProgressSave();
   }
 
@@ -1799,7 +1845,21 @@ export function createApp() {
   function changeSession(next: SessionDetail) {
     if (workoutState !== 'active') return;
     sessionDetail = next;
-    if (sessionBase) activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, next, sessionWeights(activeWorkoutTemplate));
+    if (sessionBase) activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, next, sessionWeights(activeWorkoutTemplate), fit);
+    scheduleWorkoutProgressSave();
+  }
+
+  /** Train somewhere else. Loads of lifts that have not started follow the equipment there. */
+  function goToPlace(id: string | null) {
+    kit.goTo(id);
+    if (kit.place) setPreference('gym', kit.place.kit);
+    refitSession();
+  }
+  /** `only` is one lift whose machine was just described. The others keep the weight someone chose. */
+  function refitSession(only?: string) {
+    if (workoutState !== 'active' || !sessionBase) return;
+    const weights = Object.entries(sessionWeights(activeWorkoutTemplate)).filter(([id]) => startedLifts.has(id) || (only && id !== only));
+    activeWorkoutTemplate = applySession(sessionBase, exerciseLibrary, sessionDetail, Object.fromEntries(weights), fit);
     scheduleWorkoutProgressSave();
   }
 
@@ -1900,6 +1960,10 @@ export function createApp() {
     const next = vacate(exercise.id);
     if (next.added.includes(exercise.id)) {
       next.added = next.added.flatMap((id) => id !== exercise.id ? [id] : own ? [own.id] : []);
+      // Something that finishes another lift hands over its place and its sets.
+      const { [exercise.id]: place, ...after } = next.after ?? {}, { [exercise.id]: sets, ...trim } = next.trim;
+      next.after = place && own ? { ...after, [own.id]: place } : after;
+      next.trim = sets && own ? { ...trim, [own.id]: sets } : trim;
     } else {
       const planned = plannedIdFor(next, exercise.id);
       const { [planned]: _, ...swaps } = next.swaps;
@@ -1911,6 +1975,62 @@ export function createApp() {
     if (own) openLift = { id: own.id, name: own.name };
     void hapticSuccess();
   });
+
+  /**
+   * The equipment is taken, so do this instead. Sets already logged stay with the lift they were done on;
+   * the backup takes the ones that are left. One tap, and one tap to take it back.
+   */
+  const useBackup = (exercise: Exercise, to: Exercise | Variation) => changeLifts(async () => {
+    const own = await ownExercise(to, exercise);
+    const live = activeWorkoutTemplate?.exercises.find((ex) => ex.id === exercise.id);
+    if (workoutState !== 'active' || !activeWorkoutTemplate || !live) return;
+    if (activeWorkoutTemplate.exercises.some((ex) => ex.id === own.id) || sessionBase?.exercises.some((ex) => ex.id === own.id && ex.id !== plannedIdFor(sessionDetail, live.id)))
+      throw new Error(`${own.name} is already part of this workout.`);
+    const before = { started: workoutStartedAt, detail: sessionDetail, reps: trackedReps, times: completedTimers, template: activeWorkoutTemplate };
+    const timed = live.exercise_type === 'time', closed = closeLift<unknown>(sessionDetail, live, timed ? completedTimers : trackedReps);
+    if (closed.work && !closed.left) throw new Error('Every set of this one is done.');
+    if (!closed.work) {
+      const next = vacate(live.id);
+      if (next.added.includes(live.id)) {
+        const { [live.id]: place, ...after } = next.after ?? {}, { [live.id]: sets, ...trim } = next.trim;
+        Object.assign(next, { added: next.added.map((id) => id === live.id ? own.id : id), after: place ? { ...after, [own.id]: place } : after, trim: sets ? { ...trim, [own.id]: sets } : trim });
+      } else {
+        const planned = plannedIdFor(next, live.id), { [planned]: _, ...swaps } = next.swaps;
+        next.swaps = own.id !== planned ? { ...swaps, [planned]: own.id } : swaps;
+      }
+      changeSession(next);
+    } else {
+      if (activeTimerExerciseId === live.id) cancelActiveTimer();
+      // Rest goes on while walking over, unless its set moved.
+      if (Object.keys(closed.logged).some((key) => !(key in (timed ? completedTimers : trackedReps)))) stopRestTimer();
+      if (timed) completedTimers = closed.logged as typeof completedTimers; else trackedReps = closed.logged as typeof trackedReps;
+      changeSession({ ...closed.detail, added: [...closed.detail.added, own.id], after: { ...closed.detail.after, [own.id]: plannedIdFor(sessionDetail, live.id) }, trim: { ...closed.detail.trim, [own.id]: closed.left } });
+    }
+    openLift = null;
+    selectLift(own.id);
+    void hapticSuccess();
+    showUndoToast({ label: `${own.name} instead`, onUndo: () => {
+      if (workoutState !== 'active' || workoutStartedAt !== before.started) return;
+      // Sets logged since then are worth more than the undo.
+      if (startedLifts.has(own.id)) { workoutActionError = `${own.name} has sets now. Swap back from its page instead.`; return; }
+      if (activeTimerExerciseId === own.id) cancelActiveTimer();
+      const others = <T,>(now: Record<string, T>, old: Record<string, T>) => ({ ...forget(live.id, now), ...Object.fromEntries(Object.entries(old).filter(([key]) => !(key in forget(live.id, { [key]: 1 })))) });
+      trackedReps = others(trackedReps, before.reps);
+      completedTimers = others(completedTimers, before.times);
+      sessionDetail = { ...before.detail, sets: others(sessionDetail.sets, before.detail.sets) };
+      activeWorkoutTemplate = applySession(sessionBase!, exerciseLibrary, sessionDetail, { ...sessionWeights(activeWorkoutTemplate), ...sessionWeights({ ...before.template, exercises: before.template.exercises.filter((ex) => ex.id === live.id) }) }, fit);
+      selectLift(live.id);
+      scheduleWorkoutProgressSave();
+    } });
+  });
+
+  /** What to do when the equipment of a lift is taken. Added to the own exercises right away, so it is there without a signal. */
+  async function setBackup(lift: Exercise, to: Exercise | Variation | null) {
+    if (!to || 'exercise_type' in to) { kit.setBackup(lift, to); return; }
+    kit.setBackup(lift, to);
+    const own = await ownExercise(to, lift).catch(() => null);
+    if (own) kit.setBackup(lift, own);
+  }
 
   function leaveOutLift(exercise: Exercise) {
     if ((activeWorkoutTemplate?.exercises.length ?? 0) < 2) {
@@ -1935,7 +2055,7 @@ export function createApp() {
 
   /** The plan with swaps and additions but nothing cut, keyed the way it is shown. */
   let untrimmedSession = $derived(sessionBase
-    ? applySession(sessionBase, exerciseLibrary, { ...sessionDetail, trim: {} }, sessionWeights(activeWorkoutTemplate)) : null);
+    ? applySession(sessionBase, exerciseLibrary, { ...sessionDetail, trim: {} }, sessionWeights(activeWorkoutTemplate), fit) : null);
   let liveSeconds = $derived(Object.fromEntries(Object.entries(completedTimers).map(([key, row]) => [key, parseSecondsFromTimeResult(row.result)])));
   let shownTrim = $derived(Object.fromEntries(Object.entries(sessionDetail.trim).map(([id, sets]) => [sessionDetail.swaps[id] ?? id, sets])));
   let startedLifts = $derived(new Set([...Object.keys(trackedReps), ...Object.keys(completedTimers)].map((key) => key.slice(0, key.lastIndexOf('-')))));
@@ -2573,6 +2693,7 @@ export function createApp() {
       schemaVersion = version;
       if (version >= OFFLINE_SCHEMA) void provision(userId, () => currentUser?.id === userId);
       if (version >= COACH_SCHEMA) void coaching.open(userId);
+      if (before < SESSION_SCHEMA && version >= SESSION_SCHEMA) kit.open(userId, true);
       if (version < DETAIL_SCHEMA || before >= DETAIL_SCHEMA) return;
       // First contact with an upgraded server: replace the old "targets met" flags with real records.
       await db.refreshRecords();
@@ -2582,6 +2703,7 @@ export function createApp() {
 
   function applyBootstrap(boot: SessionBootstrap, opts: { isInitial: boolean; preserveSession: boolean }) {
     schedule = boot.schedule;
+    if (currentUser) kit.open(currentUser.id, schemaVersion >= SESSION_SCHEMA);
     templates = boot.templates;
     exerciseLibrary = boot.exerciseLibrary ?? [];
      // server state is now authoritative
@@ -2694,7 +2816,7 @@ export function createApp() {
       if (userId !== currentUser?.id) return;
       if (userId) await flushChanges(userId);
       if (userId !== currentUser?.id) return;
-      const editsAtStart = changeRevision;
+      const editsAtStart = changeRevision, askedAt = Date.now();
       const prefsAtStart = preferenceRevision;
       const editedBeforeLoad = preferenceDirty;
       const boot = await runDbActivityBatch(() =>
@@ -2717,6 +2839,7 @@ export function createApp() {
       if (openedEarly && workoutState !== 'active') preserveSession = false;
       if (editedBeforeLoad || preferenceRevision !== prefsAtStart) boot.preferences = $state.snapshot(preferences);
       applyBootstrap(boot, { isInitial, preserveSession });
+      adoptCycles(boot.routineList ?? [], askedAt);
 
       lastBoot = boot;
       if (userId) saveBootCache(userId, todayStr, boot);
@@ -2813,6 +2936,7 @@ export function createApp() {
             void snapshot.remove('history:' + previousOwner);
             void snapshot.remove('coach:' + previousOwner);
             training.forget();
+            kit.forget();
             void coaching.forget();
           }
           diagnostics.clear();
@@ -2894,6 +3018,7 @@ export function createApp() {
             clearActiveSessionBackup();
             clearBootCache();
             training.forget();
+            kit.forget();
             void coaching.forget();
           }
           cancelLoadRetry();
@@ -3043,7 +3168,7 @@ export function createApp() {
     sessionBase = $state.snapshot(template) as Template;
     const plan = coaching.planFor(template.id, REAL_TODAY_STR);
     sessionDetail = { ...emptyDetail(), ...(plan ? { plan } : {}), ...(sessionNo > 1 ? { session: sessionNo } : {}), ...(schemaVersion >= SESSION_SCHEMA ? { start: coaching.startOf(template.id) } : {}) };
-    activeWorkoutTemplate = plan ? applySession(sessionBase, exerciseLibrary, sessionDetail) : sessionBase;
+    activeWorkoutTemplate = plan || kit.place ? applySession(sessionBase, exerciseLibrary, sessionDetail, undefined, fit) : sessionBase;
     workoutProgressSaveGen++;
     cancelProgressRetry();
     finishSyncPending = false;
@@ -3800,6 +3925,7 @@ export function createApp() {
         restNotificationPending = false;
         playRestEnd();
         void hapticSuccess();
+        restsEnded++;
         writeActiveSessionBackup();
         // Show the 100% filled bar briefly (via the isPast force + effectiveRawDot), then stop the rest UI.
         // This makes the visual reach 100% at 00:00 and then the rest "completes" (bar disappears, back to sets).
@@ -4499,6 +4625,7 @@ export function createApp() {
         for (const item of pendingChanges(owner)) settle(owner, item);
         for (const item of pendingFinishes(owner)) dropFinish(owner, finishKey(item));
         localStorage.removeItem('lift:prefs:' + owner);
+        kit.forget(true);
         localStorage.removeItem('lift:cancel:1:' + owner);
       }
       currentUser = null;
@@ -4613,6 +4740,7 @@ export function createApp() {
     get detailed() { return detailed; },
     get withCatalog() { return withCatalog; },
     get units() { return units; },
+    get restsEnded() { return restsEnded; },
     get daySwap() { return daySwap; },
     get trainableTemplates() { return trainableTemplates; },
     get waitingFinishes() { return waitingFinishes; },
@@ -4688,7 +4816,7 @@ export function createApp() {
     get openLog() { return openLog; }, set openLog(value) { openLog = value; },
     get statSaveError() { return statSaveError; }, set statSaveError(value) { statSaveError = value; },
     get bodySaveError() { return bodySaveError; }, set bodySaveError(value) { bodySaveError = value; },
-    setPreference, setPreferences, toggleNotificationPreference, toggleReminderDay, changeReminder, changeReminderDay, templateIdForDate, plannedTemplateId, startUpdateInstall, closeUpdatePrompt, closePostUpdate, openGitHubReleases, selectDate, retrySelectedDayLog, completionStatusForLog, refreshBodyReadings, persistBodyReading, removeBodyReading, persistBodyProfile, shuffleAvatarSeed, handleUsernameAuth, setAuthMode, commitAccountNameEdit, handleChangePassword, handleSignOut, handleDeleteAccount, setDaySwap, shownSet, isWaiting, showPrBadge, lastTimeLine, getSetBubbleStatus, isSetUnlockedForLogging, setWorkingWeight, liftFromLogs, changeSession, patchLiveSet, clearLiveSet, addLiveSet, removeLiveSet, swapLift, leaveOutLift, addLift, trimSession, showLog, amendLog, setSessionNote, setLiftNote, setLiftPain, ownExercise, persistStatLogEntry, persistStatTodayLog, setStatTodayInputDraft, deleteStatLogEntry, resolveChange, flushChanges, startWithExample, loadData, refresh, startWorkout, startFree, anotherSession, viewSession, finishWorkout, retryFinish, discardFinish, quickLog, logTarget, startTimedSet, toggleExerciseTimer, stopAndSaveTimedSet, cancelActiveTimer, activateOrSwitchTimeSet, adjustRest, stopRestTimer, beginSkipRevert, beginCancelRevert, beginEraseRevert, undoRestLog, durationSecondsFromLog, activateRoutine, setTrackedStats, setTemplates, setLibrary, setRoutineList,
+    setPreference, setPreferences, toggleNotificationPreference, toggleReminderDay, changeReminder, changeReminderDay, templateIdForDate, plannedTemplateId, startUpdateInstall, closeUpdatePrompt, closePostUpdate, openGitHubReleases, selectDate, retrySelectedDayLog, completionStatusForLog, refreshBodyReadings, persistBodyReading, removeBodyReading, persistBodyProfile, shuffleAvatarSeed, handleUsernameAuth, setAuthMode, commitAccountNameEdit, handleChangePassword, handleSignOut, handleDeleteAccount, setDaySwap, shownSet, isWaiting, showPrBadge, lastTimeLine, getSetBubbleStatus, isSetUnlockedForLogging, setWorkingWeight, liftFromLogs, changeSession, patchLiveSet, clearLiveSet, addLiveSet, removeLiveSet, swapLift, useBackup, setBackup, goToPlace, refitSession, leaveOutLift, addLift, trimSession, showLog, amendLog, setSessionNote, setLiftNote, setLiftPain, ownExercise, persistStatLogEntry, persistStatTodayLog, setStatTodayInputDraft, deleteStatLogEntry, resolveChange, flushChanges, startWithExample, loadData, refresh, startWorkout, startFree, anotherSession, viewSession, finishWorkout, retryFinish, discardFinish, quickLog, logTarget, startTimedSet, toggleExerciseTimer, stopAndSaveTimedSet, cancelActiveTimer, activateOrSwitchTimeSet, adjustRest, stopRestTimer, beginSkipRevert, beginCancelRevert, beginEraseRevert, undoRestLog, durationSecondsFromLog, activateRoutine, setTrackedStats, setTemplates, setLibrary, setRoutineList,
   };
 }
 

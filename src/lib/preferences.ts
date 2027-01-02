@@ -29,6 +29,10 @@ export interface AppPreferences {
 	weekly_goal?: number;
 	/** Bar used by the plate calculator, in kg. */
 	bar_kg?: number;
+	/** The screen stays on while a workout runs. */
+	keep_awake?: boolean;
+	/** The screen flashes when a rest is over, for loud gyms. */
+	rest_flash?: boolean;
 	/** Equipment this person can use. Empty means everything. */
 	gym?: string[];
 	/** Saved catalog keys, newest first. */
@@ -57,6 +61,8 @@ export const DEFAULT_PREFERENCES: Required<AppPreferences> = {
 	load_units: "kg",
 	weekly_goal: 3,
 	bar_kg: 20,
+	keep_awake: true,
+	rest_flash: false,
 	gym: [],
 	favorites: [],
 };

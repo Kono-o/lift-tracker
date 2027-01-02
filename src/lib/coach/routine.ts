@@ -13,7 +13,7 @@ export type Lift = {
 };
 export type Day = { id: string; name: string; lifts: Lift[] };
 /** `slots` is the calendar: one entry per weekday from Sunday, or per day of a cycle. */
-export type Routine = { id: string; name: string; weekly: boolean; anchor: string | null; slots: (string | null)[]; days: Day[] };
+export type Routine = { id: string; name: string; weekly: boolean; anchor: string | null; slots: (string | null)[]; days: Day[]; /** A cycle that waits last moved on this day. What it held before can only be read from the logs. */ moved?: string };
 
 type Rows = { routines: any[]; templates: any[]; week: any[]; exercises: Exercise[] };
 /** From the rows the app and the API already load. */
@@ -31,7 +31,7 @@ export function readRoutine(rows: Rows, id?: string): Routine | null {
 	const known = new Set(days.map((d) => d.id));
 	const slots = (weekly ? Array.from({ length: 7 }, (_, d) => rows.week.find((w) => w.routine_id === row.id && w.day_of_week === d)?.template_id ?? null)
 		: Array.from({ length: Math.max(1, row.cycle_length ?? 7) }, (_, i) => row.cycle_slots?.[i] ?? null)).map((slot) => slot && known.has(slot) ? slot : null);
-	return { id: row.id, name: row.name, weekly, anchor: row.cycle_anchor_date ?? null, slots, days };
+	return { id: row.id, name: row.name, weekly, anchor: row.cycle_anchor_date ?? null, slots, days, ...(!weekly && row.moved_on ? { moved: row.moved_on } : {}) };
 }
 export const liftOf = (ex: Exercise, linked = false): Lift => ({
 	id: ex.id, name: ex.name, catalog_key: ex.catalog_key ?? variationOf(ex)?.key ?? null, setup_label: ex.setup_label ?? null, muscle_ids: ex.catalog_muscle_ids ?? [], timed: ex.exercise_type === 'time',

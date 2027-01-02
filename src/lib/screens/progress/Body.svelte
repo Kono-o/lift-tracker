@@ -24,9 +24,10 @@
   const metrics = $derived(availableMetrics(rows)), active = $derived(metrics.some((m) => m.key === key) ? key : 'weight_kg'), series = $derived(buildSeries(rows, active)), points = $derived(filterRange(series, range, now)), sum = $derived(summarize(points)), tier = $derived(seriesTier(rows, active));
   const show = (n: number | null) => formatMetric(active, n, units);
   // One point per day: the last reading counts.
-  const chart = $derived({ title: nice(metricByKey(active).label), kind: 'line' as const, unit: '', x: 'date' as const, series: [{ key: active, label: '', unit: '', band: null, points: [...new Map(points.map((p) => [toDateStr(new Date(p.at)), p.value]))].map(([x, y]) => ({ x, y })) }] });
+  const goal = $derived(coaching.athlete.weight_target);
+  const chart = $derived({ title: nice(metricByKey(active).label), kind: 'line' as const, unit: '', x: 'date' as const, series: [{ key: active, label: goal && active === 'weight_kg' ? 'Weight' : '', unit: '', band: null, points: [...new Map(points.map((p) => [toDateStr(new Date(p.at)), p.value]))].map(([x, y]) => ({ x, y })) }, ...(goal && active === 'weight_kg' && points.length > 1 ? [{ key: 'goal', label: 'Goal', unit: '', band: null, points: [points[0], points[points.length - 1]].map((p) => ({ x: toDateStr(new Date(p.at)), y: goal.kg })) }] : [])] });
   const coach = $derived(coaching.ready ? coaching.coach : null), body = $derived(coach?.body ?? null), trend = $derived(coach ? drawChart(coach, 'weight', {}) : null), sites = $derived(coach ? drawChart(coach, 'body', {}) : null);
-  const incomplete = $derived(!profile.sex || !profile.date_of_birth || !profile.height_cm), goal = $derived(coaching.athlete.weight_target);
+  const incomplete = $derived(!profile.sex || !profile.date_of_birth || !profile.height_cm);
   const TIER = { ...TIER_LABEL, mixed: 'Mixed' };
   async function erase(row: DerivedReading) { if (await confirm({ title: 'Delete this weigh-in?', body: `${formatBodyMass(row.reading.weight_kg, units)}, ${formatMeasuredAt(row.reading.measured_at)}`, yes: 'Delete', no: 'Keep it' }) && await task.run(() => app.removeBodyReading(row.reading), 'Deleted')) open = null; }
 </script>

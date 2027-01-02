@@ -15,6 +15,8 @@
   import Page from '$lib/ui/Page.svelte';
   import Section from '$lib/ui/Section.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
+  import Pick from '$lib/ui/Pick.svelte';
+  import { kit } from '$lib/training/kit.svelte';
   import { explain, Task } from '$lib/ui/task.svelte';
   import RoutinePreview from '../shared/RoutinePreview.svelte';
   import ScheduleEditor from './ScheduleEditor.svelte';
@@ -64,7 +66,7 @@
         {:else}<Item title={nice(t.name)} sub={t.exercises.length ? t.exercises.slice(0, 4).map((ex) => nice(ex.name)).join(', ') + (t.exercises.length > 4 ? ` and ${t.exercises.length - 4} more` : '') : 'Empty. Tap to add exercises.'} href={to('plan', 'workout', t.id)} />{/if}{:else}<li class="item">No workouts yet. Add the first one, such as Push or Full body.</li>{/each}</ul>
       <button type="button" class="btn wide" disabled={task.busy} onclick={add}>{task.busy ? 'Working…' : 'Add a workout'}</button></Section>
     <Section title="Schedule">{#snippet action()}<span class="small" role="status">{saving.busy ? 'Saving…' : ''}</span>{/snippet}
-      <Notice text={saving.error} />{#if active}<p class="small">For single days off, start times and runs, <a href={to('plan', 'schedule')}>open the schedule</a>.</p>{/if}{#if slots}{@const usable = templates.filter((t) => t.exercises.length)}{#if usable.length}<ScheduleEditor value={slots} templates={usable} today={app.REAL_TODAY_STR} weekStart={app.preferences.week_starts_on ?? 0} disabled={running} onchange={change} />{#if running}<p class="small">The schedule can be changed after this workout.</p>{/if}{:else}<p class="small">Add exercises to a workout first. Then choose its days here.</p>{/if}{:else if !failed}<p role="status">Loading…</p>{/if}</Section></div>
+      <Notice text={saving.error} />{#if active}<p class="small">For single days off, start times and runs, <a href={to('plan', 'schedule')}>open the schedule</a>.</p>{/if}{#if slots}{@const usable = templates.filter((t) => t.exercises.length)}{#if usable.length}<ScheduleEditor value={slots} templates={usable} today={app.REAL_TODAY_STR} weekStart={app.preferences.week_starts_on ?? 0} disabled={running} onchange={change} />{#if !slots.weekly}<Pick label="When you miss a day" options={[['go', 'Move on'], ['wait', 'Wait for me']]} value={kit.waiting[id] ? 'wait' : 'go'} disabled={running || saving.busy} onpick={(v) => kit.setWaiting(id, v === 'wait' ? { anchor: slots!.anchor, sent: slots!.anchor, from: app.REAL_TODAY_STR, moved: app.REAL_TODAY_STR } : null)} /><p class="small">{kit.waiting[id] ? 'A missed workout stays next until you do it.' : 'The cycle goes on, done or not.'}</p>{/if}{#if running}<p class="small">The schedule can be changed after this workout.</p>{/if}{:else}<p class="small">Add exercises to a workout first. Then choose its days here.</p>{/if}{:else if !failed}<p role="status">Loading…</p>{/if}</Section></div>
   {:else}<p>You follow this routine, so it changes when its owner changes it. Copy it to make it your own.</p><button type="button" class="btn wide" disabled={task.busy} onclick={copy}>{task.busy ? 'Copying…' : 'Copy to my routines'}</button>
     {#if shared}<RoutinePreview routine={shared} units={app.units} open />{:else if !failed}<p role="status">Loading…</p>{/if}{/if}
 </Page>

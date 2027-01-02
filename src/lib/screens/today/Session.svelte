@@ -9,6 +9,8 @@
   import { PHASES, type Phase } from '$lib/coach/block';
   import { coaching } from '$lib/coach/store.svelte';
   import { formatLoad, fromDisplayLoad, toDisplayLoad } from '$lib/units';
+  import { kit } from '$lib/training/kit.svelte';
+  import { loadsFor, sideOf } from '$lib/training/places';
   import { setKey, setLoad, setTotal } from '$lib/workout/detail';
   import { choose, confirm } from '$lib/ui/ask.svelte';
   import Readout from '$lib/ui/Readout.svelte';
@@ -19,9 +21,11 @@
   import Sheet from '$lib/ui/Sheet.svelte';
   import SessionSheet from './SessionSheet.svelte';
   import SetSheet from './SetSheet.svelte';
+  import Taken from './Taken.svelte';
+  import GymPick from '../shared/GymPick.svelte';
   /** The running workout, one lift in front at a time and all of them in the strip above. Tap an empty set to log it as planned, tap a done one to change it. The dock below always knows what is next. */
   const app = useApp(), template = $derived(app.activeWorkoutTemplate), detail = $derived(app.sessionDetail);
-  let adjusting = $state(false), menu = $state(false), editing = $state<{ id: string; index: number } | null>(null);
+  let adjusting = $state(false), menu = $state(false), editing = $state<{ id: string; index: number } | null>(null), taken = $state<string | null>(null), moving = $state(false);
   const block = $derived(detail.plan?.block ?? null), why = $derived(detail.plan?.why ?? []);
   const linked = (ex: Exercise) => !!template?.superset_with_next?.includes(ex.id) || !!ex.superset_with_next;
   const held = (ex: Exercise) => (!!app.activeRestExerciseId && app.activeRestExerciseId !== ex.id) || !!app.restFadeExerciseId;
@@ -38,6 +42,15 @@
     app.logTarget(ex.id, i, ex.target_reps);
   }
   const lift = (ex: Exercise) => { app.openLift = { id: ex.id, name: ex.name, catalog_key: ex.catalog_key, setup_label: ex.setup_label }; };
+  const stopsOf = (ex: Exercise) => { const list = loadsFor(ex, kit.place); return list && [...new Set(list.map((kg) => toDisplayLoad(kg, app.units)))]; };
+  const sideText = (ex: Exercise) => { const side = sideOf(ex, ex.current_weight, kit.place, toDisplayLoad(app.preferences.bar_kg, app.units), app.units); return !side || side.belowBar ? '' : side.plates.length ? `${side.plates.join(' + ')}${side.unit === app.units ? '' : ` ${side.unit}`} a side${side.off > 0 ? `, ${side.off} ${side.unit} short` : ''}` : 'Empty bar'; };
+  const backup = (ex: Exercise) => { const to = kit.backupFor(ex, app.exerciseLibrary); return to && !template?.exercises.some((other) => other.id === to.id) ? to : null; };
+  async function occupied(ex: Exercise) {
+    const to = backup(ex);
+    if (!to) { taken = ex.id; return; }
+    await app.useBackup(ex, to);
+    if (app.sheetError) app.workoutActionError = app.sheetError;
+  }
   const edited = $derived(editing ? template?.exercises.find((ex) => ex.id === editing!.id) ?? null : null);
   let deck = $state<HTMLElement>(), front = $state(0), wide = $state(false);
   $effect(() => { const m = matchMedia('(min-width: 900px)'), set = () => wide = m.matches; set(); m.addEventListener('change', set); return () => m.removeEventListener('change', set); });
@@ -111,7 +124,7 @@
         <span class="who"><strong>{logged}</strong> of {setTotal(detail, ex)} sets</span>
       </button>
       <div class="desk">
-        {#if ex.exercise_type !== 'time'}<Num label="Working weight" unit={app.units} hide dial major={ex.increment && toDisplayLoad(ex.increment, app.units) >= 5 ? 2 : 4} value={ex.current_weight == null ? null : toDisplayLoad(ex.current_weight, app.units)} max={toDisplayLoad(500, app.units)} step={ex.increment ? toDisplayLoad(ex.increment, app.units) : app.units === 'lb' ? 5 : 2.5} placeholder="Weight" onchange={(n) => { if (n != null) app.setWorkingWeight(ex.id, fromDisplayLoad(n, app.units)); }} />{/if}
+        {#if ex.exercise_type !== 'time'}<Num label="Working weight" unit={app.units} hide dial major={ex.increment && toDisplayLoad(ex.increment, app.units) >= 5 ? 2 : 4} value={ex.current_weight == null ? null : toDisplayLoad(ex.current_weight, app.units)} max={toDisplayLoad(500, app.units)} stops={stopsOf(ex)} step={ex.increment ? toDisplayLoad(ex.increment, app.units) : app.units === 'lb' ? 5 : 2.5} placeholder="Weight" onchange={(n) => { if (n != null) app.setWorkingWeight(ex.id, fromDisplayLoad(n, app.units)); }} />{@const side = sideText(ex)}{#if side}<p class="side num">{side}</p>{/if}{/if}
         <div class="bubbles">
           {#each Array.from({ length: setTotal(detail, ex) }) as _, i (i)}
             {@const status = app.getSetBubbleStatus(ex, i)}{@const done = status !== 'empty'}{@const open = app.isSetUnlockedForLogging(ex.id, i, ex.exercise_type === 'time')}{@const own = detail.sets[setKey(ex.id, i)]?.weight}
@@ -121,6 +134,7 @@
           {/each}
         </div>
         {#if tip}<p class="small"><b style="color:var(--fg)">{tip.title}.</b> {tip.why}</p>{#if tip.kg != null && ex.current_weight != null && Math.abs(tip.kg - ex.current_weight) > .01}<button type="button" class="btn use" onclick={() => app.setWorkingWeight(ex.id, tip.kg!)}>Use {formatLoad(tip.kg, app.units)}</button>{/if}{/if}
+        {#if logged < setTotal(detail, ex)}{@const to = backup(ex)}<button type="button" class="taken" disabled={app.sheetBusy} onclick={() => occupied(ex)}>Taken?{#if to}<span class="clip">{nice(to.name)}</span>{:else}<span>Do something else</span>{/if}<Glyph name="chevronRight" size={12} /></button>{/if}
         {#if detail.notes[ex.id]}<p class="small">Note: {detail.notes[ex.id]}</p>{/if}
       </div>
     </li>
@@ -145,7 +159,10 @@
   <li><button type="button" class="item b" onclick={() => { menu = false; adjusting = true; }}>Add, shorten or write a note</button></li>
   <li><button type="button" class="item b" onclick={() => app.setPreference('auto_rest_timer', !app.preferences.auto_rest_timer)}>{app.preferences.auto_rest_timer ? 'Turn off the rest timer' : 'Turn on the rest timer'}</button></li>
   <li><button type="button" class="item b" onclick={() => app.setPreference('sounds', !app.preferences.sounds)}>{app.preferences.sounds ? 'Turn sounds off' : 'Turn sounds on'}</button></li>
+  <li><button type="button" class="item b" onclick={() => { menu = false; moving = true; }}><span class="grow">Gym</span><span class="small">{kit.place?.name ?? 'Not set'}</span></button></li>
   <li><button type="button" class="item b" onclick={finish}>Finish now</button></li><li><button type="button" class="item b" onclick={cancel}>Cancel workout</button></li></ul></Sheet>{/if}
+{#if moving}<GymPick onclose={() => moving = false} />{/if}
+{#if taken}{@const ex = template?.exercises.find((row) => row.id === taken)}{#if ex}<Taken exercise={ex} onclose={() => taken = null} />{/if}{/if}
 {#if adjusting}<SessionSheet onclose={() => adjusting = false} />{/if}
 {#if editing && edited}{#key `${editing.id}-${editing.index}`}<SetSheet exercise={edited} index={editing.index} onclose={() => editing = null} onmore={() => { const ex = edited!; editing = null; lift(ex); }} />{/key}{/if}
 <style>
@@ -180,6 +197,8 @@
   .set-bubble--logged { color: #061525; background: var(--h5); animation: load .28s var(--spring); }
   @keyframes load { from { transform: scale(.94); filter: brightness(1.4); } }
   .set-bubble--logged.short { background: #183754; color: #bae5ff; }
+  .side { text-align:center; color:var(--soft); font-size:.88rem; margin-top:-4px; }
+  .taken { display:flex; align-items:center; gap:7px; min-height:40px; max-width:100%; align-self:flex-start; padding:0 2px; color:var(--soft); font-size:.92rem; } .taken span { color:var(--h5); min-width:0; } .taken:disabled { opacity:.5; }
   .use { align-self: flex-start; min-height: 34px; margin-top: -4px; }
   .tiny { font-size: .72rem; font-weight: 520; letter-spacing: 0; display: inline-flex; align-items: center; min-height: 12px; margin-top: 2px; opacity: .85; }
   @media (max-width:899px) {

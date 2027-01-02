@@ -6,6 +6,8 @@
   import BodyDetails from './BodyDetails.svelte';
   import CoachRules from './CoachRules.svelte';
   import Data from './Data.svelte';
+  import Gym from './Gym.svelte';
+  import Gyms from './Gyms.svelte';
   import Goals from './Goals.svelte';
   import Notifications from './Notifications.svelte';
   import Overview from './Overview.svelte';
@@ -21,6 +23,7 @@
 {:else if page === 'settings'}<Settings />
 {:else if page === 'notifications'}<Notifications />
 {:else if page === 'coach'}{#key id}<CoachRules {id} />{/key}
+{:else if page === 'gyms'}{#if id}{#key id}<Gym {id} />{/key}{:else}<Gyms />{/if}
 {:else if page === 'phone'}<Phone />
 {:else if page === 'sharing'}<Sharing />
 {:else if page === 'api'}<Api />

@@ -59,7 +59,7 @@
       <button type="submit" class="btn hot big wide" disabled={app.signingIn || !app.authUsername || app.authPassword.length < (joining ? MIN_PASSWORD_LEN : 1) || (joining && (!!nameProblem || free === 'taken'))}>{app.signingIn ? joining ? 'Creating…' : 'Signing in…' : joining ? 'Create account' : 'Sign in'}</button>
     </form>
     <p class="row wrap">{joining ? 'Already have an account?' : 'New here?'} <button type="button" class="link auth-mode-switch" onclick={() => { app.setAuthMode(joining ? 'signin' : 'signup'); shown = false; }}>{joining ? 'Sign in' : 'Create an account'}</button></p>
-
+    {#if !isNativeApp()}<a class="btn wide" href="/demo" data-sveltekit-reload>Try it without an account</a>{/if}
   </section>
 </main>
 <style>

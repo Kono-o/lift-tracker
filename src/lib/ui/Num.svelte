@@ -3,8 +3,8 @@
   import { scrub } from './scrub';
   import Dial from './Dial.svelte';
   /** A number with steps either side. Tap it to type, or pull it sideways to change it. Typing is free until the field is left; then it snaps into range. Empty means null when `empty` is set. */
-  let { label, value, min = 0, max = 9999, step = 1, unit = '', empty = false, whole = false, disabled = false, hide = false, dial = false, major = 5, placeholder = '', onchange }: {
-    label: string; value: number | null | undefined; min?: number; max?: number; step?: number; unit?: string; empty?: boolean; whole?: boolean; disabled?: boolean; hide?: boolean; /** A wheel under it, for numbers that change often. */ dial?: boolean; major?: number; placeholder?: string; onchange: (value: number | null) => void;
+  let { label, value, min = 0, max = 9999, step = 1, unit = '', empty = false, whole = false, disabled = false, hide = false, dial = false, major = 5, placeholder = '', stops = null, onchange }: {
+    label: string; value: number | null | undefined; min?: number; max?: number; step?: number; unit?: string; empty?: boolean; whole?: boolean; disabled?: boolean; hide?: boolean; /** A wheel under it, for numbers that change often. */ dial?: boolean; major?: number; placeholder?: string; /** The values that exist, lightest first. Steps go from one to the next; typing stays free. */ stops?: number[] | null; onchange: (value: number | null) => void;
   } = $props();
   const id = $props.id();
   const tidy = (n: number) => Math.min(max, Math.max(min, whole ? Math.round(n) : Math.round(n * 1000) / 1000));
@@ -16,19 +16,25 @@
     else if (raw && Number.isFinite(n) && tidy(n) !== value) onchange(tidy(n));
     input.value = String(value ?? '');
   }
-  const bump = (by: number) => onchange(tidy(value == null ? Math.max(min, by > 0 ? step : 0) : value + by));
-  const pull = scrub({ gap: 12, enabled: () => !disabled && document.activeElement !== field, start: () => { base = value ?? Math.max(min, Number(placeholder) || 0); pulled = base; }, move: (steps) => { pulled = tidy(base + Math.round(steps) * step); }, end: (ok) => { const to = pulled; pulled = null; if (ok && to != null && to !== value) onchange(to); } });
+  /** So many steps from a number, along the stops when there are any. */
+  function hop(from: number, by: number) {
+    if (!stops?.length || !by) return tidy(from + by * step);
+    const near = by > 0 ? stops.findIndex((n) => n > from + .01) : stops.findLastIndex((n) => n < from - .01);
+    return near < 0 ? from : stops[Math.max(0, Math.min(stops.length - 1, near + by - Math.sign(by)))];
+  }
+  const bump = (by: number) => onchange(value == null ? stops?.[0] ?? tidy(Math.max(min, by > 0 ? step : 0)) : hop(value, by));
+  const pull = scrub({ gap: 12, enabled: () => !disabled && document.activeElement !== field, start: () => { base = value ?? Math.max(min, Number(placeholder) || 0); pulled = base; }, move: (steps) => { pulled = hop(base, Math.round(steps)); }, end: (ok) => { const to = pulled; pulled = null; if (ok && to != null && to !== value) onchange(to); } });
 </script>
 <div class="stack" style="gap:5px">
   {#if !hide}<label class="small b" for={id}>{label}{unit ? ` (${unit})` : ''}</label>{/if}
   <div class="num-field" class:off={disabled}>
-    <button type="button" aria-label={`Less: ${label}`} disabled={disabled || (value != null && value <= min)} onclick={() => bump(-step)}><Glyph name="minus" size={16} /></button>
+    <button type="button" aria-label={`Less: ${label}`} disabled={disabled || (value != null && value <= min)} onclick={() => bump(-1)}><Glyph name="minus" size={16} /></button>
     <span class="hold" {@attach pull}><input {id} bind:this={field} class="center num" size="1" inputmode={whole ? 'numeric' : 'decimal'} autocomplete="off" aria-label={hide ? `${label}${unit ? ' in ' + unit : ''}` : undefined} {placeholder} {disabled} value={shown ?? ''}
       onmousedown={(e) => { if (document.activeElement !== e.currentTarget) e.preventDefault(); }} onclick={(e) => { if (document.activeElement !== e.currentTarget) e.currentTarget.focus(); }}
       onfocus={(e) => e.currentTarget.select()} onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onblur={(e) => typed(e.currentTarget)} />{#if hide && dial}<small aria-hidden="true">{unit}</small>{/if}<i aria-hidden="true" style:background-position-x={`calc(50% - ${(((shown ?? 0) / step) % 10) * 8}px)`}></i></span>
-    <button type="button" aria-label={`More: ${label}`} disabled={disabled || (value != null && value >= max)} onclick={() => bump(step)}><Glyph name="plus" size={16} /></button>
+    <button type="button" aria-label={`More: ${label}`} disabled={disabled || (value != null && value >= max)} onclick={() => bump(1)}><Glyph name="plus" size={16} /></button>
   </div>
-  {#if dial}<Dial {label} {min} {max} {step} {major} {unit} {disabled} value={value ?? Math.max(min, Number(placeholder) || 0)} onchange={(n) => onchange(tidy(n))} />{/if}
+  {#if dial}<Dial {label} {stops} {min} {max} {step} {major} {unit} {disabled} value={value ?? Math.max(min, Number(placeholder) || 0)} onchange={(n) => onchange(tidy(n))} />{/if}
 </div>
 <style>
   .num-field { display: flex; border-radius: 14px; background: var(--well); box-shadow: var(--sink); height: 44px; padding: 3px; }

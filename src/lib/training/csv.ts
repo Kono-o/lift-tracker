@@ -1,4 +1,4 @@
-/** Strong and Hevy imports, and a plain CSV of everything logged here. */
+/** Strong, Hevy and FitNotes imports, and a plain CSV of everything logged here. */
 import type { WorkoutHistory, WorkoutSnapshot, WorkoutSnapshotExercise } from '$lib/db';
 import { daysBetween, parseDateStr } from '$lib/dates';
 import { lbToKg } from '$lib/units';
@@ -11,7 +11,7 @@ export type ImportedExercise = { name: string; note: string; sets: ImportedSet[]
 export type ImportedWorkout = { date: string; session?: number; start?: number; name: string; seconds: number; note: string; exercises: ImportedExercise[] };
 /** A day holds at most this many. */
 const MAX_PER_DAY = 9;
-export type ImportResult = { app: 'Hevy' | 'Strong'; workouts: ImportedWorkout[]; skipped: number; needsUnit: boolean };
+export type ImportResult = { app: 'Hevy' | 'Strong' | 'FitNotes'; workouts: ImportedWorkout[]; skipped: number; needsUnit: boolean };
 
 export const MAX_IMPORT_BYTES = 12 * 1024 * 1024;
 
@@ -96,17 +96,23 @@ export function parseTrainingCsv(text: string, plainUnit: 'kg' | 'lb', several =
 	const header = (rows.shift() ?? []).map((value) => value.trim().toLowerCase());
 	const at = (...names: string[]) => names.map((name) => header.indexOf(name)).find((i) => i >= 0) ?? -1;
 	const hevy = at('exercise_title') >= 0;
+	// FitNotes has no workout names, one row a set and how long a set took as h:mm:ss.
+	const fitNotes = !hevy && at('exercise') >= 0 && at('category') >= 0 && at('date') >= 0;
 	const col = hevy ? {
 		date: at('start_time'), end: at('end_time'), workout: at('title'), exercise: at('exercise_title'),
 		note: at('exercise_notes'), description: at('description'), order: at('set_type'), kg: at('weight_kg'), lb: at('weight_lbs', 'weight_lb'), weight: -1, unit: -1,
 		reps: at('reps'), seconds: at('duration_seconds'), rpe: at('rpe'), duration: -1, km: at('distance_km'), mi: at('distance_miles'), metres: -1, distance: -1, distanceUnit: -1
+	} : fitNotes ? {
+		date: at('date'), end: -1, workout: -1, exercise: at('exercise'), note: at('comment', 'comments', 'notes'), description: -1, order: -1,
+		kg: at('weight (kg)', 'weight (kgs)'), lb: at('weight (lbs)', 'weight (lb)'), weight: at('weight'), unit: at('weight unit'), reps: at('reps'), seconds: at('time'), rpe: -1, duration: -1,
+		km: -1, mi: -1, metres: -1, distance: at('distance'), distanceUnit: at('distance unit')
 	} : {
 		date: at('date'), end: -1, workout: at('workout name'), exercise: at('exercise name'),
 		note: at('notes'), description: at('workout notes'), order: at('set order'), kg: at('weight (kg)', 'weight kg'), lb: at('weight (lbs)', 'weight (lb)', 'weight lbs'),
 		weight: at('weight'), unit: at('weight unit'), reps: at('reps'), seconds: at('seconds'), rpe: at('rpe'), duration: at('duration', 'workout duration', 'duration (sec)'), km: at('distance (km)'), mi: at('distance (mi)', 'distance (miles)'), metres: at('distance (meters)', 'distance (m)', 'distance meters'), distance: at('distance'), distanceUnit: at('distance unit')
 	};
 	if (col.date < 0 || col.exercise < 0 || (col.reps < 0 && col.seconds < 0)) {
-		throw new Error('This file is not a Strong or Hevy workout export.');
+		throw new Error('This file is not a Strong, Hevy or FitNotes export.');
 	}
 	const cell = (row: string[], index: number) => index < 0 ? '' : (row[index] ?? '').trim();
 	const needsUnit = col.kg < 0 && col.lb < 0 && col.weight >= 0 &&
@@ -148,7 +154,7 @@ export function parseTrainingCsv(text: string, plainUnit: 'kg' | 'lb', several =
 		const pounds = lb || (col.kg < 0 && (label ? /^(?:lbs?|pounds?)$/.test(label) : plainUnit === 'lb'));
 		const kg = Math.round((pounds ? lbToKg(raw) : raw) * 100) / 100;
 		const reps = number(cell(row, col.reps));
-		const seconds = Math.round(number(cell(row, col.seconds)));
+		const clocked = cell(row, col.seconds), seconds = fitNotes ? parseDuration(clocked) : Math.round(number(clocked));
 		const unit = cell(row, col.distanceUnit).toLowerCase() || (pounds ? 'mi' : 'km');
 		const plain = number(cell(row, col.distance));
 		const measured = [col.metres,col.km,col.mi].map(index => number(cell(row,index)));
@@ -203,7 +209,7 @@ export function parseTrainingCsv(text: string, plainUnit: 'kg' | 'lb', several =
 			return [session > 1 ? { ...day, session } : day];
 		});
 	if (!workouts.length) throw new Error('No sets with reps or time were found in this file.');
-	return { app: hevy ? 'Hevy' : 'Strong', workouts, skipped, needsUnit };
+	return { app: hevy ? 'Hevy' : fitNotes ? 'FitNotes' : 'Strong', workouts, skipped, needsUnit };
 }
 
 const typeOf = (sets: ImportedSet[]): 'reps' | 'time' => sets.some((set) => set.reps) ? 'reps' : 'time';

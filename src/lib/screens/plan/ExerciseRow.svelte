@@ -10,6 +10,7 @@
   import Num from '$lib/ui/Num.svelte';
   import Pick from '$lib/ui/Pick.svelte';
   import Switch from '$lib/ui/Switch.svelte';
+  import Backup from '../shared/Backup.svelte';
   /** One exercise of a workout: a line that opens into its targets. */
   let { row, place, count, open, shared, ontoggle, onchange, onmove, onremove, onswap, onversion }: {
     row: Row; place: number; count: number; open: boolean; /** Other workouts that use the same exercise. */ shared: string[];
@@ -38,6 +39,7 @@
     {#if row.target_reps_max}<p class="small">Reps climb from {row.target_reps} to {row.target_reps_max}. Then the weight goes up and reps start over.</p>{/if}
     <div class="list">{#if place < count - 1}<Switch label="Superset with the next one" help="Go straight to the next exercise and rest after it" on={row.linked} onchange={(linked) => put({ linked })} />{/if}
       {#if shared.length || row.own}<Switch label="Targets only for this workout" help={shared.length ? `Also used in ${shared.map(nice).join(', ')}. Off means they share one weight and one set of targets.` : ''} on={row.own} onchange={(own) => put({ own })} />{/if}</div>
+    {#if row.name}<Backup lift={row} />{/if}
     {#if v}<button type="button" class="btn wide" onclick={onversion}>Version and how to</button>{/if}
     <div class="row wrap"><button type="button" class="btn icon box" aria-label="Move up" disabled={place === 0} onclick={() => onmove(-1)}><Glyph name="arrowUp" size={18} /></button><button type="button" class="btn icon box" aria-label="Move down" disabled={place === count - 1} onclick={() => onmove(1)}><Glyph name="arrowDown" size={18} /></button>
       <button type="button" class="btn grow" onclick={onswap}>Swap</button><button type="button" class="btn grow" onclick={onremove}>Remove</button></div>

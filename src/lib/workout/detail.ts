@@ -28,6 +28,8 @@ export type SessionDetail = {
 	trim: Record<string, number>;
 	/** Own exercises done on top of the plan. */
 	added: string[];
+	/** Added exercise to the planned one it finishes, such as a backup for the last sets. It comes right after it. */
+	after?: Record<string, string>;
 	/** Exercise id to what hurt while doing it. */
 	pain?: Record<string, LiftPain>;
 	/** What a training block asks for today. Fixed at the start, so the session cannot change under someone's hands. */
@@ -64,6 +66,8 @@ export function readDetail(raw: unknown): SessionDetail {
 	for (const [id, value] of entries(raw.notes)) if (text(value)) out.notes[id] = text(value);
 	for (const [id, value] of entries(raw.swaps)) if (typeof value === 'string' && value && value !== id) out.swaps[id] = value;
 	if (Array.isArray(raw.added)) out.added = [...new Set(raw.added.filter((id): id is string => typeof id === 'string' && !!id))].slice(0, 20);
+	const after = entries(raw.after).filter((row): row is [string, string] => typeof row[1] === 'string' && !!row[1] && out.added.includes(row[0]));
+	if (after.length) out.after = Object.fromEntries(after);
 	out.note = text(raw.note);
 	const pain = entries(raw.pain).flatMap(([id, value]): [string, LiftPain][] => { const clean = cleanPain(value); return clean ? [[id, clean]] : []; });
 	if (pain.length) out.pain = Object.fromEntries(pain);
@@ -124,8 +128,19 @@ export function patchSet(detail: SessionDetail, key: string, patch: { [K in keyo
 	return { ...detail, sets };
 }
 
+/** What a stand-in takes over from the exercise it replaces: sets, reps and rest. The load stays its own. */
+function standIn(other: Exercise, planned: Exercise, sets: number): Exercise {
+	const out: Exercise = { ...other, override: undefined, target_sets: sets, rest_minutes: planned.rest_minutes, rest_seconds: planned.rest_seconds };
+	if (other.exercise_type !== 'reps' || planned.exercise_type !== 'reps' || !planned.target_reps) return out;
+	const top = (ex: Exercise) => ex.target_reps_max ?? ex.target_reps;
+	// Fewer reps than it is usually trained with are no reason to add weight.
+	return { ...out, target_reps: planned.target_reps, target_reps_max: planned.target_reps_max ?? null, ...(top(planned) < top(other) ? { increment: 0 } : {}) };
+}
+/** Makes a lift fit the equipment. `snap` is off once a load was chosen in this session. */
+export type Fit = (ex: Exercise, snap: boolean, planned: number | null) => Exercise;
+
 /** The plan with today's swaps, trims and loads applied. The saved routine is not touched. */
-export function applySession(template: Template, library: Exercise[], detail: SessionDetail, weights?: Record<string, number>): Template {
+export function applySession(template: Template, library: Exercise[], detail: SessionDetail, weights?: Record<string, number>, fit: Fit = (ex) => ex): Template {
 	const used = new Set(template.exercises.map((ex) => ex.id));
 	const renamed = new Map<string, string>();
 	const dropped = new Set<string>();
@@ -137,28 +152,32 @@ export function applySession(template: Template, library: Exercise[], detail: Se
 		if (other) {
 			used.add(other.id);
 			renamed.set(planned.id, other.id);
-			// Keep today's set count and rest; load and targets belong to the new movement.
-			ex = { ...other, override: undefined, target_sets: planned.target_sets, rest_minutes: planned.rest_minutes, rest_seconds: planned.rest_seconds };
+			ex = standIn(other, planned, planned.target_sets);
 		}
 		const trim = detail.trim[planned.id];
 		if (trim === 0) { dropped.add(planned.id); return []; }
 		// Fewer sets must not count as beating the full plan, so the load holds.
 		if (trim != null && trim < ex.target_sets) ex = { ...ex, target_sets: trim, increment: 0 };
-		const kg = weights?.[ex.id];
-		if ((ex.exercise_type === 'reps' || kg) && typeof kg === 'number' && kg >= 0 && kg <= 500) ex = { ...ex, current_weight: kg };
-		return [ex];
+		const kg = weights?.[ex.id], own = ex.current_weight, chosen = (ex.exercise_type === 'reps' || kg) && typeof kg === 'number' && kg >= 0 && kg <= 500;
+		if (chosen) ex = { ...ex, current_weight: kg };
+		return [fit(ex, !chosen, own)];
 	});
+	const splits = new Map<string, string>();
 	for (const id of detail.added) {
 		const extra = used.has(id) ? undefined : library.find((item) => item.id === id);
 		if (!extra) continue;
 		used.add(id);
 		const sets = Math.max(1, detail.trim[id] ?? extra.target_sets);
 		if (detail.trim[id] === 0) continue;
-		const kg = weights?.[id];
-		exercises.push({ ...extra, override: undefined, target_sets: sets, ...(sets < extra.target_sets ? { increment: 0 } : {}), ...((extra.exercise_type === 'reps' || kg) && kg != null ? { current_weight: kg } : {}) });
+		const kg = weights?.[id], finishes = detail.after?.[id], planned = finishes ? template.exercises.find((ex) => ex.id === finishes) ?? library.find((ex) => ex.id === finishes) : undefined;
+		const chosen = (extra.exercise_type === 'reps' || kg) && kg != null, base = planned ? standIn(extra, withTarget(planned, detail.plan?.targets[planned.id]), sets) : { ...extra, override: undefined, target_sets: sets };
+		const ex = fit({ ...base, ...(sets < extra.target_sets ? { increment: 0 } : {}), ...(chosen ? { current_weight: kg } : {}) }, !chosen, extra.current_weight);
+		const shown = finishes && (renamed.get(finishes) ?? finishes), at = shown ? exercises.findIndex((item) => item.id === shown) : -1;
+		if (at < 0) exercises.push(ex); else { exercises.splice(at + 1, 0, ex); splits.set(shown!, id); }
 	}
-	const links = (template.superset_with_next ?? []).filter((id) => !dropped.has(id)).map((id) => renamed.get(id) ?? id);
-	const kept = exercises.filter((ex) => !detail.added.includes(ex.id));
+	// Whatever finishes a lift also takes its place in a superset.
+	const links = (template.superset_with_next ?? []).filter((id) => !dropped.has(id)).map((id) => renamed.get(id) ?? id).map((id) => splits.get(id) ?? id);
+	const kept = exercises.filter((ex) => !detail.added.includes(ex.id) || detail.after?.[ex.id]);
 	const last = kept[kept.length - 1]?.id;
 	return { ...template, exercises, superset_with_next: links.filter((id) => id !== last) };
 }
@@ -221,6 +240,25 @@ export function clearLift(detail: SessionDetail, id: string): SessionDetail {
 	return { ...patchPain(detail, id, null), sets: forget(id, detail.sets), extra, notes };
 }
 
+/**
+ * Stop a lift where it is, keeping what was logged. Working sets close up at the front and warm-ups follow, as
+ * everywhere else. `left` is how many sets are still to do.
+ */
+export function closeLift<T>(detail: SessionDetail, ex: Pick<Exercise, 'id' | 'target_sets'>, logged: Record<string, T>) {
+	const total = setTotal(detail, ex), at = Array.from({ length: total }, (_, i) => i), has = at.filter((i) => logged[setKey(ex.id, i)]);
+	const warm = has.filter((i) => detail.sets[setKey(ex.id, i)]?.type === 'warmup'), work = has.filter((i) => !warm.includes(i));
+	const open = at.filter((i) => !has.includes(i) && detail.sets[setKey(ex.id, i)]?.type !== 'warmup').length;
+	const sets = forget(ex.id, detail.sets), next = forget(ex.id, logged), extra = { ...detail.extra };
+	[...work, ...warm].forEach((from, to) => {
+		// A load carries on from the set before, so write it out where that set moved.
+		const own = detail.sets[setKey(ex.id, from)], kg = setLoad(detail, { id: ex.id, current_weight: null }, from);
+		if (own || kg != null) sets[setKey(ex.id, to)] = { ...own, ...(kg != null ? { weight: kg } : {}) };
+		next[setKey(ex.id, to)] = logged[setKey(ex.id, from)];
+	});
+	if (warm.length) extra[ex.id] = warm.length; else delete extra[ex.id];
+	return { detail: { ...detail, sets, extra, trim: { ...detail.trim, [plannedIdFor(detail, ex.id)]: work.length } }, logged: next, work: work.length, left: open };
+}
+
 /** Extra fields for complete_workout_session. Carried loads are written out per set. An older server refuses load and distance on timed sets. */
 export function finishFields(detail: SessionDetail, ex: Exercise, reps: Record<string, number>, timedLoads = true, smart = false) {
 	const details: Record<string, SetDetail> = {};
@@ -238,7 +276,7 @@ export function finishFields(detail: SessionDetail, ex: Exercise, reps: Record<s
 		if (Object.keys(own).length) details[i] = own;
 	}
 	const note = detail.notes[ex.id]?.trim(), target = detail.plan?.targets[ex.id];
-	return { set_count: total, set_details: details, ...(note ? { exercise_note: note } : {}), ...(smart && detail.pain?.[ex.id] ? { pain: detail.pain[ex.id] } : {}), ...(target?.hold ? { hold: true } : {}), ...(target?.rir != null ? { target_rir: target.rir } : {}) };
+	return { set_count: total, set_details: details, ...(note ? { exercise_note: note } : {}), ...(smart && detail.pain?.[ex.id] ? { pain: detail.pain[ex.id] } : {}), ...(target?.hold || ex.hold ? { hold: true } : {}), ...(target?.rir != null ? { target_rir: target.rir } : {}) };
 }
 
 export function estimateSeconds(ex: Exercise): number {

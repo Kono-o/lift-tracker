@@ -7,6 +7,7 @@ import { liftOf, type Day, type Lift, type Routine } from '$lib/coach/routine';
 import { readProgram, type Program } from '$lib/workout/program';
 import { isRetryable } from '$lib/workout/outbox';
 import type { AppStore } from './app.svelte';
+import { kit } from '$lib/training/kit.svelte';
 
 export const problem = (cause: unknown) => isRetryable(cause) ? 'No connection. Routines can be changed when you are back online.' : formatDbError(cause);
 
@@ -43,7 +44,7 @@ export async function saveRows(app: AppStore, templateId: string, rows: Row[]): 
 /** When a routine's workouts happen. Seven slots from Sunday, or one for each day of a cycle. */
 export type Slots = { weekly: boolean; anchor: string; slots: (string | null)[] };
 export async function readSlots(app: AppStore, routine: RoutineRow): Promise<Slots> {
-	if (routine.schedule_mode === 'cycle') return { weekly: false, anchor: routine.cycle_anchor_date ?? app.REAL_TODAY_STR, slots: Array.from({ length: Math.max(1, routine.cycle_length ?? 1) }, (_, i) => routine.cycle_slots?.[i] ?? null) };
+	if (routine.schedule_mode === 'cycle') return { weekly: false, anchor: kit.waiting[routine.id]?.anchor ?? routine.cycle_anchor_date ?? app.REAL_TODAY_STR, slots: Array.from({ length: Math.max(1, routine.cycle_length ?? 1) }, (_, i) => routine.cycle_slots?.[i] ?? null) };
 	const rows = routine.id === app.activeRoutineId ? app.schedule : await db.getRoutineSchedule(routine.id);
 	return { weekly: true, anchor: app.REAL_TODAY_STR, slots: Array.from({ length: 7 }, (_, day) => rows.find((row) => row.day_of_week === day)?.template_id ?? null) };
 }
@@ -52,6 +53,9 @@ export async function saveSlots(app: AppStore, routine: RoutineRow, next: Slots)
 		if (routine.schedule_mode === 'cycle') await db.resetRoutineToWeekly(routine.id);
 		await db.saveRoutineSchedule(routine.id, next.slots.map((template_id, day_of_week) => ({ day_of_week, template_id })));
 	} else await db.saveRoutineCycle(routine.id, next.slots.length, next.anchor, next.slots);
+	// A cycle that waits counts from the day somebody just set.
+	const today = app.REAL_TODAY_STR, held = kit.waiting[routine.id];
+	if (held && (next.weekly || held.anchor !== next.anchor)) kit.setWaiting(routine.id, next.weekly ? null : { anchor: next.anchor, sent: next.anchor, from: today, moved: today });
 	await app.refresh();
 }
 

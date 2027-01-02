@@ -2,6 +2,20 @@
 
 All notable changes to Lift Tracker are documented here.
 
+## [Unreleased]
+
+No database change is needed.
+
+- **Taken?** One tap on a lift switches to its backup. The sets you did stay, the backup takes the rest with its own weight. One tap undoes it.
+- **Gyms.** Enter the plates, bars, dumbbells and machine stacks of each gym. Weights, steps, warm-ups and suggestions then only use what is there. Switch gyms from the workout menu.
+- Plates per side under the weight of every bar lift.
+- **Cycles can wait.** Miss a day and the workout stays next until you do it.
+- The screen stays on during a workout, and can flash when a rest is over.
+- Import from FitNotes.
+- Try the app at `/demo` without an account. Nothing is saved.
+- Your weight goal as a line in the weight chart, and everything you ever lifted under Progress.
+- Swapping an exercise keeps the sets, reps and rest that were planned.
+
 ## [1.0.19] - 2026-12-31
 
 - Sign out when Supabase confirms the current account or session was deleted. Offline workouts stay available during connection outages.

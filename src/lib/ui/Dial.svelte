@@ -4,16 +4,18 @@
   import { calm } from './heat';
   import { scrub } from './scrub';
   /** The rim of a wheel with a value on every notch. Turn it, flick it, or use the arrow keys. Each notch can be felt. */
-  let { label, value, min = 0, max = 500, step = 1, major = 5, unit = '', disabled = false, height = 54, live, onchange }: {
-    label: string; value: number; min?: number; max?: number; step?: number; /** Every how many notches a number is written. */ major?: number; unit?: string; disabled?: boolean; height?: number;
+  let { label, value, min = 0, max = 500, step = 1, major = 5, unit = '', disabled = false, height = 54, stops = null, live, onchange }: {
+    label: string; value: number; min?: number; max?: number; step?: number; /** Every how many notches a number is written. */ major?: number; unit?: string; disabled?: boolean; height?: number; /** The only values there are, lightest first. Each gets a notch. */ stops?: number[] | null;
     /** Called on every notch, before letting go. */ live?: (value: number) => void; onchange: (value: number) => void;
   } = $props();
   let wide = $state(320), turning = $state(false);
-  const low = $derived(Math.ceil(min / step)), high = $derived(Math.floor(max / step));
+  const low = $derived(stops ? 0 : Math.ceil(min / step)), high = $derived(stops ? stops.length - 1 : Math.floor(max / step));
+  /** Where a value sits on the rim, between two notches when it is not one of the stops. */
+  const notchOf = (n: number) => { if (!stops) return n / step; const up = stops.findIndex((s) => s >= n); return up < 0 ? stops.length - 1 : up === 0 || stops[up] === n ? up : up - 1 + (n - stops[up - 1]) / (stops[up] - stops[up - 1]); };
   // svelte-ignore state_referenced_locally
-  let at = $state(value / step);
+  let at = $state(notchOf(value));
   let frame = 0, base = 0;
-  const say = (n: number) => Math.round(n * step * 1000) / 1000;
+  const say = (n: number) => stops ? stops[Math.max(0, Math.min(stops.length - 1, Math.round(n)))] : Math.round(n * step * 1000) / 1000;
   const hold = (n: number) => Math.max(low - .4, Math.min(high + .4, n));
   function glide(to: number, done?: () => void) {
     cancelAnimationFrame(frame);
@@ -27,7 +29,7 @@
     };
     frame = requestAnimationFrame(run);
   }
-  $effect(() => { const to = value / step; untrack(() => { if (!turning && Math.abs(to - at) > .001) glide(to); }); });
+  $effect(() => { const to = notchOf(value); untrack(() => { if (!turning && Math.abs(to - at) > .001) glide(to); }); });
   $effect(() => () => cancelAnimationFrame(frame));
   const settle = (to: number) => glide(to, () => { turning = false; if (say(to) !== value) onchange(say(to)); });
   const wheel = scrub({
@@ -42,7 +44,7 @@
   });
   function key(e: KeyboardEvent) {
     const by = ({ ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: major, PageDown: -major } as Record<string, number>)[e.key];
-    const to = e.key === 'Home' ? low : e.key === 'End' ? high : by ? Math.round(value / step) + by : null;
+    const to = e.key === 'Home' ? low : e.key === 'End' ? high : by ? (by > 0 ? Math.floor(notchOf(value)) : Math.ceil(notchOf(value))) + by : null;
     if (to == null || disabled) return;
     e.preventDefault(); haptic('select'); onchange(say(Math.max(low, Math.min(high, to))));
   }

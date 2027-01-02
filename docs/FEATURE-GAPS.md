@@ -32,6 +32,5 @@ All of it can be reached in the app and through the API.
 | Priority | Gap | Acceptance test |
 | --- | --- | --- |
 | 1 | A finished look | The black and white skeleton covers every feature. Colour, type and motion come next, without moving things around. |
-| 2 | Equipment profiles for home and gym | Swaps and the plate calculator only offer what the chosen place has. |
-| 3 | A watch app | A set can be logged without the phone and syncs once. |
-| 4 | Steps on iPhone | HealthKit fills the same ledger. There is no iOS app yet. |
+| 2 | A watch app | A set can be logged without the phone and syncs once. |
+| 3 | Steps on iPhone | HealthKit fills the same ledger. There is no iOS app yet. |

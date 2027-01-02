@@ -25,6 +25,8 @@ class TrainingLog {
 	syncing = $state(false);
 	/** The last sync failed, so this may miss work from other devices. */
 	stale = $state(false);
+	/** Everything the server has is here. */
+	get fresh() { return this.ready && !this.stale; }
 	private owner: string | null = null;
 	private fullAt = 0;
 	/** The database's own clock at the last compact answer. */

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Exercise, Template } from '$lib/db';
-import { applySession, clearLift, emptyDetail, estimateSeconds, finishFields, forget, meetsTarget, patchPain, patchSet, plannedIdFor, readDetail, removeExtra, setLoad, setTotal, stampSets, trimToFit } from './detail';
+import { applySession, closeLift, clearLift, emptyDetail, estimateSeconds, finishFields, forget, meetsTarget, patchPain, patchSet, plannedIdFor, readDetail, removeExtra, setLoad, setTotal, stampSets, trimToFit, type SessionDetail } from './detail';
 
 const ex = (id: string, over: Partial<Exercise> = {}): Exercise => ({ id, user_id: 'u', name: id, exercise_type: 'reps', target_sets: 3, target_reps: 5,
 	target_minutes: 0, target_seconds: 0, rest_minutes: 2, rest_seconds: 0, increment: 2.5, current_weight: 100, ...over });
@@ -29,7 +29,7 @@ test('swaps and trims change today only', () => {
 	const template = day(ex('a'), ex('b'), ex('c'));
 	const detail = { ...emptyDetail(), swaps: { a: 'x', b: 'c' }, trim: { b: 2, c: 0 } };
 	const today = applySession(template, [ex('x', { current_weight: 40, target_sets: 5, target_reps: 12 }), ex('c')], detail, { x: 42.5 });
-	expect(today.exercises.map((e) => [e.id, e.target_sets, e.target_reps, e.current_weight, e.increment])).toEqual([['x', 3, 12, 42.5, 2.5], ['b', 2, 5, 100, 0]]);
+	expect(today.exercises.map((e) => [e.id, e.target_sets, e.target_reps, e.current_weight, e.increment])).toEqual([['x', 3, 5, 42.5, 0], ['b', 2, 5, 100, 0]]);
 	expect(today.superset_with_next).toEqual(['x']);
 	expect(template.exercises).toHaveLength(3);
 	const more = applySession(template, [ex('y')], { ...emptyDetail(), added: ['y', 'gone', 'a'], trim: { c: 0 } }, { y: 30 });
@@ -84,7 +84,7 @@ test('a training block sets today’s work and leaves the saved plan alone', () 
 	expect(finishFields(detail, b, {})).not.toHaveProperty('hold');
 	// Another exercise in its place keeps its own load and progress.
 	const swapped = { ...detail, swaps: { a: 'x' } }, x = applySession(template, [ex('x', { current_weight: 40 })], swapped).exercises[0];
-	expect(x).toMatchObject({ id: 'x', current_weight: 40, increment: 2.5 });
+	expect(x).toMatchObject({ id: 'x', current_weight: 40, target_sets: 2, target_reps: 3, increment: 0 });
 	expect(finishFields(swapped, x, {})).not.toHaveProperty('hold');
 });
 
@@ -107,4 +107,28 @@ test('what hurt is kept per lift and can be taken back', () => {
 test('swapping a lift treats its identifier literally and preserves similarly named sets', () => {
 	expect(forget('a.b', { 'a.b-1':5, 'axb-1':6, 'a.b-2-0':7 })).toEqual({ 'axb-1':6, 'a.b-2-0':7 });
 	expect(forget('lift[', { 'lift[-3':4 })).toEqual({});
+});
+
+test('a backup takes over the sets that are left', () => {
+	const template = day(ex('a'), ex('b')), logged = { 'a-0': 5, 'a-2': 4, 'a-3': 8, 'b-0': 5 };
+	let detail: SessionDetail = { ...emptyDetail(), extra: { a: 2 } };
+	detail = patchSet(patchSet(detail, 'a-3', { type: 'warmup', weight: 40 }), 'a-0', { weight: 90 });
+	const closed = closeLift(detail, ex('a'), logged);
+	// Two working sets done, one warm-up, and two working sets open.
+	expect(closed).toMatchObject({ work: 2, left: 2, logged: { 'a-0': 5, 'a-1': 4, 'a-2': 8, 'b-0': 5 } });
+	expect(closed.detail).toMatchObject({ trim: { a: 2 }, extra: { a: 1 }, sets: { 'a-0': { weight: 90 }, 'a-1': { weight: 90 }, 'a-2': { type: 'warmup', weight: 40 } } });
+	const next = { ...closed.detail, added: ['x'], after: { x: 'a' }, trim: { ...closed.detail.trim, x: closed.left } };
+	expect(readDetail(JSON.parse(JSON.stringify(next))).after).toEqual({ x: 'a' });
+	const today = applySession({ ...template, superset_with_next: ['a'] }, [ex('x', { current_weight: 40, target_reps: 12, rest_minutes: 9 })], next);
+	expect(today.exercises.map((e) => [e.id, e.target_sets, e.target_reps, e.current_weight])).toEqual([['a', 2, 5, 100], ['x', 2, 5, 40], ['b', 3, 5, 100]]);
+	expect(today.exercises[1].rest_minutes).toBe(ex('a').rest_minutes);
+	expect(today.superset_with_next).toEqual(['x']);
+	expect(readDetail({ added: [], after: { x: 'a' } }).after).toBeUndefined();
+});
+
+test('equipment changes a load only until someone picks one', () => {
+	const fit = (item: ReturnType<typeof ex>, snap: boolean) => ({ ...item, current_weight: snap ? 95 : item.current_weight, increment: 5 });
+	expect(applySession(day(ex('a')), [], emptyDetail(), undefined, fit).exercises[0]).toMatchObject({ current_weight: 95, increment: 5 });
+	expect(applySession(day(ex('a')), [], emptyDetail(), { a: 97 }, fit).exercises[0]).toMatchObject({ current_weight: 97, increment: 5 });
+	expect(finishFields(emptyDetail(), { ...ex('a'), hold: true }, {})).toMatchObject({ hold: true });
 });

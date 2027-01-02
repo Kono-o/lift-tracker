@@ -1,20 +1,15 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import DotNum from './DotNum.svelte';
+  import { useStage } from '$lib/app/stage.svelte';
+  import Face from './Face.svelte';
   import Glow from './Glow.svelte';
+  import Stand from './Stand.svelte';
   import type { Family } from './heat';
-  /** The one number a page is about, on a field of its own heat. */
-  let { heat, value, unit = '', title = '', text = '', peaks = [.4, .8, .55], warm = .8, name = '', children }: { heat: Family; value: string | number; unit?: string; title?: string; text?: string; peaks?: number[]; warm?: number; name?: string; children?: Snippet } = $props();
-  // Words such as "12 reps" keep their word in type: the dots are for figures only.
-  const parts = $derived.by(() => { const m = /^([\d.,:+×%/−-]+)\s*(.*)$/.exec(String(value)); return m ? { n: m[1], unit: m[2] || unit } : null; });
+  /** The one number a page is about. It stands in the page's own field, or brings a field of its own where there is none. */
+  let { heat, value, unit = '', title = '', text = '', warm = 1, stats = [], children }: { heat: Family; value: string | number; unit?: string; title?: string; text?: string; warm?: number; stats?: { value: string | number; label: string; href?: string }[]; children?: Snippet } = $props();
+  const number = $derived(/^[\d.,:+×%/−-]/.test(String(value))), name = $derived(number && unit ? `${value} ${unit}` : String(value));
+  const stage = useStage(() => ({ heat, warm }));
 </script>
-<section class="field hero-number"><Glow family={heat} {peaks} {warm} {name} />
-  {#if parts}<p class="figure"><DotNum text={parts.n} size={72} label={`${parts.n} ${parts.unit}`} />{#if parts.unit}<span aria-hidden="true">{parts.unit}</span>{/if}</p>{:else}<p class="words">{value}</p>{/if}
-  <div class="foot">{#if title}<h2>{title}</h2>{/if}{#if text}<p>{text}</p>{/if}{#if children}<div class="more">{@render children()}</div>{/if}</div>
-</section>
-<style>
-  .hero-number { min-height: 290px; display: flex; flex-direction: column; gap: 30px; padding: 28px 26px 26px; }
-  .figure { display: flex; align-items: flex-end; gap: 12px; } .figure span { font-size: 1.25rem; line-height: 1; } .words { font-size: 2.9rem; font-weight: 460; letter-spacing: -.045em; line-height: 1; }
-  .foot { margin-top: auto; display: flex; flex-direction: column; gap: 5px; } .foot p { max-width: 34rem; } h2 { font-size: 1.9rem; font-weight: 480; letter-spacing: -.035em; line-height: 1.1; } .more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  @media (min-width: 900px) { .hero-number { min-height: 330px; padding: 34px 34px 32px; } }
-</style>
+{#snippet body()}<Face {name} figure={number} {stats} notes={[title, text]}>{#if children}<div class="more">{@render children()}</div>{/if}</Face>{/snippet}
+{#if stage.mine}<Stand host={stage.host}>{@render body()}</Stand>{:else}<section class="field"><Glow family={heat} {warm} />{@render body()}</section>{/if}
+<style>.field { display: flex; flex-direction: column; min-height: 230px; } .more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }</style>

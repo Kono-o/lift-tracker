@@ -30,7 +30,7 @@
   <Notice text={app.statSaveError} />
   {#if !last}<Empty heat="orchid" title="Nothing logged yet" text="Two values make a line."><button type="button" class="btn solid" onclick={() => sheets.open({ kind: 'metric', stat })}>Log the first</button></Empty>
   {:else}<div data-heat="orchid" class="cols"><div class="stack">
-    <Hero heat="orchid" value={say(last[1])} title={met == null ? '' : met ? 'Goal met' : `${say(Math.abs(last[1] - stat.target_value!))} from your goal`} text={near(last[0], app.REAL_TODAY_STR)} warm={met ? 1 : .65} name={stat.name} />
+    <Hero heat="orchid" value={say(last[1])} title={met == null ? '' : met ? 'Goal met' : `${say(Math.abs(last[1] - stat.target_value!))} from your goal`} text={near(last[0], app.REAL_TODAY_STR)} warm={met ? 1 : .65} />
     <Pick label="Time" hide options={[[30, 'Month'], [90, '3 mo'], [365, 'Year'], [0, 'All']]} value={range} onpick={(v) => range = v} />
     {#if chart && shown.length}<Chart family="orchid" {chart} title={false} />{:else}<p class="small">Nothing in this time.</p>{/if}
     {#if change != null}<dl class="tiles"><div><dt>Change</dt><dd>{change > 0 ? '+' : ''}{say(change)}</dd></div><div><dt>Lowest</dt><dd>{say(Math.min(...shown.map((r) => r[1])))}</dd></div><div><dt>Highest</dt><dd>{say(Math.max(...shown.map((r) => r[1])))}</dd></div><div><dt>Average</dt><dd>{say(shown.reduce((sum, r) => sum + r[1], 0) / shown.length)}</dd></div></dl>{/if}

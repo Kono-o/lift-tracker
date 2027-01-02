@@ -12,8 +12,8 @@
   import { MAX_DISTANCE, MAX_SETS_LOGGED } from '$lib/workout/detail';
   import type { SetKind } from '$lib/training/analytics';
   import { confirm } from '$lib/ui/ask.svelte';
-  import { shares } from '$lib/app/peaks';
   import Field from '$lib/ui/Field.svelte';
+  import Face from '$lib/ui/Face.svelte';
   import Glow from '$lib/ui/Glow.svelte';
   import Meter from '$lib/ui/Meter.svelte';
   import Notice from '$lib/ui/Notice.svelte';
@@ -83,7 +83,7 @@
   <Notice text={task.error} />
   {#if !editing && shown && total}
     {#if waiting}<p class="small">Saved on this device. It is sent when you are online, and can be edited after that.</p>{/if}
-    <div class="field total"><Glow name={nice(shown.template_name_snapshot) || 'Workout'} peaks={shares(sessions.map((s) => s.volume || s.seconds * 6))} /><dl class="tiles"><div><dt>Time</dt><dd>{span(Math.max(1, (shown.duration_seconds ?? 0) / 60))}</dd></div><div><dt>Sets</dt><dd>{total.sets}</dd></div>{#if total.volume}<div><dt>Volume</dt><dd>{formatVolume(total.volume, units)}</dd></div>{/if}<div><dt>Records</dt><dd>{total.records.length}</dd></div></dl></div>
+    <div class="field total"><Glow family="done" /><Face ink="dark" name={span(Math.max(1, (shown.duration_seconds ?? 0) / 60))} notes={[many(total.sets, 'set')]} stats={[...(total.volume ? [{ value: formatVolume(total.volume, units), label: 'volume' }] : []), ...(total.records.length ? [{ value: total.records.length, label: total.records.length === 1 ? 'record' : 'records' }] : [])]} /></div>
     {#if after}<div class="stack tight"><h3>{after.title}</h3>{#each after.lines as line}<p class="small">{line}</p>{/each}</div>
     {:else if total.volumeChange != null && Math.abs(total.volumeChange) >= .005}<p>{percent(Math.abs(total.volumeChange))} {total.volumeChange > 0 ? 'more' : 'less'} volume than the last time you did this workout.</p>{/if}
     {#if app.schemaVersion >= 20270101 && !waiting && isFinished(shown)}
@@ -120,7 +120,7 @@
   {/if}
 </Sheet>
 <style>
-  .total { padding: 110px 22px 22px; } .total dt { color: rgb(255 255 255 / .84); }
+  .total { display: flex; flex-direction: column; }
   .set { display: flex; align-items: center; gap: 8px; } .set > span { width: 16px; } .set label { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; font-size: .9rem; color: var(--soft); } .set select { flex: 1; } .set :is(input, select) { padding-inline: 10px; color: #fff; font-size: 1rem; }
   .ten { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; } .ten .btn { padding: 0; min-width: 0; min-height: 0; aspect-ratio: 1; max-height: 44px; width: 100%; } @media (max-width: 420px) { .ten { grid-template-columns: repeat(5, 1fr); } .ten .btn { aspect-ratio: auto; height: 42px; } }
   .top { align-items: flex-start; }

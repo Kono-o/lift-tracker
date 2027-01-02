@@ -10,13 +10,21 @@
   import { coaching } from '$lib/coach/store.svelte';
   import { haptic } from '$lib/haptics';
   import { confirm } from '$lib/ui/ask.svelte';
+  import Athlete from '$lib/ui/Athlete.svelte';
+  import Bar from '$lib/ui/Bar.svelte';
   import Empty from '$lib/ui/Empty.svelte';
+  import Face from '$lib/ui/Face.svelte';
+  import Item from '$lib/ui/Item.svelte';
+  import Sheet from '$lib/ui/Sheet.svelte';
+  import Stand from '$lib/ui/Stand.svelte';
+  import { foot, useStage } from '$lib/app/stage.svelte';
   import { calm } from '$lib/ui/heat';
   import { ignite } from '$lib/ui/ignite';
   import { estimateSeconds } from '$lib/workout/detail';
   import LiftList from './LiftList.svelte';
   import WorkoutFace from './WorkoutFace.svelte';
   /** Today before training. The deck opens on what is planned; swipe it for any other workout, and the button starts whichever is in front. */
+  let { ready: score = null }: { /** How rested someone is today. */ ready?: { score: number; title: string } | null } = $props();
   const app = useApp(), days = useDays();
   const template = $derived(app.shownTemplate && app.shownTemplate.exercises.length ? app.shownTemplate as Template : null), coach = $derived(coaching.ready ? coaching.coach : null);
   const step = $derived(coach?.next ?? null), usable = $derived(app.trainableTemplates);
@@ -27,9 +35,10 @@
     template ? { key: template.id, name: nice(template.name), t: template } : { key: 'rest', name: 'Rest', t: null, rest: true },
     ...usable.filter((t) => t.id !== template?.id).map((t) => ({ key: t.id, name: nice(t.name), t })), { key: 'free', name: 'Empty', t: null }
   ]);
-  let deck = $state<HTMLElement>(), tabs = $state<HTMLElement>(), at = $state(0);
+  let options = $state(false), deck = $state<HTMLElement>(), tabs = $state<HTMLElement>(), at = $state(0);
   const front = $derived(cards[Math.min(at, cards.length - 1)]);
   const day = $derived(front.t ? coach?.routine?.days.find((d) => d.id === front.t!.id) ?? null : null), brief = $derived(coach && day ? coach.brief(app.REAL_TODAY_STR, day) : null);
+  const stage = useStage(() => usable.length || template ? { heat: front.rest ? 'jade' : front.t ? 'ember' : 'silver', tall: true } : null);
   const planned = $derived(at === 0 && !!template);
   const advice = $derived(planned && (brief?.title || step?.why) ? { title: brief?.title || step!.title, lines: brief?.lines ?? [step!.why] } : null);
   function selectCard(n: number) {
@@ -66,52 +75,46 @@
     const tired = targetsOf(plan).filter((id) => (coach.freshness.find((f) => f.muscle === id)?.fresh ?? 100) < coaching.athlete.tuning.ready_from).slice(0, 2);
     return tired.length ? `Still recovering: ${muscles(tired).toLowerCase()}` : 'Recovered and ready';
   }
+  const trains = (t: Template) => { const plan = coach?.routine?.days.find((d) => d.id === t.id); const all = plan ? muscles(targetsOf(plan).slice(0, 3)) : ''; return all.charAt(0) + all.slice(1).toLowerCase(); };
   const minutes = (t: Template, n: number) => n === at && brief ? brief.minutes : Math.round(t.exercises.reduce((sum, ex) => sum + estimateSeconds(ex), 0) / 60);
 </script>
+{#if usable.length || template}<Stand host={stage.host}>{@render deckview()}</Stand>{/if}
+{#snippet deckview()}<div class="deck" bind:this={deck} onscroll={scrolled} role="group" aria-label="Choose a workout">
+  {#each cards as card, i (card.key)}
+    <article aria-label={card.name} inert={i !== at}>
+      {#if card.t}<WorkoutFace name={card.name} exercises={card.t.exercises} minutes={minutes(card.t, i)} notes={[trains(card.t), brief?.start != null && i === at ? `${ready(card.t)}, ${clock(brief.start)}` : ready(card.t)]} more={score ? [{ value: score.score, label: 'readiness', href: to('progress', 'recovery'), say: `Readiness ${score.score} of 100. ${score.title}` }] : []} />
+      {:else if card.rest}<div class="who"><Athlete who="run" /></div><Face name={step?.step === 'rest' ? step.title : 'Rest day'} notes={[nextDay ? `Next: ${nice(days.plan(nextDay))}, ${nearBy(nextDay, app.REAL_TODAY_STR)}` : 'Nothing is scheduled']} />
+      {:else}<div class="who"><Athlete who="lift" /></div><Face name="Empty workout" notes={['Add exercises as you go']} />{/if}
+    </article>
+  {/each}
+</div>{/snippet}
 {#if usable.length || template}
-  <section class="chooser" aria-label="Choose a workout">
-    <div class="deck" bind:this={deck} onscroll={scrolled}>
-      {#each cards as card, i (card.key)}
-        <article aria-label={card.name}>
-          {#if card.t}<WorkoutFace name={card.name} exercises={card.t.exercises} minutes={minutes(card.t, i)} live={i === at} note={brief?.start != null && i === at ? `At ${clock(brief.start)}. ${ready(card.t)}` : ready(card.t)} />
-          {:else if card.rest}<WorkoutFace name={step?.step === 'rest' ? step.title : 'Rest day'} exercises={[]} minutes={0} live={i === at} family="jade" note={nextDay ? `Next: ${nice(days.plan(nextDay))}, ${nearBy(nextDay, app.REAL_TODAY_STR)}` : 'Nothing is scheduled'} />
-          {:else}<WorkoutFace name="Empty workout" exercises={[]} minutes={0} live={i === at} family="silver" note="Add exercises as you go" />{/if}
-        </article>
-      {/each}
-    </div>
-    <div class="switcher">
-    <button type="button" class="arrow desk-only" data-haptic="off" aria-label="Previous workout" onclick={() => show((at + cards.length - 1) % cards.length)}><Glyph name="chevronLeft" size={20} /></button>
-      {#if cards.length > 1}<div class="names" bind:this={tabs} role="group" aria-label="Workouts">{#each cards as card, i (card.key)}<button type="button" data-haptic="off" aria-pressed={i === at} onclick={() => show(i)}>{card.name}</button>{/each}</div>{/if}
-    <button type="button" class="arrow desk-only" data-haptic="off" aria-label="Next workout" onclick={() => show((at + 1) % cards.length)}><Glyph name="chevronRight" size={20} /></button>
-    </div>
-    {#if front.rest}<button type="button" class="btn solid big wide go" onclick={() => show(1)}>Train today anyway</button>
-    {:else}<button type="button" class="btn solid big wide go" data-haptic="off" disabled={app.starterBusy || app.finishSyncPending || app.skipSyncPending} onclick={start}>{app.starterBusy ? 'Starting…' : front.t ? 'Start workout' : 'Start an empty workout'}</button>{/if}
-  </section>
+  <div class="next">
+    {#if cards.length > 1}<div class="switch"><button type="button" class="round desk-only" data-haptic="off" aria-label="Previous workout" onclick={() => show((at + cards.length - 1) % cards.length)}><Glyph name="chevronLeft" size={20} /></button>
+      <div class="words" bind:this={tabs} role="group" aria-label="Workouts">{#each cards as card, i (card.key)}<button type="button" data-haptic="off" aria-pressed={i === at} onclick={() => show(i)}>{card.name}</button>{/each}</div>
+      <button type="button" class="round desk-only" data-haptic="off" aria-label="Next workout" onclick={() => show((at + 1) % cards.length)}><Glyph name="chevronRight" size={20} /></button></div>{/if}
+    <div class="start"><Bar left={{ icon: 'list', label: 'Options for today', onclick: () => options = true }} right={{ icon: 'plus', label: 'Add', onclick: () => foot.adding = true }} haptics={!!front.rest} disabled={!front.rest && (app.starterBusy || app.finishSyncPending || app.skipSyncPending)} onclick={front.rest ? () => show(1) : start} label={front.rest ? 'Train today anyway' : app.starterBusy ? 'Starting…' : front.t ? 'Start workout' : 'Start an empty workout'} /></div>
+  </div>
   {#if front.rest && step && step.step !== 'start'}<div class="say"><p>{step.why}</p>{#each step.points as line}<p class="small">{line}</p>{/each}{#if !nextDay}<p class="small"><a href={to('plan', 'routines')}>Set up the schedule</a></p>{/if}</div>{/if}
   {#if advice}<div class="say"><h3>{advice.title}</h3>{#each advice.lines as line}<p class="small">{line}</p>{/each}</div>{/if}
   {#if front.t}<LiftList exercises={front.t.exercises} {brief} />{/if}
-  <div class="row wrap more">
-    {#if planned}<button type="button" class="btn" disabled={app.skipSyncPending} onclick={skip}>Skip today</button>{/if}
-    {#if swapped}<button type="button" class="btn" onclick={() => app.setDaySwap(null)}>Restore plan</button>{/if}
-    <button type="button" class="btn" onclick={() => sheets.open({ kind: 'add_log', date: app.REAL_TODAY_STR, plan: null })}>Add a workout I already did</button>
-  </div>
+  {#if options}<Sheet title="Today" onclose={() => options = false}><ul class="list">
+    {#if planned}<Item icon="forward" title="Skip today" sub="Marked as skipped. You can undo it" disabled={app.skipSyncPending} onclick={() => { options = false; void skip(); }} />{/if}
+    {#if swapped}<Item icon="undo" title="Restore plan" sub="Back to what was scheduled" onclick={() => { options = false; void app.setDaySwap(null); }} />{/if}
+    <Item icon="back" title="Add a workout I already did" onclick={() => { options = false; sheets.open({ kind: 'add_log', date: app.REAL_TODAY_STR, plan: null }); }} />
+    {#if coach && app.schemaVersion >= 20261231}<Item icon="calendar" title="Add a session" sub="A second workout, a run, a match" onclick={() => { options = false; sheets.open({ kind: 'plan', date: app.REAL_TODAY_STR, planned: null }); }} />{/if}
+    {#if front.t}<Item icon="edit" title={`Edit ${front.name}`} href={to('plan', 'workout', front.t.id)} />{/if}</ul></Sheet>{/if}
 {:else}
-  <Empty title={app.activeRoutineId ? 'This routine has no exercises yet' : 'No routine yet'} text="Build your own, let the coach write one, or just start and add exercises as you go.">
+  <Empty heat="ember" who="press" tall title={app.activeRoutineId ? 'This routine has no exercises yet' : 'No routine yet'} text="Build your own, let the coach write one, or just start and add exercises as you go.">
     <div class="stack tight" style="width:100%;max-width:360px">
       <button type="button" class="btn solid big wide" onclick={() => nav.go(app.activeRoutineId && !app.activeRoutineIsReadonly ? `plan/routine/${app.activeRoutineId}` : 'plan/new')}>{app.activeRoutineId ? 'Add exercises' : 'Create a routine'}</button>
       <button type="button" class="btn big wide" disabled={app.starterBusy} onclick={() => app.startFree()}>{app.starterBusy ? 'Starting…' : 'Start an empty workout'}</button>
       <button type="button" class="btn big wide" onclick={() => sheets.open({ kind: 'add_log', date: app.REAL_TODAY_STR, plan: null })}>Add a workout I already did</button></div></Empty>
 {/if}
 <style>
-  .chooser { min-width: 0; margin-inline: -12px; }
-  .deck { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .deck::-webkit-scrollbar { display: none; }
-  .deck article { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
-  .names { position: relative; display: flex; gap: 22px; padding: 0 24px; overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, transparent, #000 24px calc(100% - 24px), transparent); }
-  .names button { flex: none; min-height: 44px; max-width: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.07rem; color: var(--faint); transition: color .25s; } .names button[aria-pressed='true'] { color: #fff; font-weight: 560; }
-  .switcher { display: flex; align-items: center; margin: 12px 0 14px; } .names { flex: 1; min-width: 0; }
-  .arrow { width: 44px; height: 44px; display: grid; place-items: center; color: var(--soft); border-radius: 50%; transition: color .2s, background-color .2s; } .arrow:hover { color: #fff; background: var(--well); }
-  .go { min-height: 62px; font-size: 1.16rem; }
-  .say { display: flex; flex-direction: column; gap: 5px; }
-  .more .btn { font-weight: 500; }
-  @media (min-width: 900px) { .chooser { margin-inline: 0; } .names { justify-content: center; } }
+  .deck { flex: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .deck::-webkit-scrollbar { display: none; }
+  .deck article { position: relative; isolation: isolate; flex: 0 0 100%; display: flex; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; } .who { position: absolute; z-index: -1; inset: 0 14px 120px 22%; }
+  .switch { display: flex; align-items: center; } .words { position: relative; flex: 1; min-width: 0; padding-inline: 30px; mask: linear-gradient(90deg, transparent, #000 34px calc(100% - 34px), transparent); }
+  .say { display: flex; flex-direction: column; gap: 2px; padding: 4px var(--side) 6px; }
+  @media (min-width: 900px) { .next { padding-bottom: 10px; } .who { inset: -60px 90px 0 50%; } }
 </style>

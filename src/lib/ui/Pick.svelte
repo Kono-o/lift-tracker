@@ -2,7 +2,7 @@
   /** One choice out of a few, all in view. The marker slides to the one you take, and can be dragged along. `wrap` is for longer lists. */
   import { haptic } from '$lib/haptics';
   let { label, options, value, onpick, wrap = false, disabled = false, hide = false, inline = false }: {
-    label: string; options: readonly (readonly [T, string])[]; value: T | undefined; onpick: (value: T) => void; wrap?: boolean; disabled?: boolean; /** The label is said by something else on screen. */ hide?: boolean; /** Label and choices on one line, for a list of settings. */ inline?: boolean;
+    label: string; options: readonly (readonly [T, string])[]; value: T | undefined; onpick: (value: T) => void; wrap?: boolean; disabled?: boolean; /** Switches what is on show, in plain words. The label is only read aloud. */ hide?: boolean; /** Label and choices on one line, for a list of settings. */ inline?: boolean;
   } = $props();
   const at = $derived(options.findIndex(([key]) => key === value));
   let bar = $state<HTMLElement>(), thumb = $state({ x: 0, w: 0 }), width = $state(0), over = $state(-1);
@@ -18,12 +18,13 @@
 </script>
 <div class="stack tight" class:inline>
   {#if !hide}<span class="name" aria-hidden="true">{label}</span>{/if}
-  <div class={wrap ? 'chips' : 'seg'} role="group" aria-label={label} bind:this={bar} bind:clientWidth={width} onpointermove={slide} onpointerup={drop} onpointercancel={drop} onpointerleave={(e) => { if (e.pointerType === 'mouse') over = -1; }}>
-    {#if !wrap}<i class:none={shown < 0} style:transform={`translateX(${thumb.x}px)`} style:width={`${thumb.w}px`}></i>{/if}
-    {#each options as [key, name], i (key)}<button type="button" class:btn={wrap} class:lit={!wrap && shown === i} {disabled} aria-pressed={value === key} onclick={() => onpick(key)}>{name}</button>{/each}
+  <div class={wrap ? 'chips' : hide ? 'words flat' : 'seg'} role="group" aria-label={label} bind:this={bar} bind:clientWidth={width} onpointermove={slide} onpointerup={drop} onpointercancel={drop} onpointerleave={(e) => { if (e.pointerType === 'mouse') over = -1; }}>
+    {#if !wrap && !hide}<i class:none={shown < 0} style:transform={`translateX(${thumb.x}px)`} style:width={`${thumb.w}px`}></i>{/if}
+    {#each options as [key, name], i (key)}<button type="button" class:btn={wrap} class:lit={!wrap && !hide && shown === i} {disabled} aria-pressed={value === key} onclick={() => onpick(key)}>{name}</button>{/each}
   </div>
 </div>
 <style>
+  .flat { padding: 0; min-height: 44px; } .flat > :first-child { margin-left: 0; }
   .name { font-weight: 520; } @media (min-width: 1000px) { .seg { max-width: 520px; } }
   .inline { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; min-height: 58px; } .inline .name { flex: 1 1 auto; } .inline .seg { flex: 0 1 auto; min-width: 168px; }
   .seg { position: relative; display: flex; padding: 4px; border-radius: 99px; background: var(--well); touch-action: pan-y; user-select: none; -webkit-user-select: none; }

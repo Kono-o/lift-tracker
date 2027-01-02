@@ -159,9 +159,9 @@
 <style>
   main { max-width: 1240px; margin: auto; padding: calc(var(--safe-t) + 22px) 18px 90px; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 540; }
-  header { padding: 54px 0 34px; max-width: 46rem; } h1 { font-size: clamp(2.6rem, 9vw, 4.4rem); font-weight: 460; letter-spacing: -.05em; line-height: 1; } header p { margin-top: 18px; font-size: 1.1rem; color: var(--soft); }
+  header { padding: 34px 0 20px; max-width: 46rem; } h1 { font-size: clamp(2.6rem, 9vw, 4.4rem); font-weight: 560; letter-spacing: -.055em; line-height: 1; } header p { margin-top: 12px; font-size: 1.1rem; color: var(--soft); }
   article { min-width: 0; max-width: 820px; }
-  h2 { font-size: 1.7rem; font-weight: 490; letter-spacing: -.035em; margin-top: 54px; scroll-margin-top: 24px; } h3 { margin-top: 30px; }
+  h2 { font-size: 1.6rem; font-weight: 580; letter-spacing: -.035em; margin-top: 40px; scroll-margin-top: 24px; } h3 { margin-top: 30px; }
   nav { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; padding-bottom: 20px; } nav a { flex: none; color: var(--soft); text-decoration: none; min-height: 40px; display: flex; align-items: center; transition: color .2s; } nav a:hover { color: #fff; }
   .steps li > span { flex: 1; }
   .steps input { margin-top: 10px; }
@@ -186,5 +186,5 @@
   dl > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 20px; padding: 16px 0; border-top: var(--line); }
   dl dt { font-weight: 540; } dl dd { color: var(--soft); } dl code { color: #fff; }
   @media (max-width: 560px) { dl > div { grid-template-columns: minmax(0, 1fr); } .endpoint > summary > span { flex-basis: 100%; } }
-  @media (min-width: 1000px) { main { padding-inline: 40px; } header { padding: 90px 0 56px; } .page { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 60px; } nav { position: sticky; top: 30px; flex-direction: column; align-self: start; gap: 2px; } }
+  @media (min-width: 1000px) { main { padding-inline: 40px; } header { padding: 56px 0 36px; } .page { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 60px; } nav { position: sticky; top: 30px; flex-direction: column; align-self: start; gap: 2px; } }
 </style>

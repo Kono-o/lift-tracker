@@ -4,7 +4,7 @@
   import { db, MAX_PASSWORD_LEN, MAX_USERNAME_LEN, MIN_PASSWORD_LEN, sanitizePasswordInput, sanitizeUsernameInput, validateUsername } from '$lib/db';
   import { haptic } from '$lib/haptics';
   import { isNativeApp } from '$lib/native';
-  import DotNum from '$lib/ui/DotNum.svelte';
+  import Athlete from '$lib/ui/Athlete.svelte';
   import Glow from '$lib/ui/Glow.svelte';
   import Glyph from '$lib/ui/Glyph.svelte';
   import Logo from '$lib/ui/Logo.svelte';
@@ -35,22 +35,19 @@
   }
   /** The field behind the name grows as the form fills in, and looks away from a password. */
   const warm = $derived(busy ? 1 : away && !shown ? .3 : .42 + Math.min(.22, name.length * .028) + (missing <= 0 ? .26 : 0));
-  const peaks = $derived(name ? [...name.padEnd(5, name)].slice(0, 9).map((c) => .3 + (c.charCodeAt(0) % 17) / 17 * .7) : [.35, .7, .45, .95, .6]);
-  const POINTS = ['Log a set with one tap', 'Know what to lift next', 'Train without a signal', 'Free, open source, no email'];
 </script>
 <svelte:head><title>{joining ? 'Create an account' : 'Sign in'} · Lift Tracker</title></svelte:head>
 <main>
   <section class="field art" aria-label="Lift Tracker">
-    {#key failed}<div class="flare" class:failed={failed > 0}><Glow {peaks} {warm} family={failed && app.authError ? 'orchid' : 'ember'} name="Lift Tracker" /></div>{/key}
+    {#key failed}<div class="flare" class:failed={failed > 0}><Glow {warm} family={failed && app.authError ? 'orchid' : 'ember'} /></div>{/key}
     <div class="brand"><Logo size={24} /><b>Lift Tracker</b></div>
-    <div class="say">{#if name}<DotNum text={`@${name}`} size={name.length > 15 ? 18 : name.length > 9 ? 24 : 34} />{:else}<p>Every set, rep and night of sleep in one place.</p>{/if}</div>
-    <ul class="desk-only">{#each POINTS as point}<li><Glyph name="check" size={17} />{point}</li>{/each}</ul>
+    <Athlete who="press" /><div class="say" class:long={name.length > 9} class:longer={name.length > 15}><p>{name ? `@${name}` : 'Lift, log, repeat.'}</p></div>
   </section>
   <section class="side">
-    <h1>{joining ? 'Create your account' : 'Welcome back'}</h1>
-    <div class="modes" role="tablist" aria-label="Account" style:--at={joining ? 1 : 0}>
+    <div class="words modes" role="tablist" aria-label="Account">
       {#each [['signin', 'Sign in'], ['signup', 'Create account']] as const as [mode, label]}<button type="button" role="tab" disabled={busy} class:auth-mode-switch={app.authMode !== mode} aria-selected={app.authMode === mode} onclick={() => turnTo(mode)}>{label}</button>{/each}
     </div>
+    <h1>{joining ? 'Create your account' : 'Welcome back'}</h1>
     <form onsubmit={submit} novalidate>
       <div><label for="username">Username</label>
         <div class="in"><i aria-hidden="true">@</i><input id="username" name="username" readonly={busy} autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength={MAX_USERNAME_LEN + 1} aria-describedby="name-help" aria-invalid={!!problem || free === 'taken'}
@@ -75,13 +72,13 @@
   </section>
 </main>
 <style>
-  main { min-height: 100dvh; display: flex; flex-direction: column; gap: 26px; padding: calc(var(--safe-t) + 10px) 12px calc(var(--safe-b) + 24px); max-width: 540px; margin: 0 auto; }
-  .art { flex: 1 1 200px; min-height: 190px; max-height: 380px; display: flex; flex-direction: column; justify-content: space-between; padding: 20px 22px; border-radius: 36px; }
+  .art :global(.athlete) { mask-size: cover; }
+  main { min-height: 100dvh; display: flex; flex-direction: column; gap: 4px; padding: 0 0 calc(var(--safe-b) + 24px); max-width: 540px; margin: 0 auto; }
+  .art { flex: 1 1 200px; min-height: 210px; max-height: 430px; display: flex; flex-direction: column; justify-content: space-between; padding: calc(var(--safe-t) + 16px) 28px 22px; border-radius: 0 0 38px 38px; --at: 40% 12%; }
   .flare { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; isolation: isolate; } .failed { animation: shake .45s var(--out); } @keyframes shake { 0% { transform: translateX(-14px); } 40% { transform: translateX(9px); } 75% { transform: translateX(-4px); } }
-  .brand { display: flex; align-items: center; gap: 10px; } .brand b { font-weight: 560; } .say { min-height: 34px; display: flex; align-items: flex-end; } .say p { font-size: 1.7rem; line-height: 1.08; font-weight: 480; letter-spacing: -.035em; max-width: 15em; text-wrap: balance; }
-  .side { padding: 0 8px; display: flex; flex-direction: column; gap: 20px; } h1 { font-size: 2rem; }
-  .modes { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 99px; background: var(--control); } .modes::before { content: ''; position: absolute; inset: 4px calc(50%) 4px 4px; border-radius: 99px; background: #fff; transform: translateX(calc(var(--at) * 100%)); transition: transform .42s var(--spring); }
-  .modes button { position: relative; min-height: 42px; text-align: center; font-weight: 540; color: var(--soft); transition: color .25s; } .modes button[aria-selected='true'] { color: #000; }
+  .brand { display: flex; align-items: center; gap: 10px; } .brand b { font-weight: 560; } .brand, .say { position: relative; z-index: 1; } .say p { font-size: 2.5rem; line-height: 1; font-weight: 560; letter-spacing: -.05em; text-shadow: 0 1px 22px rgb(60 10 0 / .4); overflow-wrap: anywhere; } .long p { font-size: 1.9rem; } .longer p { font-size: 1.35rem; }
+  .side { padding: 0 28px; display: flex; flex-direction: column; gap: 14px; } h1 { font-size: 1.7rem; }
+  .modes { padding: 0; }
   form { display: flex; flex-direction: column; gap: 14px; } form > div { min-width: 0; } label { display: block; font-weight: 520; margin-bottom: 7px; }
   .in { position: relative; } .in input { min-height: 54px; } .in i { position: absolute; left: 17px; top: 0; line-height: 53px; font-style: normal; color: var(--faint); } .in i + input { padding-left: 37px; } .in .secret { padding-right: 56px; }
   .in button { position: absolute; inset: 0 0 0 auto; width: 54px; display: grid; place-items: center; color: var(--soft); } .in button:hover { color: #fff; }
@@ -89,9 +86,9 @@
   .spin { width: 17px; height: 17px; border-radius: 50%; border: 2px solid rgb(0 0 0 / .2); border-top-color: #000; animation: spin .8s linear infinite; } @keyframes spin { to { transform: rotate(1turn); } }
   .else { display: flex; justify-content: center; gap: 26px; }
   @media (min-width: 900px) {
-    main { max-width: none; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); padding: 16px; gap: 0; } .art { max-height: none; height: calc(100dvh - 32px); padding: 34px 38px; border-radius: 44px; justify-content: flex-start; gap: 24px; }
-    .say { margin-top: auto; } .say p { font-size: clamp(2.6rem, 4.4vw, 4.6rem); letter-spacing: -.045em; max-width: 9.5em; } .art ul { display: flex; flex-wrap: wrap; gap: 8px 26px; } .art li { display: flex; align-items: center; gap: 8px; }
-    .side { align-self: center; justify-self: center; width: min(400px, 100% - 60px); gap: 24px; } h1 { font-size: 2.7rem; }
+    main { max-width: none; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); padding: 16px; gap: 0; } .art { max-height: none; height: calc(100dvh - 32px); padding: 30px 38px 34px; border-radius: 38px; justify-content: flex-start; gap: 18px; }
+    .say { margin-top: auto; } .say p { font-size: clamp(3rem, 5.4vw, 5.4rem); } .long p { font-size: 3.4rem; } .longer p { font-size: 2.2rem; }
+    .side { align-self: center; justify-self: center; width: min(400px, 100% - 60px); gap: 16px; padding: 0; } h1 { font-size: 2.4rem; } .modes > :first-child { margin-left: 0; }
   }
   @media (min-width: 900px) and (max-height: 620px) { .art { height: auto; } }
 </style>

@@ -48,14 +48,14 @@
 
 <style>
   .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; justify-items: center; }
-  .day { position: relative; width: 100%; max-width: 54px; aspect-ratio: 1; max-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 50%; transition: transform .2s var(--out), background-color .2s; } .day:hover { background: rgb(255 255 255 / .06); }
+  .day { position: relative; width: 100%; max-width: 60px; height: 42px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 13px; font-weight: 540; transition: transform .2s var(--out), background-color .2s; } .day:hover { background: rgb(255 255 255 / .06); }
   .day:active { transform: scale(.9); }
   /* Trained days hold their heat, so a month shows its rhythm from across the room. */
-  .day.done { background: radial-gradient(circle at 50% 110%, var(--h4), var(--h3) 45%, var(--h2)); } .day.partly { background: radial-gradient(circle at 50% 120%, var(--h3), var(--h2) 55%, var(--h1)); }
+  .day.done { background: var(--t-core); box-shadow: inset 0 0 4px 1px var(--t-rim), inset 0 0 13px 5px var(--t-mid); } .day.partly { background: var(--t-core); box-shadow: inset 0 0 12px 3px #8d1f0a; }
   .day.done :global(svg), .day.partly :global(svg) { color: #fff; }
   .today { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .55); }
   .out { opacity: .26; }
-  .day[aria-pressed='true'] { background: #fff; color: #000; } .day[aria-pressed='true'] :global(svg) { color: #000; }
-  .key { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .day[aria-pressed='true'] { background: #fff; color: #000; box-shadow: none; } .day[aria-pressed='true'] :global(svg) { color: #000; }
+  .key { display: flex; flex-wrap: wrap; gap: 2px 14px; }
   .key li { display: flex; align-items: center; gap: 6px; }
 </style>

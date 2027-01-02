@@ -4,9 +4,13 @@ All notable changes to Lift Tracker are documented here.
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-02
+
 No database change is needed.
 
-- **A new design from the ground up**, on every screen, for phone and desktop: black and white with heat for data. Blue is strength, orange training, pink body, green recovery, violet the plan. See `docs/DESIGN.md`.
+- **A new design from the ground up**, on every screen, for phone and desktop. Each page opens with one field of colour that says what it is about: orange training, violet the plan, blue strength, pink body, green recovery. New type, real icons, thinner charts, far less empty space. See `docs/DESIGN.md`.
+- The next step is always in one bar under your thumb: start, log, skip the rest, edit.
+- Resting shows a large clock with the next set under it, and asks how many reps you had left.
 - All settings are on one page with a list of its parts next to it.
 - Sign-in says at once if a username is free, what a password still needs, and when Caps Lock is on.
 - **Updates** can download by themselves and install while you are away from the app. Never during a workout. Release notes show afterwards.

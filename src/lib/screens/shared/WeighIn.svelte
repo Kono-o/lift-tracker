@@ -14,7 +14,6 @@
   import type { ScaleReading, ScaleStage, SettleMetric } from '$lib/scale/session';
   import { playSetLogged } from '$lib/sounds';
   import { fromDisplayMass, massRange, massUnit, toDisplayMass } from '$lib/units';
-  import DotNum from '$lib/ui/DotNum.svelte';
   import Field from '$lib/ui/Field.svelte';
   import Glow from '$lib/ui/Glow.svelte';
   import Item from '$lib/ui/Item.svelte';
@@ -83,7 +82,7 @@
   }
   const BADGE = { USED: 'Last used', PAIRED: 'Paired', SAVED: 'Saved', NEARBY: 'Nearby' };
 </script>
-{#snippet face(warm: number)}<div class="field face"><Glow family="orchid" {warm} peaks={[.45, .9, .6]} name="scale" /><DotNum text={kg > 0 ? toDisplayMass(kg, units).toFixed(1) : '0.0'} size={72} label={`${kg > 0 ? toDisplayMass(kg, units).toFixed(1) : '0.0'} ${massUnit(units)}`} /><b>{massUnit(units)}</b></div>{/snippet}
+{#snippet face(warm: number)}<div class="field face"><Glow family="orchid" {warm} /><p class="num">{kg > 0 ? toDisplayMass(kg, units).toFixed(1) : '0.0'}<span>{massUnit(units)}</span></p></div>{/snippet}
 {#snippet actions()}
   {#if typing}<button type="button" class="btn" onclick={onclose}>Cancel</button><button type="button" class="btn solid" disabled={!can} onclick={save}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}</button>
   {:else if reading}<button type="button" class="btn" disabled={saving} onclick={again}>Measure again</button><button type="button" class="btn solid" disabled={!can} onclick={save}>{saving ? 'Saving…' : 'Save'}</button>
@@ -117,6 +116,6 @@
   {/if}
 </Sheet>
 <style>
-  .face { flex: none; height: 210px; display: flex; align-items: flex-end; gap: 10px; padding: 24px; } .face b { font-size: 1.2rem; font-weight: 520; line-height: 1; }
-  .weight { font-size: 2.6rem !important; font-weight: 440 !important; letter-spacing: -.045em; min-height: 78px !important; border-radius: 24px !important; text-align: center; }
+  .face { flex: none; height: 210px; display: flex; align-items: flex-end; gap: 10px; padding: 24px; } .face p { display: flex; align-items: baseline; gap: 8px; font-size: 5.4rem; font-weight: 350; letter-spacing: -.065em; line-height: .9; } .face span { font-size: 1.3rem; font-weight: 500; letter-spacing: -.02em; }
+  .weight { font-size: 3.4rem !important; font-weight: 350 !important; letter-spacing: -.045em; min-height: 78px !important; border-radius: 24px !important; text-align: center; }
 </style>

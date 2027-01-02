@@ -39,7 +39,7 @@
   <Page title={muscleName(muscle)} parent="progress/muscles"><Coached heat="ember" needs={1}>{#snippet children(coach)}
     {@const span = spanOf(coach, muscle)}{@const sets = setsOf(coach).get(muscle) ?? 0}{@const fresh = coach.freshness.find((f) => f.muscle === muscle)}{@const dose = chart(coach, 'dose', { muscle })}{@const response = coach.responseOf(muscle)}{@const list = lifts(coach, muscle)}
     <div data-heat="ember" class="cols half"><div class="stack loose">
-      <Hero heat="ember" value={sets} unit="sets a week" title={says(sets, span.low, span.high, span.max)[0].toUpperCase() + says(sets, span.low, span.high, span.max).slice(1)} text="Average of the last four weeks" warm={.2 + .8 * Math.min(1, sets / Math.max(1, span.low))} name={muscleName(muscle)} />
+      <Hero heat="ember" value={sets} unit="sets a week" title={says(sets, span.low, span.high, span.max)[0].toUpperCase() + says(sets, span.low, span.high, span.max).slice(1)} text="Average of the last four weeks" warm={.2 + .8 * Math.min(1, sets / Math.max(1, span.low))} />
       <Section title="Your range">
         <Meter label="Useful range" value={sets} max={Math.max(span.max, sets) * 1.15} low={span.low} high={span.high} text={`${span.low} to ${span.high} sets`} />
         <p class="small">{span.min} keep what you have. Above {span.max}, more sets hardly help.{coach.facts.athlete.volume[muscle] ? ' This is your own range.' : ''}</p>

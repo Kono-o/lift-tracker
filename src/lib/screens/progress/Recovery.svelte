@@ -22,7 +22,7 @@
   <Coached heat="jade">{#snippet children(coach)}
     {@const r = coach.readiness}{@const s = coach.sleep}{@const load = coach.load.at(-1)}{@const drivers = coach.drivers}{@const lost = coach.dropOff}{@const speed = coach.learnedSpeed}{@const effort = coach.effortError}{@const reserve = coach.usualReserve}
     <div data-heat="jade" class="cols half"><div class="stack loose">
-      <Hero heat="jade" value={Math.round(r.score)} title={r.title} text={r.advice} peaks={r.parts.map((p) => .2 + p.score / 130)} warm={.25 + r.score / 130} name="recovery" />
+      <Hero heat="jade" value={Math.round(r.score)} title={r.title} text={r.advice} warm={.25 + r.score / 130} />
       <Section title="Why">
         {#if !r.certain}<p class="small">Based on little data. A check-in makes it surer.</p>{/if}
         {#if r.expect && Math.abs(r.expect.change) >= .005}<p class="small b">Expect about {percent(r.expect.change, true)} strength. {r.expect.why}</p>{/if}

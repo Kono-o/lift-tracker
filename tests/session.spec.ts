@@ -170,7 +170,7 @@ test('starting immediately after switching workouts opens the selected card', as
   const workouts = page.getByRole('group', { name: 'Workouts', exact: true });
   await workouts.getByRole('button', { name: 'Pull' }).click();
   await start(page);
-  await expect(page.getByRole('heading', { name: 'Pull', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Pull/ })).toBeVisible();
 });
 
 test('rest days can be trained and pounds are used throughout', async ({ page }) => {

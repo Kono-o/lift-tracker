@@ -8,9 +8,8 @@
   import { addDays } from '$lib/dates';
   import { confirm } from '$lib/ui/ask.svelte';
   import Chart from '$lib/ui/Chart.svelte';
-  import DotNum from '$lib/ui/DotNum.svelte';
   import Empty from '$lib/ui/Empty.svelte';
-  import Glow from '$lib/ui/Glow.svelte';
+  import Hero from '$lib/ui/Hero.svelte';
   import { heat as colour } from '$lib/ui/heat';
   import Field from '$lib/ui/Field.svelte';
   import Notice from '$lib/ui/Notice.svelte';
@@ -48,7 +47,7 @@
     {:else if !running || over}
       <Empty heat="iris" title={over ? `${running!.name} is finished` : 'No block running'} text={over ? 'Well done. Start the next one, or go on with your routine as it is.' : 'A block plans several weeks: volume builds up, loads climb, and an easy week lets it sink in.'}><button type="button" class="btn solid big" onclick={() => making = true}>Plan a block</button>{#if over}<button type="button" class="btn" disabled={task.busy} onclick={() => end('done')}>Close it</button>{/if}</Empty>
     {:else}
-      <section class="field now-block"><Glow family="iris" peaks={running.weeks.slice(0, 12).map((w) => HEAT[w.phase] ?? .6)} warm={week ? .4 + .6 * (HEAT[week.phase] ?? .6) : .3} name={running.name} />{#if week}<DotNum text={`${week.n}/${running.weeks.length}`} size={44} label={`Week ${week.n} of ${running.weeks.length}`} />{/if}<div><h2>{running.name}</h2><p class="small">{dateShort(running.starts_on)} to {dateShort(blockEnd(running))}</p></div><p>{week ? `Week ${week.n} of ${running.weeks.length}, ${PHASES[week.phase].toLowerCase()}. ${week.why}` : `Starts ${nearBy(running.starts_on, today)}.`}</p></section>
+      <Hero heat="iris" warm={week ? .5 + .5 * (HEAT[week.phase] ?? .6) : .4} value={week ? `${week.n}/${running.weeks.length}` : running.name} unit={week ? 'weeks' : ''} title={week ? `${running.name}, ${PHASES[week.phase].toLowerCase()}` : ''} text={week ? `${dateShort(running.starts_on)} to ${dateShort(blockEnd(running))}. ${week.why}` : `Starts ${nearBy(running.starts_on, today)}, ends ${dateShort(blockEnd(running))}.`} />
       {#if week}<Section title="Bend it"><div class="stack tight"><button type="button" class="btn wide" disabled={task.busy} onclick={() => bend('repeat_week', 'Repeat this week?', 'Everything after it moves back by a week.')}>Repeat this week</button>{#if week.phase === 'deload'}<button type="button" class="btn wide" disabled={task.busy} onclick={() => bend('skip_deload', 'Skip the easy week?', 'The next week starts now. Do this only when you feel fresh.')}>Skip the easy week</button>{:else}<button type="button" class="btn wide" disabled={task.busy} onclick={() => bend('deload_now', 'Take an easy week now?', 'The week you are in becomes an easy one and the rest follows.')}>Easy week now</button>{/if}</div></Section>{/if}{/if}
     {#if shown}<div class="cols"><div class="stack loose"><Section title="Weeks"><ol class="list">{#each shown.weeks as w (w.n)}<li class="item" class:now={!making && w.n === week?.n}><span class="num week-no" style:background={colour(HEAT[w.phase] ?? .5, 'iris', .9)}>{w.n}</span><span class="grow"><span class="b">{PHASES[w.phase]}</span><span class="small">{aims(w)}</span></span><span class="small">{dateShort(addDays(shown.starts_on, (w.n - 1) * 7))}</span></li>{/each}</ol></Section>
         {#if !making}{@const plot = chart(coach, 'plan')}{#if plot}<Chart chart={plot} />{/if}{/if}</div>
@@ -58,6 +57,5 @@
   {/if}
 </Page>
 <style>
-  .now-block { min-height: 260px; display: flex; flex-direction: column; gap: 12px; justify-content: flex-end; padding: 26px 24px; } .now-block > :global(.dots) { margin-bottom: auto; } .now-block h2 { font-size: 2.1rem; font-weight: 480; letter-spacing: -.04em; line-height: 1.05; } .now-block .small { color: #fff; }
   .week-no { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 560; } .now .week-no { box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
 </style>

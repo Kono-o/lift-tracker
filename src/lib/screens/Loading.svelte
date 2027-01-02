@@ -6,7 +6,7 @@
   const app = useApp();
   const stuck = $derived(!!app.currentUser && /connection|retrying/.test(app.bootMessage));
 </script>
-<main class="boot-overlay"><div class="field"><Glow peaks={[.5, .9, .65]} warm={stuck ? .12 : .7} name="boot" /><Logo size={56} /></div>
+<main class="boot-overlay"><div class="field"><Glow warm={stuck ? .12 : .7} /><Logo size={56} /></div>
   <p role="status">{app.bootMessage}</p>
   {#if stuck}<p class="small">This device has no saved copy of your account yet, so the first start needs a connection.</p>
     <div class="row"><button type="button" class="btn solid" onclick={() => app.loadData()}>Try again</button><button type="button" class="btn" onclick={app.handleSignOut}>Sign out</button></div>{/if}

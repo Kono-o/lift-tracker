@@ -6,7 +6,7 @@
   import { heat as warmth, SERIES, FAMILIES, type Family } from './heat';
   /** Any chart the coach can draw. One series takes the colours of its subject, higher is brighter; several get fixed colours that also hold up for colour-blind eyes. */
   type Data = Pick<Chart, 'title' | 'kind' | 'unit' | 'x' | 'series'> & Partial<Pick<Chart, 'ranges' | 'marks'>>;
-  let { chart, units = 'kg', height = 210, title = true, say, tick, family = 'cobalt' }: { chart: Data; units?: LoadUnits; height?: number; title?: boolean; /** How a value is written, when a plain number will not do. */ say?: (value: number) => string; /** The same, short enough for the axis. */ tick?: (value: number) => string; /** What it is about, which picks its colours. */ family?: Family } = $props();
+  let { chart, units = 'kg', height = 190, title = true, say, tick, family = 'cobalt' }: { chart: Data; units?: LoadUnits; height?: number; title?: boolean; /** How a value is written, when a plain number will not do. */ say?: (value: number) => string; /** The same, short enough for the axis. */ tick?: (value: number) => string; /** What it is about, which picks its colours. */ family?: Family } = $props();
   const id = $props.id(), tone = $derived(FAMILIES[family]);
   let measured = $state(340);
   // Zero while the page around it is not laid out yet.
@@ -17,7 +17,7 @@
   /** A series keeps its colour when others are hidden. */
   const color = (key: string) => inUnit.length < 2 ? `url(#${id}-heat)` : SERIES[Math.max(0, inUnit.findIndex((s) => s.key === key)) % SERIES.length];
   /** A bar with a rounded end, flat where it stands. */
-  const column = (x: number, y: number, w: number, h: number, round = true) => { const r = round ? Math.min(9, w / 2, h) : 0; return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`; };
+  const column = (x: number, y: number, w: number, h: number, round = true) => { const r = round ? Math.min(w / 2, h) : 0; return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`; };
   const load = (unit: string) => unit === 'kg' && units === 'lb';
   const conv = (y: number, unit: string) => load(unit) ? toDisplayLoad(y, 'lb') : y;
   const unitOf = (unit: string) => load(unit) ? 'lb' : unit;
@@ -44,7 +44,7 @@
     const pad = chart.kind === 'line' ? (high - low) * .08 : 0;
     return [low - pad, high + pad];
   });
-  const L = 42, R = 10, T = 16, B = 30;
+  const L = 40, R = 10, T = 14, B = 27;
   const Y = $derived((y: number) => T + (1 - (y - domain[0]) / (domain[1] - domain[0])) * (height - T - B));
   const band = $derived((width - L - R) / Math.max(1, xs.length));
   const X = $derived((x: string) => {
@@ -52,6 +52,8 @@
     return L + (xs.indexOf(x) + .5) * band;
   });
   const path = (points: { x: string; y: number }[]) => points.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)} ${Y(p.y).toFixed(1)}`).join('');
+  /** The same points joined by curves that never rise above or dip below them. */
+  const curve = (points: { x: string; y: number }[]) => points.map((p, i) => { const x = X(p.x), y = Y(p.y); if (!i) return `M${x.toFixed(1)} ${y.toFixed(1)}`; const a = X(points[i - 1].x), m = (x - a) * .45; return `C${(a + m).toFixed(1)} ${Y(points[i - 1].y).toFixed(1)} ${(x - m).toFixed(1)} ${y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`; }).join('');
   /** The fine ruler under every chart. */
   const rule = $derived.by(() => { const n = Math.max(1, Math.floor((width - L - R) / 7)); return Array.from({ length: n + 1 }, (_, i) => `M${(L + i * (width - L - R) / n).toFixed(1)} ${height - B + 1}v${i % 5 ? 4 : 7}`).join(''); });
   const name = (x: string) => x.length === 10 && /^\d{4}-/.test(x) ? dateShort(x) : x;
@@ -97,31 +99,32 @@
     <div class="scroll-x" {@attach chart.x === 'date' ? toEnd : undefined}><table class="heat"><tbody>{#each heat.rows as row}<tr><th scope="row">{row.label}</th>{#each row.cells as cell (cell.x)}<td title={`${name(cell.x)}: ${cell.y}`} onclick={() => heatAt = `${name(cell.x)}: ${cell.y} ${chart.unit}`}><i style:background={cell.y ? warmth(.2 + cell.size * .68, family) : null}></i></td>{/each}</tr>{/each}</tbody></table></div>
   {:else}
     <p class="num read" role="status">{readout}</p>
-    <div bind:clientWidth={measured}>
+    <div class="plot" bind:clientWidth={measured}>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <svg {width} {height} role="img" aria-label={`${chart.title}. ${readout}`} tabindex="0" onpointerdown={point} onpointermove={point} onkeydown={step} style="touch-action:pan-y">
         <defs>
           <linearGradient id="{id}-heat" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={height - B} y2={T}><stop offset="0" stop-color={tone[2]} /><stop offset=".5" stop-color={tone[3]} /><stop offset="1" stop-color={tone[5]} /></linearGradient>
           <linearGradient id="{id}-wash" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={T} y2={height - B}><stop offset="0" stop-color={tone[3]} stop-opacity=".42" /><stop offset=".55" stop-color={tone[2]} stop-opacity=".18" /><stop offset="1" stop-color={tone[1]} stop-opacity="0" /></linearGradient>
+          <linearGradient id="{id}-pill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color={tone[5]} /><stop offset=".3" stop-color={tone[4]} /><stop offset=".7" stop-color={tone[3]} stop-opacity=".72" /><stop offset="1" stop-color={tone[2]} stop-opacity=".25" /></linearGradient>
         </defs>
         {#each whole as r}<rect x={L} y={Y(r.high)} width={width - L - R} height={Math.max(1, Y(r.low) - Y(r.high))} fill="#fff" opacity={r.high > r.low ? .07 : .5} />{/each}
         {#each [domain[1], (domain[0] + domain[1]) / 2, domain[0]] as y}<line x1={L} x2={width - R} y1={Y(y)} y2={Y(y)} stroke="#fff" stroke-width="1" opacity=".08" /><text x={L - 10} y={Y(y) + 4} text-anchor="end">{tick || say ? (tick ?? say)!(y) : Math.abs(y) >= 10000 ? `${Math.round(y / 1000)}k` : round(y, Math.abs(domain[1] - domain[0]) < 5 ? 1 : 0)}</text>{/each}
         {#if chart.kind === 'line'}
           {#each lines as s (s.key)}
             {#if s.band?.length}<path d={`${path(s.band.map((b) => ({ x: b.x, y: b.high })))}${path([...s.band].reverse().map((b) => ({ x: b.x, y: b.low }))).replace('M', 'L')}Z`} fill={inUnit.length < 2 ? tone[3] : color(s.key)} opacity=".16" />{/if}
-            {#if inUnit.length < 2 && s.points.length > 1}<path d={`${path(s.points)}L${X(s.points[s.points.length - 1].x)} ${height - B}L${X(s.points[0].x)} ${height - B}Z`} fill={`url(#${id}-wash)`} />{/if}
-            <path d={path(s.points)} fill="none" stroke={color(s.key)} stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" class="line" pathLength="1" />
-            {#each s.points.filter((p) => p.x === (chosen ?? s.points[s.points.length - 1].x)) as p}<circle cx={X(p.x)} cy={Y(p.y)} r="5" fill="#fff" stroke="#000" stroke-width="2.5" />{/each}
+            {#if inUnit.length < 2 && s.points.length > 1}<path d={`${curve(s.points)}L${X(s.points[s.points.length - 1].x)} ${height - B}L${X(s.points[0].x)} ${height - B}Z`} fill={`url(#${id}-wash)`} />{/if}
+            <path d={curve(s.points)} fill="none" stroke={color(s.key)} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" class="line" pathLength="1" />
+            {#each s.points.filter((p) => p.x === (chosen ?? s.points[s.points.length - 1].x)) as p}<circle cx={X(p.x)} cy={Y(p.y)} r="9" fill="var(--now)" opacity=".22" /><circle cx={X(p.x)} cy={Y(p.y)} r="4" fill="var(--now)" />{/each}
           {/each}
         {:else}
           {#each xs as x (x)}
-            {@const w = Math.max(1, Math.min(18, band * .56))}
+            {@const w = Math.max(1, Math.min(20, band * .62))}
             {#if chart.kind === 'stacked'}
               {#each lines as s, i (s.key)}{@const y = s.points.find((p) => p.x === x)?.y ?? 0}{@const under = lines.slice(0, i).reduce((sum, l) => sum + (l.points.find((p) => p.x === x)?.y ?? 0), 0)}
                 {#if y}<path d={column(X(x) - w / 2, Y(under + y), w, Math.max(.5, Y(under) - Y(under + y) - (under ? 2 : 0)), !lines.slice(i + 1).some((l) => l.points.some((p) => p.x === x && p.y)))} fill={color(s.key)} opacity={chosen && chosen !== x ? .45 : 1} />{/if}{/each}
             {:else}
               {#each lines as s, i (s.key)}{@const y = s.points.find((p) => p.x === x)?.y}{@const one = w / lines.length}
-                {#if y != null}<path d={column(X(x) - w / 2 + i * one, Math.min(Y(0), Y(y)), Math.max(1, one - (lines.length > 1 ? 2 : 0)), Math.max(1, Math.abs(Y(0) - Y(y))), y >= 0)} fill={color(s.key)} opacity={chosen && chosen !== x ? .45 : 1} />{/if}{/each}
+                {#if y != null}<path d={column(X(x) - w / 2 + i * one, Math.min(Y(0), Y(y)), Math.max(1, one - (lines.length > 1 ? 2 : 0)), Math.max(1, Math.abs(Y(0) - Y(y))), y >= 0)} fill={inUnit.length < 2 ? `url(#${id}-pill)` : color(s.key)} opacity={(chosen ?? xs.at(-1)) === x ? 1 : .66} />{/if}{/each}
               {#each ranges.filter((r) => r.x === x) as r}<rect x={X(x) - w / 2 - 2} y={Y(r.high)} width={w + 4} height={Math.max(1, Y(r.low) - Y(r.high))} fill="none" stroke="var(--fg)" stroke-opacity=".6" stroke-dasharray="2 2" />{/each}
             {/if}
           {/each}
@@ -142,18 +145,18 @@
 </figure>
 
 <style>
-  figure { min-width: 0; } figcaption { font-weight: 560; }
+  figure { min-width: 0; } figcaption { font-weight: 600; } .plot { position: relative; } .plot svg { position: relative; display: block; }
   svg { overflow: visible; }
   svg[tabindex] { border-radius: 8px; }
-  text { font: 450 11px var(--sans); fill: #fff; opacity: .5; font-variant-numeric: tabular-nums; }
+  text { font: 500 11.5px var(--sans); fill: #fff; opacity: .6; font-variant-numeric: tabular-nums; }
   .read { color: var(--soft); min-height: 1.4em; }
   .line { stroke-dasharray: 1; animation: draw 1.1s var(--out); } @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   .legend { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding-right: 10px; } .legend::after { content: ''; position: absolute; inset: -4px 0; }
   .heat { width: auto; border-spacing: 3px; border-collapse: separate; } .heat tbody tr > * { border: 0; padding-block: 0; }
-  .heat th { font-size: .74rem; padding-right: 6px; position: sticky; left: 0; background: var(--bg); }
+  .heat th { font-size: .74rem; padding-right: 6px; position: sticky; left: 0; background: #000; }
   .heat td { width: 12px; min-width: 12px; height: 12px; line-height: 0; cursor: pointer; }
-  .heat i { display: block; width: 12px; height: 12px; border-radius: 50%; background: rgb(255 255 255 / .09); }
-  .numbers { max-height: 280px; overflow: auto; border-radius: 18px; background: var(--well); }
-  .numbers :is(td, th) { padding: 8px 16px; }
+  .heat i { display: block; width: 12px; height: 12px; border-radius: 3px; background: rgb(255 255 255 / .07); }
+  .numbers { max-height: 280px; overflow: auto; border-radius: 14px; background: var(--well); }
+  .numbers :is(td, th) { padding: 5px 14px; }
   .numbers th { position: sticky; top: 0; background: var(--well); }
 </style>

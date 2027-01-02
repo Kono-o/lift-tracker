@@ -13,21 +13,21 @@
   import { loadsFor, sideOf } from '$lib/training/places';
   import { setKey, setLoad, setTotal } from '$lib/workout/detail';
   import { choose, confirm } from '$lib/ui/ask.svelte';
-  import { peaksOf } from '$lib/app/peaks';
-  import DotNum from '$lib/ui/DotNum.svelte';
   import Glow from '$lib/ui/Glow.svelte';
   import Empty from '$lib/ui/Empty.svelte';
-  import { heat, calm } from '$lib/ui/heat';
+  import { calm } from '$lib/ui/heat';
   import { ignite } from '$lib/ui/ignite';
   import Item from '$lib/ui/Item.svelte';
+  import { wide as screen } from '$lib/app/stage.svelte';
   import Num from '$lib/ui/Num.svelte';
   import Switch from '$lib/ui/Switch.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
+  import Clock from './Clock.svelte';
   import SessionSheet from './SessionSheet.svelte';
   import SetSheet from './SetSheet.svelte';
   import Taken from './Taken.svelte';
   import GymPick from '../shared/GymPick.svelte';
-  /** The running workout, one lift in front at a time and all of them in the strip above. Tap an empty set to log it as planned, tap a done one to change it. The dock below always knows what is next. */
+  /** The running workout, one lift in front at a time. The field warms up with every set and cools down to green while resting. The bar below always knows what is next; every set of the lift is listed under the field. */
   const app = useApp(), template = $derived(app.activeWorkoutTemplate), detail = $derived(app.sessionDetail);
   let adjusting = $state(false), menu = $state(false), editing = $state<{ id: string; index: number } | null>(null), taken = $state<string | null>(null), moving = $state(false);
   const block = $derived(detail.plan?.block ?? null), why = $derived(detail.plan?.why ?? []);
@@ -56,10 +56,8 @@
     if (app.sheetError) app.workoutActionError = app.sheetError;
   }
   const edited = $derived(editing ? template?.exercises.find((ex) => ex.id === editing!.id) ?? null : null);
-  let deck = $state<HTMLElement>(), front = $state(0), wide = $state(false);
-  $effect(() => { const m = matchMedia('(min-width: 900px)'), set = () => wide = m.matches; set(); m.addEventListener('change', set); return () => m.removeEventListener('change', set); });
-  /** How hot a set burns: the later in the lift, the hotter, and hotter still when it went past the target. */
-  const reach = (ex: Exercise, i: number) => { const n = setTotal(detail, ex), over = ex.exercise_type === 'time' ? 0 : (app.trackedReps[setKey(ex.id, i)] ?? 0) - (ex.target_reps_max ?? ex.target_reps); return Math.max(0, Math.min(1, (n > 1 ? i / (n - 1) : 1) * .8 + over * .1)); };
+  let deck = $state<HTMLElement>(), front = $state(0);
+  const wide = $derived(screen.current);
   function show(n: number) {
     const el = deck?.children[n] as HTMLElement | undefined;
     if (!el || !deck) return;
@@ -85,6 +83,8 @@
     const lift = template?.exercises[n];
     if (lift && lift.id !== due) app.selectLift(lift.id);
   }
+  let names = $state<HTMLElement>();
+  $effect(() => { const el = names?.children[front] as HTMLElement | undefined; if (el && names) names.scrollTo({ left: el.offsetLeft - (names.clientWidth - el.offsetWidth) / 2, behavior: calm() ? 'instant' : 'smooth' }); });
   $effect(() => () => app.selectLift(null));
   // Follow the next planned set without interrupting a horizontal swipe.
   $effect(() => {
@@ -95,6 +95,16 @@
       if (n >= 0 && n !== front) show(n);
     });
   });
+  /** While a rest or a timed set runs, the clock takes the field. One tap shows the lift again. */
+  const counting = $derived(!!app.activeRestExerciseId || !!app.activeTimerExerciseId), run = $derived(`${app.activeRestExerciseId}/${app.activeRestSetIndex}/${app.activeTimerExerciseId}`);
+  let peek = $state('');
+  const clockUp = $derived(counting && peek !== run);
+  /** Reps in reserve of the set just done, asked where the names of the lifts usually are. */
+  const rested = $derived.by(() => { const ex = template?.exercises.find((row) => row.id === app.activeRestExerciseId), i = app.activeRestSetIndex; return ex && app.detailed && ex.exercise_type !== 'time' && i != null ? { ex, i, rir: detail.sets[setKey(ex.id, i)]?.rir ?? null } : null; });
+  const LEFT = [[4, 'Easy', '4 or more left'], [3, '3 left', '3 left'], [2, '2 left', '2 left'], [1, '1 left', '1 left'], [0, 'Limit', '0 left']] as const;
+  const range = (ex: Exercise) => ex.exercise_type === 'time' ? timer(ex.target_minutes * 60 + ex.target_seconds) : `${ex.target_reps}${ex.target_reps_max ? `–${ex.target_reps_max}` : ''}`;
+  let below = $state<HTMLElement[]>([]);
+  const toSets = (n: number) => below[n]?.scrollIntoView({ block: 'center', behavior: calm() ? 'instant' : 'smooth' });
   async function finish(e?: MouseEvent) {
     const from = e?.currentTarget as Element | undefined;
     menu = false;
@@ -107,56 +117,63 @@
     if (await confirm({ title: 'Cancel this workout?', body: app.setCounts.done ? `The ${app.setCounts.done} logged sets are thrown away.` : 'Nothing is logged yet.', yes: 'Cancel workout', no: 'Keep going' })) app.beginCancelRevert();
   }
 </script>
-<header class="field top">
-  <Glow name={nice(template?.name) || 'Workout'} peaks={peaksOf(template?.exercises ?? [])} warm={.16 + .84 * (app.setCounts.total ? app.setCounts.done / app.setCounts.total : 0)} />
-  <div class="row top-row"><span class="clock"><DotNum text={timer(app.workoutDuration)} size={34} label={`Training for ${timer(app.workoutDuration)}`} /></span><span class="grow"></span>
-    <button type="button" class="btn glass" disabled={app.finishSyncPending} onclick={finish}>Finish</button>
-    <button type="button" class="btn icon glass" aria-label="Workout menu" onclick={() => menu = true}><Glyph name="more" size={20} /></button></div>
-  <div class="name-row"><h1>{nice(template?.name) || 'Workout'}</h1><p class="num">{app.setCounts.done} of {app.setCounts.total} sets{block ? `. ${block.name}, week ${block.week} of ${block.weeks}, ${(PHASES[block.phase as Phase] ?? block.phase).toLowerCase()}` : ''}</p></div>
+<div class="session" class:counting={clockUp}>
+<header class="sky tall top">
+  <Glow family={app.activeRestExerciseId ? 'jade' : 'ember'} warm={app.activeRestExerciseId ? .9 : .7 + .3 * (app.setCounts.total ? app.setCounts.done / app.setCounts.total : 0)} />
+  <div class="sky-top"><div class="grow"><h1>{nice(template?.name) || 'Workout'} <small class="num">{timer(app.workoutDuration)}</small></h1></div>
+    <button type="button" class="btn done" disabled={app.finishSyncPending} onclick={finish}>Finish</button>
+    <button type="button" class="round" aria-label="Workout menu" onclick={() => menu = true}><Glyph name="more" size={24} /></button></div>
   <div class="map">
     <span class="sr" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax={app.setCounts.total} aria-valuenow={app.setCounts.done}></span>
     {#each template?.exercises ?? [] as ex, n (ex.id)}{@const total = setTotal(detail, ex)}<button type="button" aria-label={`Go to ${nice(ex.name)}`} aria-current={front === n ? 'true' : undefined} style:flex-grow={total} onclick={() => jump(n)}>{#each Array.from({ length: total }) as _, i (i)}{@const status = app.getSetBubbleStatus(ex, i)}<i class={status} class:next={app.upcoming?.exercise.id === ex.id && app.upcoming?.index === i}></i>{/each}</button>{/each}
   </div>
+  <p class="tally num">{app.setCounts.done} of {app.setCounts.total} sets{block ? `. ${block.name}, week ${block.week} of ${block.weeks}, ${(PHASES[block.phase as Phase] ?? block.phase).toLowerCase()}` : ''}</p>
+  {#if clockUp}<Clock onpeek={() => peek = run} />{/if}
 </header>
-{#each why as line}<p class="small">{line}</p>{/each}
 <ul class="lifts" bind:this={deck} onscroll={scrolled}>
   {#each template?.exercises ?? [] as ex, n (ex.id)}
     {@const side = sideText(ex)}{@const last = app.lastTimeLine(ex)}{@const tip = coaching.tipFor(ex, detail, app.trackedReps, app.REAL_TODAY_STR, true)}{@const now = app.upcoming?.exercise.id === ex.id}
     {@const logged = Array.from({length: setTotal(detail, ex)}, (_, i) => app.getSetBubbleStatus(ex, i))
       .filter(status => status === 'green' || status === 'yellow').length}
     <li class="lift" class:now id={`exercise-${ex.id}`}>
-      <button type="button" class="head" onclick={() => lift(ex)}>
-        <span class="name">{nice(ex.name)}</span><span class="num goal">{[targetText(ex), ex.setup_label].filter(Boolean).join(', ')}</span>{#if last}<span class="num goal">Last time {last}</span>{/if}
-        <span class="row wrap tags">{#if app.showPrBadge(ex, null)}<span class="tag solid"><Glyph name="trophy" size={13} />Record</span>{/if}{#if linked(ex)}<span class="tag"><Glyph name="link" size={13} />Superset</span>{/if}<span class="details">Details<Glyph name="chevronRight" size={15} /></span></span>
-      </button>
-      {#if ex.exercise_type !== 'time'}<div class="weight"><Num label="Working weight" unit={app.units} hide dial major={ex.increment && toDisplayLoad(ex.increment, app.units) >= 5 ? 2 : 4} value={ex.current_weight == null ? null : toDisplayLoad(ex.current_weight, app.units)} max={toDisplayLoad(500, app.units)} stops={stopsOf(ex)} step={ex.increment ? toDisplayLoad(ex.increment, app.units) : app.units === 'lb' ? 5 : 2.5} placeholder="Weight" onchange={(n) => { if (n != null) app.setWorkingWeight(ex.id, fromDisplayLoad(n, app.units)); }} />{#if side}<p class="side num">{side}</p>{/if}</div>{/if}
-      <div class="bubbles" aria-label={`${logged} of ${setTotal(detail, ex)} sets done`} role="group">
-        {#each Array.from({ length: setTotal(detail, ex) }) as _, i (i)}
-          {@const status = app.getSetBubbleStatus(ex, i)}{@const done = status !== 'empty'}{@const open = app.isSetUnlockedForLogging(ex.id, i, ex.exercise_type === 'time')}{@const own = detail.sets[setKey(ex.id, i)]?.weight}
-          <div class="set-bubble" class:set-bubble--logged={done} class:short={status === 'yellow'} class:next={now && app.upcoming?.index === i} style:--a={heat(.4 + reach(ex, i) * .45)} style:--b={heat(.26 + reach(ex, i) * .24)}>
-            <button type="button" disabled={!done && (!open || held(ex))} aria-label={`${nice(ex.name)}, set ${i + 1}, ${done ? 'logged' : 'log'} ${label(ex, i, done)}${done && status === 'yellow' ? ', below target' : ''}`} onclick={() => tap(ex, i, done)}>
-              <span class="num">{label(ex, i, done)}</span>{#if kind(ex, i) || own != null && own !== ex.current_weight}<span class="tiny num">{[kind(ex, i), own != null && own !== ex.current_weight ? formatLoad(own, app.units) : ''].filter(Boolean).join(' ')}</span>{/if}</button></div>
-        {/each}
+      <div class="front" inert={clockUp && !wide}>
+        <dl class="stats num"><button type="button" onclick={() => toSets(n)} aria-label={`${logged} of ${setTotal(detail, ex)} sets, show them`}><dd>{logged}</dd><dt>of {setTotal(detail, ex)} sets</dt></button><div><dd>{range(ex)}</dd><dt>{ex.exercise_type === 'time' ? 'each' : 'reps'}</dt></div>{#if ex.current_weight != null && side}<div class="plates"><dd class="side">{side}</dd></div>{/if}</dl>
+        <button type="button" class="head" onclick={() => lift(ex)}>
+          <span class="name" class:long={ex.name.length > 15}>{nice(ex.name)}</span>
+          <span class="goal num">{[ex.setup_label, last ? `Last time ${last}` : ''].filter(Boolean).join(', ') || targetText(ex)}</span>
+          <span class="row wrap tags">{#if app.showPrBadge(ex, null)}<span class="tag"><Glyph name="trophy" size={14} />Record</span>{/if}{#if linked(ex)}<span class="tag"><Glyph name="link" size={14} />Superset</span>{/if}<span class="details">Details<Glyph name="chevronRight" size={15} /></span></span>
+        </button>
+        {#if ex.exercise_type !== 'time'}<div class="weight"><Num label="Working weight" unit={app.units} hide dial major={ex.increment && toDisplayLoad(ex.increment, app.units) >= 5 ? 2 : 4} value={ex.current_weight == null ? null : toDisplayLoad(ex.current_weight, app.units)} max={toDisplayLoad(500, app.units)} stops={stopsOf(ex)} step={ex.increment ? toDisplayLoad(ex.increment, app.units) : app.units === 'lb' ? 5 : 2.5} placeholder="Weight" onchange={(n) => { if (n != null) app.setWorkingWeight(ex.id, fromDisplayLoad(n, app.units)); }} /></div>{/if}
       </div>
-      {#if tip}<div class="tip"><p class="b">{tip.title}</p><p class="small">{tip.why}</p>{#if tip.kg != null && ex.current_weight != null && Math.abs(tip.kg - ex.current_weight) > .01}<button type="button" class="btn use" onclick={() => app.setWorkingWeight(ex.id, tip.kg!)}>Use {formatLoad(tip.kg, app.units)}</button>{/if}</div>{/if}
-      {#if logged < setTotal(detail, ex)}{@const to = backup(ex)}<button type="button" class="taken" disabled={app.sheetBusy} onclick={() => occupied(ex)}><Glyph name="swap" size={17} /><span>Taken?</span>{#if to}<span class="clip to">{nice(to.name)}</span>{:else}<span class="to">Do something else</span>{/if}</button>{/if}
-      {#if detail.notes[ex.id]}<p class="small">Note: {detail.notes[ex.id]}</p>{/if}
+      <div class="rest" bind:this={below[n]}>
+        <div class="bubbles" aria-label={`${logged} of ${setTotal(detail, ex)} sets done`} role="group">
+          {#each Array.from({ length: setTotal(detail, ex) }) as _, i (i)}
+            {@const status = app.getSetBubbleStatus(ex, i)}{@const done = status !== 'empty'}{@const open = app.isSetUnlockedForLogging(ex.id, i, ex.exercise_type === 'time')}{@const own = detail.sets[setKey(ex.id, i)]?.weight}
+            <div class="set-bubble" class:set-bubble--logged={done} class:short={status === 'yellow'} class:next={now && app.upcoming?.index === i}>
+              <button type="button" disabled={!done && (!open || held(ex))} aria-label={`${nice(ex.name)}, set ${i + 1}, ${done ? 'logged' : 'log'} ${label(ex, i, done)}${done && status === 'yellow' ? ', below target' : ''}`} onclick={() => tap(ex, i, done)}>
+                <span class="num">{label(ex, i, done)}</span><span class="tiny num">{[kind(ex, i), own != null && own !== ex.current_weight ? formatLoad(own, app.units) : ''].filter(Boolean).join(' ') || (done ? 'done' : `set ${i + 1}`)}</span></button></div>
+          {/each}
+        </div>
+        {#if tip}<div class="tip"><p class="b">{tip.title}</p><p class="small">{tip.why}</p>{#if tip.kg != null && ex.current_weight != null && Math.abs(tip.kg - ex.current_weight) > .01}<button type="button" class="btn use" onclick={() => app.setWorkingWeight(ex.id, tip.kg!)}>Use {formatLoad(tip.kg, app.units)}</button>{/if}</div>{/if}
+        {#if logged < setTotal(detail, ex)}{@const to = backup(ex)}<button type="button" class="taken" disabled={app.sheetBusy} onclick={() => occupied(ex)}><Glyph name="swap" size={20} /><span>Taken?</span>{#if to}<span class="clip to">{nice(to.name)}</span>{:else}<span class="to">Do something else</span>{/if}</button>{/if}
+        {#if detail.notes[ex.id]}<p class="small">Note: {detail.notes[ex.id]}</p>{/if}
+      </div>
     </li>
   {:else}<li class="none"><Empty title="Nothing in this workout yet" text="Add the first exercise and it is ready to log."><button type="button" class="btn solid" onclick={() => adjusting = true}>Add an exercise</button></Empty></li>{/each}
 </ul>
+{#if rested}<div class="words left" role="group" aria-label="Reps you had left">{#each LEFT as [value, word, say] (value)}<button type="button" aria-label={say} aria-pressed={value === 4 ? (rested.rir ?? -1) >= 4 : rested.rir === value} onclick={() => app.patchLiveSet(rested!.ex, rested!.i, { rir: rested!.rir === value ? null : value })}>{word}</button>{/each}</div>{/if}
 {#if !wide && template && template.exercises.length > 1}
-  <nav class="queue" aria-label="Exercises in this workout">
+  <nav class="words queue" class:away={!!rested} aria-label="Exercises in this workout" bind:this={names}>
     {#each template.exercises as ex, i (ex.id)}
       {@const total = setTotal(detail, ex)}
       {@const logged = Array.from({length: total}, (_, k) => app.getSetBubbleStatus(ex,k)).filter(status => status !== 'empty').length}
-      <button type="button" aria-current={front === i ? 'true' : undefined} onclick={() => jump(i)}><span class="sr">{logged} of {total} sets, </span>
-        <span class="grow">{nice(ex.name)}</span>
-        <span class="count" aria-hidden="true">{#each Array.from({ length: total }) as _, k}<i class:on={k < logged}></i>{/each}</span>
-      </button>
+      <button type="button" aria-current={front === i ? 'true' : undefined} onclick={() => jump(i)}><span class="sr">{logged} of {total} sets, </span>{nice(ex.name)}</button>
     {/each}
   </nav>
 {/if}
-<div class="row wrap"><button type="button" class="btn" onclick={() => adjusting = true}>Adjust this session</button><button type="button" class="btn" onclick={cancel}>Cancel workout</button></div>
+</div>
+{#each why as line}<p class="small why">{line}</p>{/each}
+<div class="grid2 last"><button type="button" class="btn" onclick={() => adjusting = true}>Adjust this session</button><button type="button" class="btn" onclick={cancel}>Cancel workout</button></div>
 {#if menu}<Sheet title="This workout" onclose={() => menu = false}><ul class="list">
   <Item icon="edit" title="Add, shorten or write a note" onclick={() => { menu = false; adjusting = true; }} />
   <Item icon="pin" title="Gym" sub={kit.place?.name ?? 'Not set'} onclick={() => { menu = false; moving = true; }} />
@@ -168,35 +185,38 @@
 {#if adjusting}<SessionSheet onclose={() => adjusting = false} />{/if}
 {#if editing && edited}{#key `${editing.id}-${editing.index}`}<SetSheet exercise={edited} index={editing.index} onclose={() => editing = null} onmore={() => { const ex = edited!; editing = null; lift(ex); }} />{/key}{/if}
 <style>
-  .top { display: flex; flex-direction: column; min-height: 216px; padding: 20px 20px 16px 24px; margin-inline: -12px; }
-  .glass { background: rgb(0 0 0 / .46); backdrop-filter: blur(14px); } .top-row { gap: 8px; }
-  .name-row { margin-top: auto; padding-top: 14px; } h1 { font-size: 2.1rem; line-height: 1.02; } .name-row p { margin-top: 5px; color: rgb(255 255 255 / .84); }
-  /* Every set of the workout on one line: what is done, how it went, and where you are. */
-  .map { display: flex; gap: 9px; margin-top: 14px; } .map button { position: relative; flex: 1 1 0; display: flex; gap: 3px; padding: 6px 0; } .map button::after { content: ''; position: absolute; inset: -10px -4px; }
-  .map i { flex: 1; height: 4px; border-radius: 9px; background: rgb(255 255 255 / .3); transition: background-color .3s, opacity .3s; } .map .green { background: #fff; } .map .yellow { background: #fff; opacity: .66; }
-  .map .next { animation: blink 1.1s ease-in-out infinite alternate; } @keyframes blink { from { background: rgb(255 255 255 / .3); } to { background: #fff; } }
-  .lifts > :global(*) { scroll-margin: 120px 0 190px; }
-  .lifts { display: flex; gap: 40px; scroll-margin-top: var(--safe-t); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .lifts::-webkit-scrollbar { display: none; }
-  .lift, .none { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0; }
-  .lift { display: flex; flex-direction: column; gap: 20px; }
-  .head { display: flex; flex-direction: column; gap: 3px; text-align: left; transition: opacity .2s; } .head:active { opacity: .7; }
-  .name { font-size: 1.75rem; line-height: 1.1; font-weight: 500; letter-spacing: -.034em; overflow-wrap: anywhere; margin-bottom: 4px; } .goal { color: var(--soft); } .tags { margin-top: 5px; gap: 6px; }
-  .details { display: flex; align-items: center; gap: 2px; min-height: 26px; }
-  .weight { display: flex; flex-direction: column; gap: 4px; } .side { text-align: center; color: var(--soft); font-size: .95rem; }
-  .bubbles { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-  .set-bubble { position: relative; flex: 0 1 68px; aspect-ratio: 1; min-width: 56px; border-radius: 50%; background: var(--control); transition: background-color .3s; }
-  .set-bubble button { width: 100%; height: 100%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 520; font-size: 1.5rem; letter-spacing: -.04em; line-height: 1; transition: transform .25s var(--spring); } .set-bubble button:active { transform: scale(.88); } .set-bubble button:disabled { opacity: .5; }
-  .set-bubble.next { background: #000; box-shadow: inset 0 0 0 2px #fff; } .set-bubble.next button { opacity: 1; }
-  /* A logged set glows from below, hotter the later it came and the further past its target. */
-  .set-bubble--logged { background: radial-gradient(circle at 50% 108%, var(--a), var(--b) 88%); animation: load .5s var(--spring); } @keyframes load { from { transform: scale(.7); filter: brightness(2); } }
-  .set-bubble--logged.short { background: radial-gradient(circle at 50% 125%, var(--a), #2a0507 84%); }
-  .tiny { font-size: .74rem; font-weight: 520; letter-spacing: 0; margin-top: 4px; }
-  .tip { display: flex; flex-direction: column; gap: 3px; padding-top: 16px; border-top: var(--line); } .use { align-self: flex-start; margin-top: 8px; }
-  .taken { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; align-self: flex-start; } .taken > :global(svg) { color: var(--soft); } .to { min-width: 0; color: var(--soft); } .taken:disabled { opacity: .5; }
-  .queue { border-top: var(--line); } .queue button { display: flex; align-items: center; gap: 14px; min-height: 52px; width: 100%; text-align: left; color: var(--soft); transition: color .2s; } .queue button + button { border-top: var(--line); } .queue button[aria-current] { color: #fff; } .queue button:active { opacity: .6; } .queue .grow { overflow-wrap: anywhere; }
-  .count { display: flex; gap: 5px; } .count i { width: 8px; height: 8px; border-radius: 50%; background: rgb(255 255 255 / .2); } .count .on { background: #ff6a14; }
+  /* On a phone the field stands still while the lifts slide across it. What is over the field and what is under it belong to the same slide. */
+  .session { position: relative; --sky: max(430px, calc(100svh - var(--safe-t) - var(--dock, 156px) - var(--above, 0px) - 32px)); }
+  .top { height: var(--sky); } small { margin-left: 4px; font-size: 1.05rem; font-weight: 480; opacity: .8; } .done { min-height: 42px; padding-inline: 17px; background: rgb(0 0 0 / .34); } .tally { display: none; }
+  /* Every set of the workout on one line: what is done and where you are. */
+  .map { position: relative; z-index: 3; display: flex; gap: 10px; margin: 8px 28px 0; } .map button { position: relative; flex: 1 1 0; display: flex; gap: 5px; padding: 5px 0; } .map button::after { content: ''; position: absolute; inset: -12px -5px; }
+  .map i { flex: 1; height: 5px; border-radius: 3px; background: rgb(255 255 255 / .28); transition: background-color .35s; } .map .green { background: #fff; } .map .yellow { background: rgb(255 255 255 / .66); } .map .next { background: var(--now); }
+  .lifts { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .lifts::-webkit-scrollbar { display: none; }
+  .session { display: flex; flex-direction: column; } .lifts { position: relative; z-index: 2; margin: calc(84px - var(--sky)) -10px 0; order: 1; } .top { order: 0; }
+  .words { position: absolute; z-index: 3; top: var(--sky); left: 0; right: 0; } .left { justify-content: space-between; gap: 4px; padding: 0 20px; } .left > * { margin: 0 !important; } .away { display: none; }
+  .lift, .none { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0; } .none { padding: 0 10px; }
+  .lift { display: flex; flex-direction: column; scroll-margin: 120px 0 190px; }
+  .front { position: relative; height: calc(var(--sky) - 84px); display: flex; flex-direction: column; justify-content: flex-end; gap: clamp(8px, 2.2svh, 22px); padding: 0 0 12px; transition: opacity .35s; } .counting .front { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
+  .stats { position: absolute; right: 26px; top: 12px; display: grid; gap: clamp(8px, 1.9svh, 20px); text-align: right; } .stats > * { display: flex; flex-direction: column; align-items: flex-end; text-align: right; } dd { font-size: clamp(1.9rem, 4.3svh, 2.5rem); font-weight: 350; letter-spacing: -.05em; line-height: 1; } dt { margin-top: 2px; font-size: .9rem; line-height: 1.25; opacity: .86; } .side { max-width: 10em; text-wrap: balance; font-size: .9rem; font-weight: 500; letter-spacing: -.01em; line-height: 1.25; opacity: .86; }
+  .head { padding: 0 28px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; text-shadow: 0 1px 22px rgb(60 10 0 / .28); transition: opacity .2s; } .head:active { opacity: .7; }
+  .name { max-width: 7.6em; font-size: clamp(2.2rem, 10.8vw, 2.95rem); line-height: .98; font-weight: 560; letter-spacing: -.05em; overflow-wrap: anywhere; text-wrap: balance; } .long { font-size: clamp(1.8rem, 8.4vw, 2.3rem); max-width: 8.6em; } .goal { margin-top: 7px; font-weight: 500; line-height: 1.3; } .tags { gap: 6px; margin-top: 3px; } .tags .tag { background: rgb(0 0 0 / .3); }
+  .details { display: flex; align-items: center; gap: 2px; min-height: 24px; font-weight: 580; }
+  .rest { display: flex; flex-direction: column; gap: 12px; padding: 62px 28px 4px; }
+  .bubbles { display: flex; flex-wrap: wrap; gap: 8px; }
+  .set-bubble { position: relative; flex: 1 1 64px; max-width: 170px; height: 66px; min-width: 58px; border-radius: 22px; background: #151517; transition: background-color .3s, color .3s; }
+  .set-bubble button { width: 100%; height: 100%; border-radius: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 420; font-size: 1.7rem; letter-spacing: -.05em; line-height: 1; transition: transform .25s var(--spring); } .set-bubble button:active { transform: scale(.88); } .set-bubble button:disabled { opacity: .5; }
+  .set-bubble.next { box-shadow: inset 0 0 0 1.5px var(--now); } .set-bubble.next button { opacity: 1; }
+  .set-bubble--logged { background: #fff; color: #000; animation: load .45s var(--spring); } @keyframes load { from { transform: scale(.8); } } .set-bubble--logged.short { background: #b9b9bf; }
+  .tiny { font-size: .78rem; font-weight: 520; letter-spacing: 0; opacity: .66; }
+  .tip { display: flex; flex-direction: column; gap: 1px; } .use { align-self: flex-start; margin-top: 8px; }
+  .taken { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; width: 100%; border-top: var(--line); font-weight: 540; } .taken > :global(svg) { color: var(--soft); } .to { min-width: 0; margin-left: auto; font-weight: 450; color: var(--soft); } .taken:disabled { opacity: .5; }
+  .why { padding: 0 var(--side); } .last { padding: 6px 0; }
   @media (min-width: 900px) {
-    .top { margin-inline: 0; min-height: 280px; padding: 30px 34px 24px; border-radius: 40px; } h1 { font-size: 3.2rem; }
-    .lifts { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); overflow: visible; gap: 20px; align-items: start; } .lift { padding: 26px; border-radius: 32px; background: var(--plate); transition: background-color .3s; } .lift.now { background: #19191c; } .none { grid-column: 1 / -1; }
+    .session { gap: 14px; --sky: 320px; } .top { min-height: 320px !important; } .tally { display: block; margin: auto 34px 30px; font-size: 1.1rem; font-weight: 500; } .map { margin: 14px 34px 0; } h1 { font-size: 1.6rem !important; } .counting .tally { visibility: hidden; }
+    .lifts { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); overflow: visible; gap: 12px; align-items: start; } .none { grid-column: 1 / -1; padding: 0; }
+    .lift { padding: 20px 22px 12px; border-radius: 30px; background: #0f0f11; transition: background-color .3s; } .lift.now { background: #19191c; }
+    .front { height: auto; gap: 8px; padding: 0; opacity: 1 !important; visibility: visible !important; } .stats { display: none; } .head { padding: 0; text-shadow: none; } .name, .long { font-size: 1.7rem; max-width: none; }
+    .rest { padding: 6px 0 0; } .set-bubble { background: #232327; } .set-bubble--logged { background: #fff; } .set-bubble--logged.short { background: #b9b9bf; }
+    .words { position: static; } .left { order: 0; justify-content: center; gap: 34px; }
   }
 </style>

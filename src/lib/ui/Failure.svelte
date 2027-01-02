@@ -4,7 +4,7 @@
   import Logo from './Logo.svelte';
   let { message, missing = false }: { message: string; missing?: boolean } = $props();
 </script>
-<main><Glow family={missing ? 'silver' : 'ember'} peaks={[.3, .8, .4, .6]} warm={missing ? .7 : .6} name={message} />
+<main><Glow family={missing ? 'silver' : 'ember'} warm={missing ? .7 : .6} />
   <Logo size={38} />
   <div class="stack"><h1>{message}</h1>
   <p>{missing ? 'The address may be mistyped, or the page was removed.' : 'Your logged sets are saved on this device. Reload to pick up where you were.'}</p>

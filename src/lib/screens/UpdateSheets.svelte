@@ -4,7 +4,6 @@
   import { APP_VERSION } from '$lib/version';
   import { RELEASES_URL } from '$lib/updater';
   import { notesHtml, updates } from '$lib/updates.svelte';
-  import DotNum from '$lib/ui/DotNum.svelte';
   import Glow from '$lib/ui/Glow.svelte';
   import Glyph from '$lib/ui/Glyph.svelte';
   import Notice from '$lib/ui/Notice.svelte';
@@ -17,7 +16,7 @@
   const title = $derived(!found ? '' : { offered: `Version ${found.version} is out`, fetching: `Fetching ${found.version}`, ready: `Version ${found.version} is ready`, permission: 'One thing first', installing: 'Almost there', failed: 'That did not work' }[stage]);
 </script>
 {#snippet notes(text: string)}{#await notesHtml(text) then html}<div class="notes">{@html html}</div>{:catch}<p class="plain">{text}</p>{/await}{/snippet}
-{#snippet art(version: string, warm: number)}<div class="field art"><Glow family="silver" {warm} peaks={[.35, .8, .5, .95]} name={version} /><DotNum text={version} size={44} label={`Version ${version}`} /></div>{/snippet}
+{#snippet art(version: string, warm: number)}<div class="field art"><Glow family="silver" {warm} /><p class="num"><span class="sr">Version </span>{version}</p></div>{/snippet}
 
 {#if updates.news}
   <Sheet title="What’s new" onclose={() => updates.finishNews()}>
@@ -46,7 +45,7 @@
   <button type="button" class="pill" onclick={() => updates.open = true}><i style:--done={`${updates.progress * 360}deg`}></i>{stage === 'ready' ? `Version ${found.version} is ready` : `Fetching ${found.version}, ${percent}%`}</button>
 {/if}
 <style>
-  .art { height: 148px; display: flex; align-items: flex-end; padding: 22px; flex: none; }
+  .art { height: 148px; display: flex; align-items: flex-end; padding: 20px 24px; flex: none; } .art p { font-size: 3.9rem; font-weight: 350; letter-spacing: -.06em; line-height: .9; }
   .notes { line-height: 1.5; color: rgb(255 255 255 / .8); } .notes :global(:is(ul, ol)) { display: grid; gap: 7px; } .notes :global(li) { padding-left: 16px; position: relative; } .notes :global(li::before) { content: ''; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: #fff; opacity: .5; }
   .notes :global(:is(h1, h2, h3, h4)) { font-size: 1.05rem; font-weight: 560; letter-spacing: -.01em; margin: 18px 0 8px; color: #fff; } .notes :global(:first-child) { margin-top: 0; } .notes :global(strong) { color: #fff; font-weight: 560; } .notes :global(p + *) { margin-top: 8px; } .plain { white-space: pre-line; }
   .bar { height: 6px; border-radius: 9px; background: var(--control); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 9px; background: #fff; transition: width .4s var(--out); } .run i { width: 35%; animation: run 1.3s ease-in-out infinite alternate; } @keyframes run { to { transform: translateX(186%); } }

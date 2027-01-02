@@ -38,16 +38,16 @@
 </div>
 <style>
   label { font-weight: 520; }
-  .num-field { display: flex; align-items: center; border-radius: 99px; background: var(--well); box-shadow: var(--sink); height: 50px; padding: 4px; transition: box-shadow .2s; }
-  button { position: relative; flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #29292d; transition: transform .2s var(--out), background-color .2s; } button::after { content: ''; position: absolute; inset: -4px; }
+  .num-field { display: flex; align-items: center; border-radius: 99px; background: var(--well); height: 46px; padding: 3px; transition: box-shadow .2s; }
+  button { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #26262a; transition: transform .2s var(--out), background-color .2s; } button::after { content: ''; position: absolute; inset: -4px; }
   button:active:not(:disabled) { transform: scale(.9); background: #3a3a3f; }
   button:disabled { opacity: .3; }
   .hold { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; cursor: ew-resize; }
-  .hold input { background: none !important; box-shadow: none !important; min-height: 0 !important; height: 100%; padding: 0 2px !important; font-weight: 540; font-size: 1.16rem; cursor: inherit; }
+  .hold input { background: none !important; box-shadow: none !important; min-height: 0 !important; height: 100%; padding: 0 2px !important; font-weight: 560; font-size: 1.1rem; cursor: inherit; }
   .hold input:focus { cursor: text; }
   .hold:global([data-scrubbing]) { transform: scale(1.06); }
   .num-field:focus-within { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .8); }
   /* With a dial under it, the number is what the page is about. */
-  .dial .num-field { background: none; box-shadow: none; height: 76px; } .dial .hold input { font-size: 4rem; font-weight: 400; letter-spacing: -.06em; line-height: 1; field-sizing: content; width: auto; min-width: 1.2em; max-width: 100%; flex: none; }
-  .dial button { width: 50px; height: 50px; } .dial small { font-size: 1.05rem; color: var(--soft); align-self: flex-end; padding: 0 0 15px 4px; pointer-events: none; }
+  .dial { gap: 2px; } .dial .num-field { background: none; box-shadow: none; height: 84px; padding: 0 18px; } .dial .hold input { font-size: 5.5rem; font-weight: 330; letter-spacing: -.065em; line-height: 1; field-sizing: content; width: auto; min-width: 1.2em; max-width: 100%; flex: none; }
+  .dial button { width: 46px; height: 46px; background: rgb(0 0 0 / .26); } .dial small { font-size: 1.15rem; font-weight: 520; align-self: flex-end; padding: 0 0 15px 5px; pointer-events: none; }
 </style>

@@ -1,32 +1,39 @@
 <script lang="ts">
   import type { Week } from '$lib/training/analytics';
-  import { dateShort, many, span } from '$lib/app/fmt';
-  import { formatVolume, type LoadUnits } from '$lib/units';
+  import { dateShort, many, percent, round } from '$lib/app/fmt';
+  import Stand from '$lib/ui/Stand.svelte';
+  import { useStage } from '$lib/app/stage.svelte';
+  import { toDisplayLoad, type LoadUnits } from '$lib/units';
   import { haptic } from '$lib/haptics';
-  import DotNum from '$lib/ui/DotNum.svelte';
-  import { heat } from '$lib/ui/heat';
-  import Tabs from '$lib/ui/Tabs.svelte';
-  /** Twelve weeks as pillars. Slide a finger along them to read any week. */
+  /** Twelve weeks as glass pillars in the page's field. Slide a finger along them to read any week. */
   let { weeks, units }: { weeks: Week[]; units: LoadUnits } = $props();
   const modes = [['volume', 'Volume'], ['sets', 'Sets'], ['minutes', 'Time'], ['sessions', 'Workouts']] as const;
   let mode = $state<typeof modes[number][0]>('volume'), at = $state(11);
   const values = $derived(weeks.map((w) => w[mode])), high = $derived(Math.max(1, ...values));
-  const reading = $derived(mode === 'volume' ? formatVolume(values[at], units) : mode === 'minutes' ? span(values[at]) : many(Math.round(values[at]), mode === 'sets' ? 'set' : 'workout'));
-  const figure = $derived(/^([\d.,]+) ([^\d]+)$/.exec(reading));
+  const figure = $derived.by((): [string, string] => {
+    const v = values[at];
+    if (mode === 'volume') { const n = toDisplayLoad(v, units); return n >= 1000 ? [(n / 1000).toFixed(1), units === 'lb' ? 'thousand lb' : 'tonnes'] : [String(round(n)), units]; }
+    if (mode === 'minutes') return v >= 60 ? [`${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`, 'hours'] : [String(Math.round(v)), 'minutes'];
+    return [String(Math.round(v)), many(Math.round(v), mode === 'sets' ? 'set' : 'workout').replace(/^\S+ /, '')];
+  });
+  /** A week that is still going is not compared: it would always look worse. */
+  const change = $derived(at > 0 && at < 11 && values[at - 1] && values[at] ? (values[at] - values[at - 1]) / values[at - 1] : 0);
+  const when = $derived(at === 11 ? 'this week so far' : `in the week of ${dateShort(weeks[at].start)}${Math.abs(change) >= .01 ? `, ${change > 0 ? 'up' : 'down'} ${percent(Math.abs(change))}` : ''}`);
+  const stage = useStage(() => ({ heat: 'cobalt' }));
 </script>
-<div class="weeks">
-  <div class="read">{#if figure}<DotNum text={figure[1]} size={58} label="" /><span aria-hidden="true">{figure[2]}</span><span class="sr">{reading}</span>{:else}<b>{reading}</b>{/if}</div>
-  <p class="small">{at === 11 ? 'This week so far' : `Week of ${dateShort(weeks[at].start)}`}</p>
+{#snippet body()}<div class="weeks">
+  <p class="read"><b class="num">{figure[0]}</b><span>{figure[1]} {when}</span></p>
   <div class="plot">
-    {#each values as v, i (weeks[i].start)}<i class:at={i === at} style:height={v ? `${Math.max(9, v / high * 100)}%` : '8px'} style:background={v ? i === at ? `linear-gradient(${heat(.9)}, ${heat(.68)} 30%, ${heat(.4)})` : `linear-gradient(${heat(.2 + v / high * .36)}, ${heat(.14 + v / high * .1)})` : 'var(--control)'}></i>{/each}
-    <input type="range" aria-label="Training week" aria-valuetext={`${dateShort(weeks[at].start)}, ${reading}`} min="0" max="11" step="1" bind:value={at} oninput={() => haptic('select')} />
+    {#each values as v, i (weeks[i].start)}<span class:at={i === at}><i style:height={`${v ? Math.max(12, v / high * 100) : 6}%`}></i></span>{/each}
+    <input type="range" aria-label="Training week" aria-valuetext={`${dateShort(weeks[at].start)}, ${figure.join(' ')}`} min="0" max="11" step="1" bind:value={at} oninput={() => haptic('select')} />
   </div>
-  <div class="dates small"><span>{dateShort(weeks[0].start)}</span><span>{dateShort(weeks[11].start)}</span></div>
-  <div role="group" aria-label="Training measure"><Tabs names={modes.map((m) => m[1])} value={modes.find((m) => m[0] === mode)![1]} onpick={(name) => mode = modes.find((m) => m[1] === name)![0]} label="Measure" /></div>
-</div>
+</div>{/snippet}
+{#if stage.mine}<Stand host={stage.host}>{@render body()}</Stand>{:else}<div class="field">{@render body()}</div>{/if}
+<div class="words" role="group" aria-label="Training measure">{#each modes as [key, name] (key)}<button type="button" aria-pressed={mode === key} onclick={() => mode = key}>{name}</button>{/each}</div>
 <style>
-  .weeks { display: flex; flex-direction: column; gap: 8px; } .read { display: flex; align-items: flex-end; gap: 12px; min-height: 58px; font-size: 1.2rem; line-height: 1; } b { font-size: 3.6rem; font-weight: 440; letter-spacing: -.055em; line-height: .95; }
-  .plot { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; align-items: end; height: clamp(180px, 25svh, 250px); margin-top: 18px; } i { border-radius: 14px; transition: height .6s var(--out), box-shadow .2s; } .at { box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
+  .weeks { flex: 1; display: flex; flex-direction: column; gap: 20px; padding: 8px 26px 26px 28px; } .read { display: flex; flex-direction: column; gap: 6px; } b { font-size: 5.2rem; font-weight: 360; letter-spacing: -.065em; line-height: .92; } .read span { font-size: 1.07rem; font-weight: 500; }
+  .plot { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); gap: clamp(7px, 2.6vw, 16px); height: clamp(140px, 21svh, 200px); margin-top: auto; padding-top: 18px; } .plot span { position: relative; display: flex; align-items: flex-end; }
+  i { position: relative; width: 100%; border-radius: 99px; background: linear-gradient(rgb(255 255 255 / .62), rgb(255 255 255 / .14)); transition: height .6s var(--out); } .at i { background: linear-gradient(#fff, rgb(255 255 255 / .5)); } .at i::before { content: ''; position: absolute; left: 50%; top: -15px; margin-left: -6px; border: 6px solid transparent; border-top: 9px solid var(--now); border-bottom: 0; }
   input { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); opacity: 0; margin: 0; cursor: ew-resize; touch-action: pan-y; } .plot:focus-within:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 8px; border-radius: 14px; }
-  .dates { display: flex; justify-content: space-between; }
+  @media (min-width: 900px) { .weeks { flex-direction: row; align-items: flex-end; gap: 60px; padding: 10px 40px 36px 34px; } .read { width: 300px; } b { font-size: 6.6rem; } .plot { flex: 1; height: 230px; gap: 20px; } i { max-width: 54px; margin-inline: auto; } }
 </style>

@@ -18,6 +18,16 @@ export const FAMILIES = {
 	silver: ['#060607', '#26262b', '#5d5d66', '#9a9aa4', '#cfcfd6', '#f7f7f9']
 } as const;
 export type Family = keyof typeof FAMILIES;
+/** What the field on top of a page is made of, from its cold edge to its pale foot. */
+export const FIELDS: Record<Family | 'done', readonly string[]> = {
+	ember: ['#520000', '#c40c00', '#ff1c00', '#ff7600', '#ff9c12', '#ffc06a'],
+	iris: ['#1c0a4a', '#3a1f9c', '#5b48e0', '#8f7cf0', '#b892e6', '#e9c3d6'],
+	orchid: ['#2b0430', '#7a0b52', '#d3125f', '#f5476f', '#ff8a86', '#ffc4a8'],
+	jade: ['#00243a', '#00506e', '#008a8f', '#12b59a', '#3fc39a', '#a9e8b4'],
+	cobalt: ['#0a0a5a', '#0a22b0', '#0a4dff', '#1f8bff', '#4fb4ff', '#a8dcff'],
+	silver: ['#0c0d14', '#252833', '#474c5c', '#6d7385', '#969cab', '#c9c9cf'],
+	done: ['#520000', '#d31a00', '#ff5a00', '#ff9a10', '#ffc04a', '#fff0cf']
+};
 const PARTS: Record<string, Rgb[]> = Object.fromEntries(Object.entries(FAMILIES).map(([name, list]) => [name, list.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as Rgb)]));
 const AT = [0, .2, .46, .66, .84, 1];
 export const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v || 0));

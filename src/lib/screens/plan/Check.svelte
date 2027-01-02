@@ -9,9 +9,8 @@
   import type { Routine } from '$lib/coach/routine';
   import { coaching } from '$lib/coach/store.svelte';
   import { muscleName } from '$lib/training/library';
-  import DotNum from '$lib/ui/DotNum.svelte';
   import Empty from '$lib/ui/Empty.svelte';
-  import Glow from '$lib/ui/Glow.svelte';
+  import Hero from '$lib/ui/Hero.svelte';
   import Glyph from '$lib/ui/Glyph.svelte';
   import Meter from '$lib/ui/Meter.svelte';
   import Notice from '$lib/ui/Notice.svelte';
@@ -50,9 +49,7 @@
   {:else}
     <Notice text={task.error} />
     <div class="cols"><div class="stack loose">
-      <section class="field score"><Glow family="iris" peaks={Object.values(check.parts).map((n) => .2 + n / 125)} warm={.2 + check.score / 125} name={nice(item?.name)} /><DotNum text={Math.round(check.score)} size={76} label={`${Math.round(check.score)} of 100`} /><h2>{GRADE[check.grade]}</h2><p>{round(check.weekly.sessions)} sessions, {round(check.weekly.sets)} sets and {span(check.weekly.minutes)} a week.</p>
-        {#if better === undefined}{#if check.findings.some((f) => f.changes.length)}<button type="button" class="btn solid" onclick={find}>Improve it for me</button>{/if}
-        {:else if !better?.steps.length}<p>There is nothing to change that would raise the score.</p>{/if}</section>
+      <Hero heat="iris" warm={.45 + check.score / 180} value={Math.round(check.score)} unit="of 100" title={GRADE[check.grade]} text={`${round(check.weekly.sessions)} sessions, ${round(check.weekly.sets)} sets and ${span(check.weekly.minutes)} a week.`}>{#if better === undefined}{#if check.findings.some((f) => f.changes.length)}<button type="button" class="btn solid" onclick={find}>Improve it for me</button>{/if}{:else if !better?.steps.length}<p>There is nothing to change that would raise the score.</p>{/if}</Hero>
       {#if better?.steps.length}<Section title="Suggested changes" about="Untick what you do not want. Nothing changes until you apply it."><ul class="list">{#each better.steps as step, i}<li><label class="item"><input type="checkbox" checked={chosen.includes(i)} onchange={() => chosen = chosen.includes(i) ? chosen.filter((n) => n !== i) : [...chosen, i].sort((a, b) => a - b)} /><span class="grow"><span class="b">{step.fix}</span><span class="small">{step.title}</span></span><span class="num">+{round(step.gain)}</span></label></li>{/each}</ul>
         {#if after}<Meter label="Then" value={after.score} max={100} text={`${Math.round(after.score)} of 100, now ${Math.round(check.score)}`} />{/if}{#if result}<details><summary class="link">See the changed routine</summary><RoutinePreview routine={result} units={app.units} /></details>{/if}
         <div class="stack tight">{#if mine}<button type="button" class="btn solid wide" disabled={!chosen.length || task.busy || app.workoutState === 'active'} onclick={() => write(better!.steps.filter((_, i) => chosen.includes(i)).flatMap((s) => s.changes))}>{task.busy ? 'Saving…' : app.workoutState === 'active' ? 'Finish your workout first' : `Apply ${many(chosen.length, 'change')}`}</button>{/if}<button type="button" class="btn wide" disabled={!chosen.length || task.busy} onclick={saveNew}>Save as a new routine</button><button type="button" class="link" onclick={() => better = undefined}>Never mind</button></div></Section>{/if}
@@ -68,6 +65,5 @@
   {/if}
 </Page>
 <style>
-  .score { min-height: 300px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 28px 26px; } .score h2 { margin-top: auto; font-size: 1.9rem; font-weight: 480; letter-spacing: -.035em; } .score .btn { margin-top: 12px; }
   .good { display: grid; gap: 10px; } .good li { display: flex; gap: 12px; } .good li > :global(svg) { margin-top: 2px; color: var(--h5); } article { display: flex; flex-direction: column; gap: 7px; padding: 16px 0; border-top: var(--line); }
 </style>

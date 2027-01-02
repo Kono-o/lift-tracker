@@ -148,7 +148,8 @@ test('goals save by themselves and a metric is made', async ({ page }) => {
 test('one more session is planned for a day and taken off again', async ({ page }) => {
   const state = await installBackend(page, { restToday: true });
   await signIn(page);
-  await page.getByRole('button', { name: 'Add a session' }).click();
+  await page.getByRole('button', { name: 'Options for today' }).click();
+  await sheet(page).getByRole('button', { name: /^Add a session/ }).click();
   await sheet(page).getByLabel('Start time').fill('19:30');
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => state.tables.planned_sessions.length).toBe(1);
@@ -216,21 +217,19 @@ test('a long workout title fits in the workout header on a compact phone', async
   const title = card.getByRole('heading', { name });
   await expect(title).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => true));
-  const area = await card.locator('.hero').boundingBox();
+  const area = await page.locator('.sky').boundingBox();
   const label = await title.boundingBox();
   expect(label!.x).toBeGreaterThanOrEqual(area!.x);
   expect(label!.x + label!.width).toBeLessThanOrEqual(area!.x + area!.width);
 });
 
-test('weekly strip shows a day on the first tap and opens it on the second, with the full schedule one link away', async ({page}) => {
+test('the coming week opens a day with one tap, with the full schedule one link away', async ({page}) => {
   await installBackend(page);
   await signIn(page);
   await go(page,'plan');
   const dial = page.getByRole('group',{name:'Next seven days'});
   await dial.getByRole('button').nth(1).click();
-  await expect(dial.getByRole('button').nth(1)).toHaveAttribute('aria-pressed','true');
-  await dial.getByRole('button').nth(1).click();
-  await expect(page.getByRole('heading',{name:'Tomorrow',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:/^Tomorrow/})).toBeVisible();
   await go(page,'plan');
   await page.getByRole('link',{name:/Full schedule/}).click();
   await expect(page.getByRole('heading',{name:'Schedule',exact:true})).toBeVisible();

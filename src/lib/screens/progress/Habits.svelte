@@ -18,7 +18,7 @@
 <Page title="Habits" parent="progress">
   <Coached heat="iris">{#snippet children(coach)}{@const d = coach.discipline}{@const h = coach.habits}{@const day = coach.facts.days.find((row) => row.day === today)}
     <div data-heat="iris" class="cols half"><div class="stack loose">
-      {#if d?.score != null}<Hero heat="iris" value={Math.round(d.score)} title={d.level ?? ''} text={d.change ? `${d.change > 0 ? 'Up' : 'Down'} ${Math.abs(round(d.change))} in four weeks.` : ''} peaks={d.parts.map((p) => .2 + (p.score ?? 0) / 130)} warm={.25 + d.score / 130} name="habits" />{/if}
+      {#if d?.score != null}<Hero heat="iris" value={Math.round(d.score)} title={d.level ?? ''} text={d.change ? `${d.change > 0 ? 'Up' : 'Down'} ${Math.abs(round(d.change))} in four weeks.` : ''} warm={.25 + d.score / 130} />{/if}
       {#if d}<Section title="Discipline" href={to('you', 'coach', 'discipline')} more="Rules">
         {#if d.score == null}<p>Your score starts after {many(d.needs, 'more planned session')}.</p>{/if}
         {#if d.next}<p class="b">{d.next.text}{d.next.points ? ` (+${round(d.next.points)})` : ''}</p>{/if}

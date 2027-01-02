@@ -1,12 +1,12 @@
 <script lang="ts">
   import Glyph from '$lib/ui/Glyph.svelte';
-  import Well from '$lib/ui/Well.svelte';
-
+  import Instrument from '$lib/ui/Instrument.svelte';
+  import Tile from '$lib/ui/Tile.svelte';
   import { useApp } from '$lib/app/app.svelte';
   import { aboutHref } from '$lib/app/about';
   import { dateShort, many, near, nice, percent, round, span } from '$lib/app/fmt';
   import { to } from '$lib/app/nav.svelte';
-
+  import { foot } from '$lib/app/stage.svelte';
   import { isFinished, liftTrends, weeklyTotals, weekStreaks } from '$lib/training/analytics';
   import { training } from '$lib/training/store.svelte';
   import { formatLoad, formatVolume, massUnit, toDisplayMass } from '$lib/units';
@@ -20,30 +20,33 @@
   const app = useApp(), today = $derived(app.REAL_TODAY_STR);
   const first = $derived(training.logs.find((log) => isFinished(log))?.workout_date ?? null);
   let every = $state(false);
+  /** Numbers as places between their lowest and highest. */
+  const spread = (list: number[]) => { const low = Math.min(...list), high = Math.max(...list); return list.map((n) => .06 + (n - low) / (high - low || 1) * .88); };
   const change = (now: number, before: number) => before ? `${percent((now - before) / before, true)} vs last week` : '';
 </script>
 <Page title="Progress">
-  {#snippet actions()}<a class="btn box" href={to('progress', 'history')}><Glyph name="back" size={16} />History</a>{/snippet}
+  {#snippet actions()}<button type="button" class="round phone-only" aria-label="Find anything" onclick={() => foot.finding = true}><Glyph name="find" size={21} /></button><a class="round" href={to('progress', 'history')} aria-label="History"><Glyph name="back" size={22} /></a>{/snippet}
   <Coached heat="ember" needs={1} text="Finish your first workout and your progress shows up here.">{#snippet children(coach)}
     {@const start = coach.facts.weekStart}{@const weeks = weeklyTotals(coach.facts.logs, today, 12, start)}{@const now = weeks[11]}{@const before = weeks[10]}{@const ever = first ? weeklyTotals(coach.facts.logs, today, Math.ceil(daysBetween(first, today) / 7) + 1, start) : []}{@const lifted = ever.reduce((sum, week) => sum + week.volume, 0)}{@const count = ever.reduce((sum, week) => sum + week.sessions, 0)}{@const goal = coach.facts.weeklyGoal}{@const streak = weekStreaks(coach.facts.logs, today, start, goal)}{@const review = coach.review(addDays(today, -7))}{@const insights = coach.insights}{@const discipline = coach.discipline}
     {@const gain = liftTrends(coach.facts.logs, today, 90).filter((t) => t.sessions > 1).sort((a, b) => b.change - a.change)[0]}{@const tired = coach.freshness.filter((f) => f.fresh < 95).length}{@const weight = [...app.bodyReadings].sort((a, b) => b.measured_at.localeCompare(a.measured_at))[0]}{@const mass = app.preferences.body_units}
-    <div class="cols"><div class="stack loose">
-      <section class="stack" aria-label="Last 12 weeks"><WeeklyChart {weeks} units={app.units} /></section>
+    <WeeklyChart {weeks} units={app.units} />
+    {@const grown = gain ? spread((coach.histories.find((list) => list.at(-1)?.name === gain.name && list.at(-1)?.setup_label === gain.setup_label) ?? []).filter((one) => one.e1rm > 0).slice(-26).map((one) => one.e1rm)) : []}{@const kilos = spread([...app.bodyReadings].sort((a, b) => a.measured_at.localeCompare(b.measured_at)).slice(-24).map((r) => r.weight_kg))}
+    <nav class="pages" aria-label="Progress pages">
+      <Tile title="Lifts" about="90 days" heat="cobalt" value={grown.length > 2 ? '' : gain && gain.change > 0 ? percent(gain.change, true) : ''} say={grown.length > 2 ? '' : 'Strength'} foot={gain ? nice(gain.name) : 'Records and trends'} end={gain && gain.change > 0 && grown.length > 2 ? percent(gain.change, true) : ''} soft={!gain} href={to('progress', 'lifts')}>{#if grown.length > 2}<Instrument kind="scatter" values={grown} height={88} />{/if}</Tile>
+      <Tile title="Recovery" about="Today" heat="jade" value={Math.round(coach.readiness.score)} foot={coach.readiness.title} href={to('progress', 'recovery')}><Instrument kind="wave" share={coach.readiness.score / 100} height={38} /></Tile>
+      <Tile title="Muscles" about="This week" heat="ember" value={tired || ''} say="All fresh" foot={tired ? 'still recovering' : 'Sets for each muscle'} href={to('progress', 'muscles')}><Instrument kind="ticks" share={tired / 14} height={40} /></Tile>
+      <Tile title="Body" about="Weight" heat="iris" value={weight ? round(toDisplayMass(weight.weight_kg, mass)) : ''} unit={weight ? massUnit(mass) : ''} say="Weigh in" foot={weight ? near(weight.measured_at.slice(0, 10), today) : 'And what it is made of'} soft={!weight} href={to('progress', 'body')}>{#if kilos.length > 2}<Instrument kind="line" values={kilos} height={40} />{/if}</Tile>
+      {#if discipline?.score != null}<Tile title="Habits" about="Discipline" heat="orchid" value={Math.round(discipline.score)} foot={discipline.level ?? ''} href={to('progress', 'habits')}><Instrument kind="ticks" share={discipline.score / 100} height={40} /></Tile>{:else}<Tile title="Habits" about="In a row" heat="orchid" value={streak.current || ''} unit={streak.current ? 'wk' : ''} say="Just starting" foot={discipline ? `Score after ${many(discipline.needs, 'session')}` : 'When you train'} soft={!streak.current} href={to('progress', 'habits')} />{/if}
+      <Tile title="Metrics" about="Your own" heat="silver" value={app.trackedStats.length || ''} unit={app.trackedStats.length ? 'kept' : ''} say="Follow a number" foot="Waist, protein, anything" soft={!app.trackedStats.length} href={to('progress', 'metrics')} />
+    </nav>
+    <div class="cols"><div class="stack">
       <Section title="This week" href={to('progress', 'charts')} more="All charts">
         <dl class="tiles"><div><dt>Workouts</dt><dd>{now.sessions} of {goal}</dd></div><div><dt>Sets</dt><dd>{round(now.sets)}</dd></div><div><dt>Volume</dt><dd>{formatVolume(now.volume, app.units)}</dd></div><div><dt>Time</dt><dd>{span(now.minutes)}</dd></div><div><dt>Streak</dt><dd>{many(streak.current, 'week')}</dd><span class="small">best {streak.best}</span></div></dl>
         <p class="small num">{now.volume && before.volume ? `Volume ${change(now.volume, before.volume)} so far. ` : ''}{lifted ? `${formatVolume(lifted, app.units)} lifted in ${many(count, 'workout')} since you started.` : ''}</p>
       </Section>
       {#if insights.length}<Section title="What stands out"><ul class="list">{#each insights.slice(0, every ? undefined : 3) as item (item.id)}<Item title={item.title} sub={item.body} href={aboutHref(item.about)}>{#snippet lead()}<i class="signal" data-heat={item.tone === 'good' ? 'jade' : 'ember'} aria-hidden="true"></i>{/snippet}</Item>{/each}</ul>
         {#if insights.length > 3}<button type="button" class="link small" style="align-self:flex-start" onclick={() => every = !every}>{every ? 'Show fewer' : `Show all ${insights.length}`}</button>{/if}</Section>{/if}
-    </div><div class="stack loose">
-      <nav class="grid2" aria-label="Progress pages">
-        <Well title="Lifts" heat="cobalt" value={gain && gain.change > 0 ? percent(gain.change, true) : ''} say={gain ? 'Holding steady' : 'Strength'} note={gain ? `${nice(gain.name)} in 90 days` : 'Records and where they are heading'} lit={gain ? .5 + Math.min(.5, Math.max(0, gain.change) * 3) : .2} href={to('progress', 'lifts')} />
-        <Well title="Recovery" heat="jade" value={Math.round(coach.readiness.score)} unit="of 100" note={coach.readiness.title} lit={.25 + coach.readiness.score / 134} href={to('progress', 'recovery')} />
-        <Well title="Muscles" heat="ember" value={tired || ''} say="All fresh" unit={tired ? 'recovering' : ''} note="Weekly sets for each muscle" lit={tired ? .35 + Math.min(.65, tired / 14) : .25} href={to('progress', 'muscles')} />
-        <Well title="Body" heat="orchid" value={weight ? round(toDisplayMass(weight.weight_kg, mass)) : ''} unit={weight ? massUnit(mass) : ''} say="Weigh in" note={weight ? near(weight.measured_at.slice(0, 10), today) : 'Weight and what it is made of'} lit={weight ? .7 : .2} href={to('progress', 'body')} />
-        {#if discipline?.score != null}<Well title="Habits" heat="iris" value={Math.round(discipline.score)} unit="of 100" note={discipline.level ?? ''} lit={.25 + discipline.score / 134} href={to('progress', 'habits')} />{:else}<Well title="Habits" heat="iris" value={streak.current || ''} unit={streak.current ? 'weeks in a row' : ''} say="Just starting" note={discipline ? `${many(discipline.needs, 'session')} until there is a score` : 'When you train and how steadily'} lit={.35} href={to('progress', 'habits')} />{/if}
-        <Well title="Metrics" heat="silver" value={app.trackedStats.length || ''} unit={app.trackedStats.length ? 'followed' : ''} say="Follow a number" note="Waist, protein, anything" lit={app.trackedStats.length ? .6 : .2} href={to('progress', 'metrics')} />
-      </nav>
+    </div><div class="stack">
       {#if review.sessions}<Section title="Last week" href={to('progress', 'compare')} more="Compare">
         <p class="big">{review.best}</p><p class="small">{dateShort(review.start)} to {dateShort(review.end)}. {review.next}</p>
         <p class="small num">{[many(review.sessions, 'workout'), many(round(review.sets), 'set'), formatVolume(review.volume, app.units), span(review.minutes)].join(', ')}</p>
@@ -59,5 +62,7 @@
   {/snippet}</Coached>
 </Page>
 <style>
-  .signal { align-self: stretch; flex: none; width: 5px; margin-block: 3px; border-radius: 9px; background: linear-gradient(var(--h5), var(--h3)); } .big { text-wrap: balance; }
+  .pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .signal { align-self: flex-start; flex: none; width: 8px; height: 8px; margin: 7px 2px 0 0; border-radius: 50%; background: var(--h4); } .big { text-wrap: balance; }
+  @media (min-width: 900px) { .pages { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; } }
+  @media (min-width: 900px) and (max-width: 1180px) { .pages { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>

@@ -32,7 +32,7 @@
   {#each toasts.items as toast (toast.id)}{@const by = pushed?.id === toast.id ? pushed.by : 0}
     <div class="toast" role="status" class:moving={!!by} style:translate={by ? `${by}px` : undefined} style:opacity={by ? Math.max(.15, 1 - Math.abs(by) / 180) : undefined} animate:flip={{ duration: still ? 0 : 240 }} transition:fly={{ y: 24, duration: still ? 0 : 320, easing: cubicOut }}
       onpointerdown={(e) => { if (e.pointerType === 'mouse' || (e.target as Element).closest('button')) return; e.currentTarget.setPointerCapture(e.pointerId); pushed = { id: toast.id, from: e.clientX, by: 0 }; toasts.hold(); }} onpointermove={(e) => { if (pushed?.id === toast.id) pushed.by = e.clientX - pushed.from; }} onpointerup={drop} onpointercancel={drop}>
-      <i class:clock={!!toast.action} style:--lasts={`${toast.lasts}ms`}><Glyph name={toast.icon} size={16} weight={1.9} /></i><span class="grow">{toast.label}</span>
+      <i class:clock={!!toast.action} style:--lasts={`${toast.lasts}ms`}><Glyph name={toast.icon} size={16} /></i><span class="grow">{toast.label}</span>
       {#if toast.action}{@const action = toast.action}<button type="button" onclick={() => { toasts.dismiss(toast.id); action.run(); }}>{action.label}</button>{/if}
     </div>{/each}
 </div>

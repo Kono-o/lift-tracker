@@ -8,12 +8,21 @@ No database change is needed.
 
 - **New type.** Wide, light names and numbers, quiet text.
 - **The light moves.** The colour on top of a page drifts like warm air while you are there, a touch or a logged set sends a ring through it, and it rests when you do. Fine film grain over every colour.
-- **Your picture is your own emblem now**, a folded pattern of heat made from your account. It is also on your public profile and in the picture for links.
-- History opens with every day of the past months as points of light, and lists workouts by date with what you lifted.
+- **Every chart burns.** Lines are glowing ridges, bars are columns of heat, and they cool into a print of dots. They rise as you reach them and flow while you look.
+- **Setup is new.** Every question has something to play with: an athlete that changes with your goal, the days of your week, a body to tap, and the workout that comes out of it.
+- **The check-in asks one thing at a time.** Slide and the ground rises under your finger. Sore muscles are tapped on a body. You can save at any point.
+- **The calendar glows.** Trained days burn, hotter the more you lifted. Tap the month to see the whole year, swipe to turn it.
+- Today opens with a ring of every set you have planned. Tap a lift on it to see its load. During a workout the sets you log light up.
+- Small tiles and cards show what their number has been doing.
+- All charts is a gallery: every chart shows itself before you open it.
+- Rate a finished workout by sliding.
+- **Your picture is your own weight plate now**, cut and lit from your account. It is also on your public profile and in the picture for links.
+- Sign-in opens with an athlete under a thermal camera, and links to the Android app.
+- History opens with every day of the past months as embers, and lists workouts by date with what you lifted.
 - Lifts opens with the lift that came furthest, and every lift shows its curve.
 - The schedule is a line of days, each workout lit in its own colour. Routines are cards.
 - Pages open with a single short movement: names spread out, needles run to their value, the week is dealt like cards.
-- **Pages are instruments now.** Recovery, the routine check, habits and every muscle open with a dial. Muscles and the year in review open as a flower of petals. Body weight and the max of a lift stand on a round scale with your goal and best on it.
+- **Pages are instruments now.** Recovery, the routine check, habits and every muscle open with a burning dial. Muscles and the year in review open as a flower of petals. Body weight and the max of a lift stand on a round scale with your goal and best on it.
 - Progress is a stack of colour cards on a phone.
 - The week in Plan is a row of glowing cards with the first lifts of each day. Every workout keeps its own colour.
 - Resting counts down on a ring.

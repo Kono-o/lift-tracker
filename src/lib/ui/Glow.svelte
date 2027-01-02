@@ -3,14 +3,15 @@
   import type { Box, Figure } from './alive';
   const files = import.meta.glob<string>('./fields/*.webp', { eager: true, query: '?url', import: 'default' });
   const people = import.meta.glob<string>('./figures/*.webp', { eager: true, query: '?url', import: 'default' });
-  const tiles = import.meta.glob<string>('./tiles/*.webp', { eager: true, query: '?url', import: 'default' });
   const looks = import.meta.glob<string>('./looks/*.webp', { eager: true, query: '?url', import: 'default' });
   const url = (family: string) => files[`./fields/${family}.webp`], look_ = (name: string) => looks[`./looks/${name}.webp`];
+  /** The field of a colour, for a card. */
+  export const lightFor = (family: string) => `url(${url(family)})`;
   export const lightOf = (name: string) => `url(${look_(name)})`;
-  /** Kept so that every colour, and the light in every tile, is there, decoded, before the page that needs it. */
+  /** Kept so that every colour, is there, decoded, before the page that needs it. */
   const kept = new Map<string, HTMLImageElement>();
   const keep = (src: string) => { let pic = kept.get(src); if (!pic) { pic = new Image(); pic.src = src; void pic.decode().catch(() => undefined); kept.set(src, pic); } return pic; };
-  export function readyFields() { for (const src of [...Object.values(files), ...Object.values(looks), ...Object.values(tiles), ...Object.values(people)]) keep(src); }
+  export function readyFields() { for (const src of [...Object.values(files), ...Object.values(looks), ...Object.values(people)]) keep(src); }
   export type Who = 'press' | 'lift' | 'run';
   /** Somebody at work, to lie in a field as heat. `box` is where there is room, `aim` which part of it is taken, and `cover` fills all of it. */
   export function person(who: Who, box: (field: HTMLElement) => Box | null, aim: readonly [number, number] = [1, 0], cover = false): Figure {

@@ -5,7 +5,6 @@
   import { coaching } from '$lib/coach/store.svelte';
   import { addDays, toDateStr } from '$lib/dates';
   import Item from '$lib/ui/Item.svelte';
-  import Instrument from '$lib/ui/Instrument.svelte';
   import Tile from '$lib/ui/Tile.svelte';
   import { formatBodyMass } from '$lib/units';
   import Section from '$lib/ui/Section.svelte';
@@ -24,11 +23,11 @@
 </script>
 <Section title="Numbers" bare>
   <div class="tiles4">
-    <Tile title="Weight" about="Body" heat="iris" value={parts?.[1]} unit={parts?.[2]} say="Weigh in" foot={now ? near(toDateStr(new Date(now.measured_at)), today) : 'By scale or by hand'} soft={!now} disabled={day !== today && !same} onclick={() => sheets.open({ kind: 'weigh', editing: same && day !== today ? now : null, manual: day !== today })}>{#if line.length}<Instrument kind="line" values={line} />{/if}</Tile>
+    <Tile title="Weight" about="Body" heat="iris" value={parts?.[1]} unit={parts?.[2]} say="Weigh in" foot={now ? near(toDateStr(new Date(now.measured_at)), today) : 'By scale or by hand'} disabled={day !== today && !same} onclick={() => sheets.open({ kind: 'weigh', editing: same && day !== today ? now : null, manual: day !== today })} art={line.length ? { kind: 'line', values: line } : null} />
     {#if facts}
-      <Tile title="Sleep" about={night?.kind === 'guess' ? 'A guess' : 'Last night'} heat="jade" value={night ? `${Math.floor(night.minutes / 60)}:${String(Math.round(night.minutes % 60)).padStart(2, '0')}` : ''} say="Add sleep" foot={nights.some(Boolean) ? 'Last 7 nights' : ''} soft={!night} onclick={() => sheets.open({ kind: night?.kind === 'measured' ? 'activity' : 'check_in', day })}>{#if nights.some(Boolean)}<Instrument kind="bars" values={nights.map((m) => m ? m / 600 : null)} height={40} />{/if}</Tile>
-      <Tile title="Steps" about="Today" heat="ember" value={row?.steps?.toLocaleString('en-US') ?? ''} say="Add steps" foot={`Goal ${goal.toLocaleString()}`} soft={!steps} onclick={() => sheets.open({ kind: 'activity', day, numbers: true })}>{#if steps}<Instrument kind="arc" share={walked} height={48} />{/if}</Tile>
-      <Tile title="Check-in" about="Energy" heat="orchid" value={checked?.energy ?? ''} unit={checked?.energy != null ? 'of 5' : ''} say={checked ? 'Done' : 'How are you?'} foot={checked?.energy != null ? 'Low' : 'Sleep, energy, soreness'} end={checked?.energy != null ? 'High' : ''} soft={checked?.energy == null} onclick={() => sheets.open({ kind: 'check_in', day })}>{#if checked?.energy != null}<Instrument kind="ticks" share={(checked.energy - 1) / 4} />{/if}</Tile>{/if}
+      <Tile title="Sleep" about={night?.kind === 'guess' ? 'A guess' : 'Last night'} heat="jade" value={night ? `${Math.floor(night.minutes / 60)}:${String(Math.round(night.minutes % 60)).padStart(2, '0')}` : ''} say="Add sleep" foot={nights.some(Boolean) ? 'Last 7 nights' : ''} onclick={() => sheets.open({ kind: night?.kind === 'measured' ? 'activity' : 'check_in', day })} art={nights.some(Boolean) ? { kind: 'bars', values: nights.map((m) => m ? m / 600 : null) } : null} />
+      <Tile title="Steps" about="Today" heat="ember" value={row?.steps?.toLocaleString('en-US') ?? ''} say="Add steps" foot={`Goal ${goal.toLocaleString()}`} onclick={() => sheets.open({ kind: 'activity', day, numbers: true })} art={steps ? { kind: 'stairs', share: walked } : null} />
+      <Tile title="Check-in" about="Energy" heat="orchid" value={checked?.energy ?? ''} unit={checked?.energy != null ? 'of 5' : ''} say={checked ? 'Done' : 'How are you?'} foot={checked?.energy != null ? 'Energy today' : 'Sleep, energy, soreness'} onclick={() => sheets.open({ kind: 'check_in', day })} art={checked?.energy != null ? { kind: 'swell', share: (checked.energy - .5) / 5 } : null} />{/if}
   </div>
   {#if app.trackedStats.length}<ul class="list">{#each app.trackedStats as stat (stat.id)}{@const value = app.statLogs[stat.id]?.[day]}<Item title={nice(stat.name)} sub={stat.has_target && stat.target_value != null ? `Goal ${stat.target_value} ${stat.unit.toLowerCase()}` : ''} value={value != null ? `${round(value, 2).toLocaleString()} ${stat.unit.toLowerCase()}` : 'Add'} onclick={() => sheets.open({ kind: 'metric', stat, day })} />{/each}</ul>{/if}
 </Section>

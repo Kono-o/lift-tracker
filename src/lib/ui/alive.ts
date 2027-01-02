@@ -58,6 +58,8 @@ const textures = new Map<object | string, WebGLTexture>(), SHAPES = 12;
 let rings: Ring[] = [], time = 20, amp = 0, pace = 0, last = 0, touched = 0, timer: ReturnType<typeof setTimeout> | 0 = 0, frame = 0, scrolled = 0, box = [0, 0], /** How much of a figure has come up. */ shown = 0;
 /** What is shown, and what it is turning into. */
 let from: Light | null = null, goal: Light | null = null, turn = 1, lies: [Box, Box] = [[0, 0, 1, 1], [0, 0, 1, 1]], set = [0, 0, 1];
+/** Whether the processor does the work of a graphics card. */
+export function software(g: WebGLRenderingContext) { const card = g.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(g.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : g.RENDERER))); }
 /** Without a graphics card the processor would draw every frame and the page would wait for it, so there, and where someone asks for less movement, the light is a picture. */
 let weak = false;
 const still = () => weak || calm();
@@ -71,7 +73,7 @@ function begin(): boolean {
 	const made = canvas.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
 	if (!made) { broken = true; return false; }
 	textures.clear(); programs = {}; gl = made;
-	const card = made.getExtension('WEBGL_debug_renderer_info'); weak = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(made.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : made.RENDERER)));
+	weak = software(made);
 	made.bindBuffer(made.ARRAY_BUFFER, made.createBuffer()); made.bufferData(made.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), made.STATIC_DRAW); made.enableVertexAttribArray(0); made.vertexAttribPointer(0, 2, made.FLOAT, false, 0, 0);
 	made.pixelStorei(made.UNPACK_ALIGNMENT, 1);
 	return true;

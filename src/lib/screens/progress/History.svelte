@@ -6,7 +6,7 @@
   import { nav, to } from '$lib/app/nav.svelte';
   import { sheets } from '$lib/app/sheets.svelte';
   import { parseDateStr } from '$lib/dates';
-  import { exerciseSession, isFinished, logKey } from '$lib/training/analytics';
+  import { exerciseSession, isFinished, logKey, volumeOf } from '$lib/training/analytics';
   import { training } from '$lib/training/store.svelte';
   import { formatVolume } from '$lib/units';
   import Amount from '$lib/ui/Amount.svelte';
@@ -33,7 +33,6 @@
   const found = $derived.by(() => { const parts = query.trim().toLowerCase().split(/\s+/).filter(Boolean); return kept.filter((log) => (what === 'all' || (what === 'done' ? finished(log) : what === 'skipped' ? log.workout_status === 1 : hasRecord(log))) && (!year || log.workout_date.startsWith(year)) && (!parts.length || parts.every((part) => text(log).includes(part)))).sort((a, b) => logKey(b).localeCompare(logKey(a), undefined, { numeric: true })); });
   $effect(() => { void query; void what; void year; count = 30; });
   const months = $derived.by(() => { const map = new Map<string, WorkoutHistory[]>(); for (const log of found.slice(0, count)) { const key = log.workout_date.slice(0, 7), row = map.get(key); if (row) row.push(log); else map.set(key, [log]); } return [...map]; });
-  const volumeOf = (log: WorkoutHistory) => (log.workout_snapshot?.exercises ?? []).reduce((sum, ex) => sum + exerciseSession(ex, log.workout_date).volume, 0);
   /** How heavy each day was, for the points on top. */
   const loads = $derived.by(() => { const map = new Map<string, number>(); for (const log of kept) if (finished(log)) map.set(log.workout_date, (map.get(log.workout_date) ?? 0) + volumeOf(log)); return map; });
   const trained = $derived(kept.filter(finished));

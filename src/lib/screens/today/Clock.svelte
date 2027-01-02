@@ -19,7 +19,7 @@
 </script>
 <div class="clock">
   <div class="count">
-    <div class="dial"><Gauge share={clamp(left)} ticks={60} strands={false}><span class="what">{resting ? 'Rest' : nice(timing?.name)}{#if pull}<b class="num">{pull > 0 ? '+' : '−'}{Math.abs(pull)} s</b>{/if}</span>
+    <div class="dial"><Gauge share={clamp(left)} ticks={60} heat={resting ? 'jade' : 'ember'}><span class="what">{resting ? 'Rest' : nice(timing?.name)}{#if pull}<b class="num">{pull > 0 ? '+' : '−'}{Math.abs(pull)} s</b>{/if}</span>
     <p class="turn" role="timer" aria-label={resting ? `Rest, ${timer(app.restCountdownSeconds)}` : timer(app.countdownSeconds)} {@attach turn}><DotNum text={timer(resting ? app.restCountdownSeconds + pull : app.countdownSeconds)} size={62} label="" /></p></Gauge></div>
   </div>
   <button type="button" class="next" onclick={onpeek}>

@@ -19,6 +19,8 @@
   import Notice from '$lib/ui/Notice.svelte';
   import Num from '$lib/ui/Num.svelte';
   import Pick from '$lib/ui/Pick.svelte';
+  import Scale from '$lib/ui/Scale.svelte';
+  import { WORDS } from '$lib/ui/swell';
   import Section from '$lib/ui/Section.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
   import { Task } from '$lib/ui/task.svelte';
@@ -87,8 +89,8 @@
     {#if after}<div class="stack tight"><h3>{after.title}</h3>{#each after.lines as line}<p class="small">{line}</p>{/each}</div>
     {:else if total.volumeChange != null && Math.abs(total.volumeChange) >= .005}<p>{percent(Math.abs(total.volumeChange))} {total.volumeChange > 0 ? 'more' : 'less'} volume than the last time you did this workout.</p>{/if}
     {#if app.schemaVersion >= 20270101 && !waiting && isFinished(shown)}
-      <div class="stack tight"><span class="small b">How hard was it? 10 is everything you had.</span><div class="ten" role="group" aria-label="Effort">{#each [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as n}<button type="button" class="btn" aria-pressed={shown.effort === n} onclick={() => task.run(() => rate(shown!, { effort: n }))}>{n}</button>{/each}</div></div>
-      <Pick label="Did you enjoy it?" options={[[1, 'No'], [2, '2'], [3, 'OK'], [4, '4'], [5, 'Loved it']]} value={shown.enjoyment ?? undefined} onpick={(n) => task.run(() => rate(shown!, { enjoyment: n }))} />
+      <Scale label="How hard was it?" low="Easy" high="All I had" min={1} max={10} value={shown.effort} disabled={task.busy} onpick={(n) => task.run(() => rate(shown!, { effort: n }))} />
+      <Scale label="Did you enjoy it?" heat="jade" words={WORDS.enjoyment} low="Not at all" high="Loved it" value={shown.enjoyment} disabled={task.busy} onpick={(n) => task.run(() => rate(shown!, { enjoyment: n }))} />
     {/if}
     {#if total.records.length}<Section title="New records"><ul class="list">{#each total.records as row}<li class="item"><span class="grow"><span class="b">{nice(row.name)}</span><span class="small">{row.prs.map((pr) => RECORDS[pr] ?? pr).join(', ')}</span></span><span class="num">{row.kg && !row.timed ? `${formatLoad(row.kg, units)} × ${row.reps}` : row.kg ? formatLoad(row.kg, units) : row.reps ? `${row.reps} reps` : ''}{row.distance ? ` ${formatDistance(row.distance, units)}` : ''}</span></li>{/each}</ul></Section>{/if}
     <Section title="Exercises"><ul class="list">{#each sessions as s, i (i)}
@@ -121,7 +123,6 @@
 </Sheet>
 <style>
   .total { display: flex; flex-direction: column; }
-  .set { display: flex; align-items: center; gap: 8px; } .set > span { width: 16px; } .set label { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; font-size: .9rem; color: var(--soft); } .set select { flex: 1; } .set :is(input, select) { padding-inline: 10px; color: #fff; font-size: 1rem; }
-  .ten { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; } .ten .btn { padding: 0; min-width: 0; min-height: 0; aspect-ratio: 1; max-height: 44px; width: 100%; } @media (max-width: 420px) { .ten { grid-template-columns: repeat(5, 1fr); } .ten .btn { aspect-ratio: auto; height: 42px; } }
+  .set { display: flex; align-items: center; gap: 8px; } .set > span { width: 16px; } .set label { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; font-size: .9rem; color: var(--soft); } .set select { flex: 1; } .set :is(input, select) { padding-inline: 10px; color: #fff; font-size: 1rem; } @media (max-width: 420px) { }
   .top { align-items: flex-start; }
 </style>

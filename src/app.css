@@ -35,13 +35,13 @@
 	--out: cubic-bezier(.2, .8, .2, 1);
 	--in: cubic-bezier(.4, 0, 1, 1);
 }
-/* h1 to h6 are for data. rim, mid and core light a tile from its edge inwards. */
-:root, [data-heat='silver'] { --h1: #0b0b0d; --h2: #26262b; --h3: #5d5d66; --h4: #9a9aa4; --h5: #cfcfd6; --h6: #f7f7f9; --t-rim: linear-gradient(135deg, #9a9ca8, #70737f 55%, #8b8e9b); --t-mid: #30323b; --t-core: #0a0a0d; --t-dot: #d9d9e2; }
-[data-heat='ember'] { --h1: #140203; --h2: #5c0509; --h3: #d0210a; --h4: #ff6a14; --h5: #ffb02e; --h6: #ffe9b8; --t-rim: linear-gradient(140deg, #ffb26a, #ff7a2c 55%, #ff9a4e); --t-mid: #e02400; --t-core: #2a0300; --t-dot: #ffb05c; }
-[data-heat='iris'] { --h1: #07061c; --h2: #1f1b6b; --h3: #4d48c8; --h4: #8480f4; --h5: #b9b8ff; --h6: #eeedff; --t-rim: linear-gradient(125deg, #b88fc4, #a79ad0 45%, #8d8fd6 75%, #a9a3bd); --t-mid: #8578b8; --t-core: #5d5796; --t-dot: #fff; }
-[data-heat='orchid'] { --h1: #17020f; --h2: #660736; --h3: #cf2070; --h4: #f2639f; --h5: #ecaacb; --h6: #f9e1ed; --t-rim: linear-gradient(140deg, #dd86c4, #c77fc0 60%, #d98bc8); --t-mid: #e2125f; --t-core: #33051d; --t-dot: #ff8fc0; }
-[data-heat='jade'] { --h1: #01120f; --h2: #064a3f; --h3: #0f8f7c; --h4: #3fcaa8; --h5: #a6ecc6; --h6: #ebfbe8; --t-rim: linear-gradient(140deg, #8fdcb0, #5cc7ad 50%, #8ed9b6); --t-mid: #0e97a6; --t-core: #0b4a94; --t-dot: #8ff0d0; }
-[data-heat='cobalt'] { --h1: #01081d; --h2: #072f8e; --h3: #1160e6; --h4: #4497ff; --h5: #a4d3ff; --h6: #e8f5ff; --t-rim: linear-gradient(140deg, #3f8dff, #1f66f5); --t-mid: #030714; --t-core: #000; --t-dot: #3fa9ff; }
+/* h1 to h6 are for data. */
+:root, [data-heat='silver'] { --h1: #0b0b0d; --h2: #26262b; --h3: #5d5d66; --h4: #9a9aa4; --h5: #cfcfd6; --h6: #f7f7f9; }
+[data-heat='ember'] { --h1: #140203; --h2: #5c0509; --h3: #d0210a; --h4: #ff6a14; --h5: #ffb02e; --h6: #ffe9b8; }
+[data-heat='iris'] { --h1: #07061c; --h2: #1f1b6b; --h3: #4d48c8; --h4: #8480f4; --h5: #b9b8ff; --h6: #eeedff; }
+[data-heat='orchid'] { --h1: #17020f; --h2: #660736; --h3: #cf2070; --h4: #f2639f; --h5: #ecaacb; --h6: #f9e1ed; }
+[data-heat='jade'] { --h1: #01120f; --h2: #064a3f; --h3: #0f8f7c; --h4: #3fcaa8; --h5: #a6ecc6; --h6: #ebfbe8; }
+[data-heat='cobalt'] { --h1: #01081d; --h2: #072f8e; --h3: #1160e6; --h4: #4497ff; --h5: #a4d3ff; --h6: #e8f5ff; }
 [data-heat] { --scale: linear-gradient(90deg, var(--h2), var(--h3) 30%, var(--h4) 65%, var(--h5)); }
 :root { --scale: linear-gradient(90deg, var(--h3), var(--h6)); }
 
@@ -188,6 +188,19 @@ main.stack:is(*) { &, & > div:is(.stack:not(.tight, section), .cols, .phone-only
 summary { cursor: pointer; list-style: none; } summary::-webkit-details-marker { display: none; }
 /* Keeps scrolled content out from under the clock and status icons. */
 body::before { content: ''; position: fixed; inset: 0 0 auto; height: var(--safe-t); background: var(--bg); z-index: 6; }
+/* A place to go to, lit from a corner through a screen of dots. */
+.lamp { position: relative; isolation: isolate; overflow: hidden; background: #0e0e10; } .lamp::before { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(circle, transparent 0 1px, #0e0e10 2.15px) 0 0 / 5px 5px, radial-gradient(95% 105% at 100% 0, var(--h5), var(--h4) 16%, var(--h3) 36%, var(--h2) 58%, transparent 80%); } .lamp::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); pointer-events: none; }
+/* One of several lines to choose from. The chosen one is set wider and glows out of its end into a print of dots. */
+.choices { display: flex; flex-direction: column; }
+.choices > li + li { border-top: var(--line); }
+.choice { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 9px 0; text-align: left; transition: opacity .2s; } .choice:active { opacity: .7; }
+.choice .grow { display: flex; flex-direction: column; gap: 2px; } .choice .b { font-size: 1.12rem; font-stretch: 108%; font-weight: 480; letter-spacing: -.02em; transform-origin: 0 50%; transition: transform .35s var(--out); } .choice[aria-checked='true'] .b { transform: scale(1.1); } .choice[aria-checked='true'] .small { color: #fff; }
+.choice::before { content: ''; position: absolute; z-index: -1; inset: -1px -18px -1px 38%; opacity: 0; transition: opacity .35s; background: radial-gradient(circle, transparent 0 1.1px, #000 2.1px) 0 0 / 5px 5px, linear-gradient(90deg, transparent, color-mix(in srgb, var(--h3) 70%, transparent) 62%, var(--h4)); } .choice[aria-checked='true']::before { opacity: 1; }
+[data-sheet] .choice::before { background: radial-gradient(circle, transparent 0 1.1px, #0e0e10 2.1px) 0 0 / 5px 5px, linear-gradient(90deg, transparent, color-mix(in srgb, var(--h3) 70%, transparent) 62%, var(--h4)); }
+/* The mark of a choice: a speck, or an ember. */
+.pip { flex: none; position: relative; width: 26px; height: 26px; } .pip::before, .pip::after { content: ''; position: absolute; inset: 0; border-radius: 50%; transition: transform .4s var(--spring), opacity .25s; }
+.pip::before { background: rgb(255 255 255 / .3); transform: scale(.24); } .pip::after { background: radial-gradient(circle, #fff 12%, var(--h6) 26%, var(--h5) 44%, var(--h4) 62%, var(--h3) 80%, transparent); transform: scale(.2); opacity: 0; }
+[aria-checked='true'] > .pip::after { transform: none; opacity: 1; } [aria-checked='true'] > .pip::before { opacity: 0; }
 /* A row of toggles that belong together, like the days of a week. */
 .join { display: flex; gap: 6px; }
 .join > .btn { flex: 1 1 0; padding: 6px 4px; min-width: 0; border-radius: 15px; }

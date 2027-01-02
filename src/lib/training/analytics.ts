@@ -91,6 +91,9 @@ const legacySeconds = (value: unknown) => {
 /** Help from a machine or a band: a smaller number is the harder lift. Mirrors `outdoes` in the database. */
 const outdoes = (kg: number, than: number, assisted: boolean) => assisted ? kg < than : kg > than;
 
+/** Everything that was lifted in one workout, in kilograms. */
+export const volumeOf = (log: WorkoutHistory) => (log.workout_snapshot?.exercises ?? []).reduce((sum, ex) => sum + exerciseSession(ex, log.workout_date).volume, 0);
+
 /** `key` is the variation saved with the exercise, for logs from before it was kept with them. */
 export function exerciseSession(row: WorkoutSnapshotExercise, date: string, key: string | null = null): ExerciseSession {
 	const raw = row as WorkoutSnapshotExercise & Record<string, any>;

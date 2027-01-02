@@ -32,7 +32,8 @@
   .mid { position: absolute; inset: 29%; display: grid; place-items: center; text-align: center; pointer-events: none; } .in-mid { display: flex; flex-direction: column; align-items: center; animation: swap .35s var(--out); } @keyframes swap { from { opacity: 0; transform: scale(.86); } }
   .mid b { font-size: 2.85rem; font-stretch: 125%; font-weight: 340; letter-spacing: -.02em; line-height: 1; } .mid .wide { font-size: 2rem; } .mid .lift { font-size: 1.5rem; font-weight: 400; white-space: nowrap; } .mid span { margin-top: 3px; max-width: 108px; font-size: .88rem; line-height: 1.15; font-weight: 500; } .mid .goal { opacity: .76; margin-top: 1px; }
   .bare { --size: min(100cqw, 100cqh, 320px); pointer-events: none; }
-  @container (max-height: 210px) { .ring:not(.bare) { display: none; } } @container (max-height: 150px) { .bare { display: none; } }
+  /* Without room it is hidden and has no place for the light. Not with display on the ring itself: every time its place is measured that would start its entrance again. */
+  @container (max-height: 210px) { .ring:not(.bare) { visibility: hidden; } .ring:not(.bare) .burns { display: none; } } @container (max-height: 150px) { .bare { visibility: hidden; } .bare .burns { display: none; } }
   @media (max-width: 899.98px) { .at .side { display: none; } }
   @media (min-width: 900px) { .at.few b { font-size: 1.35rem; } .at span { max-width: 190px; font-size: .96rem; } .mid b { font-size: 3.6rem; } .mid .wide { font-size: 2.5rem; } .mid .wide { font-size: 2rem; } .mid .lift { font-size: 1.8rem; } }
 </style>

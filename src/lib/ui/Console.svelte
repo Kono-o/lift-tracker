@@ -10,7 +10,7 @@
   const stage = useStage(() => ({ heat, look: 'rim' as const }));
 </script>
 {#snippet body()}<div class="console">
-  <div class="dial"><Gauge {share}><p class="figure num">{value}</p>{#if unit}<p class="unit">{unit}</p>{/if}</Gauge></div>
+  <div class="dial"><Gauge {share} {heat}><p class="figure num">{value}</p>{#if unit}<p class="unit">{unit}</p>{/if}</Gauge></div>
   <div class="say">{#if title}<h2 class="comes">{title}</h2>{/if}{#if text}<p>{text}</p>{/if}{#if children}<div class="more">{@render children()}</div>{/if}</div>
   {#if parts.length}<dl class="parts" style:--n={parts.length > 4 ? 3 : parts.length}>{#each parts as p (p.label)}<div class="glass"><dt>{p.label}</dt><dd class="num">{p.value}</dd>{#if p.share != null}<svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5H100" class="rail" /><path d={`M0 5H${clamp(p.share) * 100}`} class="run" /></svg>{/if}</div>{/each}</dl>{/if}
 </div>{/snippet}

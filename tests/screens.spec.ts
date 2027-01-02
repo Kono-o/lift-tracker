@@ -161,8 +161,9 @@ test('old days are a tap away and can be filled in', async ({ page }) => {
   const state = await installBackend(page, { history: false });
   await signIn(page);
   await page.getByRole('button', { name: 'Open calendar' }).click();
-  await sheet(page).getByLabel('Year').selectOption('2025');
-  await sheet(page).getByLabel('Month', { exact: true }).selectOption({ label: 'March' });
+  await sheet(page).getByRole('button', { name: /Pick another month/ }).click();
+  for (let year = new Date().getFullYear(); year > 2025; year--) await sheet(page).getByRole('button', { name: 'Previous year' }).click();
+  await sheet(page).getByRole('button', { name: /^March 2025/ }).click();
   await sheet(page).getByRole('button', { name: /March 14/ }).click();
   await page.getByRole('button', { name: 'Add a workout', exact: true }).click();
   await expect(sheet(page)).toBeVisible();

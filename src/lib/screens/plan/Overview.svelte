@@ -15,7 +15,6 @@
   import WeekStrip from './WeekStrip.svelte';
   import Bar from '$lib/ui/Bar.svelte';
   import Hero from '$lib/ui/Hero.svelte';
-  import Instrument from '$lib/ui/Instrument.svelte';
   import Tile from '$lib/ui/Tile.svelte';
   import Page from '$lib/ui/Page.svelte';
   import Section from '$lib/ui/Section.svelte';
@@ -42,10 +41,10 @@
     {#if routine}<div class="act"><Bar href={to('plan', 'routine', routine.id)} label={routine.is_readonly ? 'Open routine' : 'Edit routine'} left={{ icon: 'calendar', label: 'Full schedule', href: to('plan', 'schedule') }} right={{ icon: 'swap', label: 'Switch routine', href: to('plan', 'routines') }} /></div>{/if}
   </div><div class="stack">
     <div class="grid2 bleed">
-      {#if check && routine}<Tile title="Routine check" about={GRADE[check.grade]} heat="iris" value={Math.round(check.score)} foot={check.findings[0]?.title ?? 'Nothing to fix'} href={to('plan', 'analysis')}><Instrument kind="wave" share={check.score / 100} height={38} /></Tile>
-      {:else}<Tile title="Routine check" about="Not yet" heat="iris" soft say="No score" foot="Schedule a workout" href={to('plan', 'analysis')} />{/if}
-      {#if block}<Tile title="Training block" about={week ? PHASES[week.phase] : block.name} heat="orchid" value={week ? week.n : ''} unit={week ? `of ${block.weeks.length}` : ''} say={today > blockEnd(block) ? 'Finished' : `Starts ${nearBy(block.starts_on, today)}`} foot={week ? 'weeks' : ''} href={to('plan', 'block')}>{#if week}<Instrument kind="ticks" share={week.n / block.weeks.length} height={40} />{/if}</Tile>
-      {:else}<Tile title="Training block" about="Several weeks" heat="orchid" soft say="Start one" foot="Each builds on the last" href={to('plan', 'block')} />{/if}</div>
+      {#if check && routine}<Tile title="Routine check" about={GRADE[check.grade]} heat="iris" value={Math.round(check.score)} foot={check.findings[0]?.title ?? 'Nothing to fix'} href={to('plan', 'analysis')} art={{ kind: 'swell', share: check.score / 100 }} />
+      {:else}<Tile title="Routine check" about="Not yet" heat="iris" say="No score" foot="Schedule a workout" href={to('plan', 'analysis')} />{/if}
+      {#if block}<Tile title="Training block" about={week ? PHASES[week.phase] : block.name} heat="orchid" value={week ? week.n : ''} unit={week ? `of ${block.weeks.length}` : ''} say={today > blockEnd(block) ? 'Finished' : `Starts ${nearBy(block.starts_on, today)}`} foot={week ? 'weeks' : ''} href={to('plan', 'block')} art={week ? { kind: 'stairs', share: week.n / block.weeks.length } : null} />
+      {:else}<Tile title="Training block" about="Several weeks" heat="orchid" say="Start one" foot="Each builds on the last" href={to('plan', 'block')} />{/if}</div>
     {#if routine}<Section title="Workouts"><ul class="list">{#each workouts as t (t.id)}<Item title={nice(t.name)} sub={many(t.exercises.length, 'exercise') + length(t.id)} href={to('plan', 'workout', t.id)} />{:else}<li class="item">No workouts with exercises yet.</li>{/each}</ul></Section>{/if}
     <div class="phone-only">
       <Section title="More" bare><Cells label="More" items={[{ icon: 'calendar', title: 'Schedule', sub: 'Times, single days, runs and classes', href: to('plan', 'schedule') }, { icon: 'bar', title: 'Exercises', sub: 'Over 400, with how to do them', href: to('plan', 'exercises') }, { icon: 'find', title: 'Find routines', sub: 'From other people', href: to('plan', 'browse') }, { icon: 'pause', title: 'Breaks', sub: 'Holidays, illness, injuries', href: to('you', 'pauses') }]} /></Section>

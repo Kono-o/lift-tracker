@@ -53,7 +53,7 @@
       {#if settled}<div class="stack">
         {#if app.isViewingToday}<Asks />{/if}
         {#if !app.isFuture}<Numbers day={date} />{/if}
-        {#if app.isViewingToday && ready}<Section title="Readiness" href={to('progress', 'recovery')} more="Why"><p class="num state">{ready.score}<span>{ready.title}</span></p><Instrument kind="wave" share={ready.score / 100} height={40} /><p class="small">{ready.advice}</p></Section>{/if}
+        {#if app.isViewingToday && ready}<Section title="Readiness" href={to('progress', 'recovery')} more="Why"><p class="num state">{ready.score}<span>{ready.title}</span></p><Instrument kind="swell" heat="jade" share={ready.score / 100} height={96} /><p class="small">{ready.advice}</p></Section>{/if}
         {#if wide.current}<Section title="Calendar"><Month selected={date} onpick={go} /></Section>{/if}
       </div>{/if}
     </div>

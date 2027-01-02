@@ -1,10 +1,11 @@
 import { getContext, setContext } from 'svelte';
 import { MediaQuery } from 'svelte/reactivity';
+import type { Figure } from '$lib/ui/alive';
 import type { FIELDS } from '$lib/ui/heat';
 /** What stands in the field on top of a page. Whoever has the page's one big thing hands it over, and the page draws it. */
 /** How the light falls: over the page like heat, in from its rim, from a lamp low on the right, or mostly dark. */
 export type Look = 'wave' | 'rim' | 'orb' | 'dark' | 'side';
-export type Show = { heat?: keyof typeof FIELDS; look?: Look; warm?: number; /** A whole phone screen high. */ tall?: boolean };
+export type Show = { heat?: keyof typeof FIELDS; look?: Look; warm?: number; /** A whole phone screen high. */ tall?: boolean; /** Heat with a shape that lies in the field. */ figure?: Figure | null };
 type Entry = { show: Show | null };
 /** Things standing in line. While something is taken down Svelte hands out old state, so the line itself is a plain list and only what comes out of it is state. */
 class Line<T> {

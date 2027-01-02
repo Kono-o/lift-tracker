@@ -5,7 +5,8 @@
   import { haptic } from '$lib/haptics';
   import { isNativeApp } from '$lib/native';
   import Athlete from '$lib/ui/Athlete.svelte';
-  import Glow from '$lib/ui/Glow.svelte';
+  import { canShine } from '$lib/ui/alive';
+  import Glow, { person, within } from '$lib/ui/Glow.svelte';
   import Glyph from '$lib/ui/Glyph.svelte';
   import Logo from '$lib/ui/Logo.svelte';
   import Notice from '$lib/ui/Notice.svelte';
@@ -13,6 +14,8 @@
   const app = useApp();
   let shown = $state(false), capitals = $state(false), away = $state(false), failed = $state(0);
   let free = $state<'idle' | 'checking' | 'free' | 'taken'>('idle');
+  /** Whoever presses the bar is made of heat, and warms up as the form fills. */
+  let art = $state<HTMLElement>(); const lit = canShine(), figure = person('press', (field) => within(art)(field), [.5, 0], true);
   const joining = $derived(app.authMode === 'signup'), busy = $derived(app.signingIn);
   const name = $derived(app.authUsername), problem = $derived(joining && name ? validateUsername(name) : null);
   const missing = $derived(MIN_PASSWORD_LEN - [...app.authPassword].length);
@@ -34,14 +37,14 @@
     if (app.authError) { failed++; haptic('error'); }
   }
   /** The field behind the name grows as the form fills in, and looks away from a password. */
-  const warm = $derived(busy ? 1 : away && !shown ? .3 : .42 + Math.min(.22, name.length * .028) + (missing <= 0 ? .26 : 0));
+  const warm = $derived(busy ? 1 : away && !shown ? .45 : .62 + Math.min(.16, name.length * .02) + (missing <= 0 ? .2 : 0));
 </script>
 <svelte:head><title>{joining ? 'Create an account' : 'Sign in'} · Lift Tracker</title></svelte:head>
 <main>
-  <section class="field art" aria-label="Lift Tracker">
-    {#key failed}<div class="flare" class:failed={failed > 0}><Glow live {warm} family={failed && app.authError ? 'orchid' : 'ember'} /></div>{/key}
+  <section class="field art lively" aria-label="Lift Tracker" bind:this={art}>
+    {#key failed}<div class="flare" class:failed={failed > 0}><Glow live {warm} {figure} family={failed && app.authError ? 'orchid' : 'ember'} /></div>{/key}
     <div class="brand"><Logo size={24} /><b>Lift Tracker</b></div>
-    <Athlete who="press" /><div class="say" class:long={name.length > 9} class:longer={name.length > 15}><p>{name ? `@${name}` : 'Lift, log, repeat.'}</p></div>
+    {#if !lit}<Athlete who="press" />{/if}<div class="say" class:long={name.length > 9} class:longer={name.length > 15}>{#if name}<p>@{name}</p>{:else}<p>{#each ['Lift,', 'log,', 'repeat.'] as word, i}<span class="comes" style:--i={i * 2 + 2}>{word} </span>{/each}</p>{/if}</div>
   </section>
   <section class="side">
     <div class="words modes" role="tablist" aria-label="Account">
@@ -68,16 +71,18 @@
       <Notice text={app.authError} />
       <button type="submit" class="btn solid big wide" disabled={busy || !name || app.authPassword.length < (joining ? MIN_PASSWORD_LEN : 1) || (joining && (!!problem || free === 'taken'))}>{#if busy}<i class="spin"></i>{/if}{busy ? joining ? 'Creating…' : 'Signing in…' : joining ? 'Create account' : 'Sign in'}</button>
     </form>
-    {#if !isNativeApp()}<p class="else"><a class="link" href="/demo" data-sveltekit-reload>Try it without an account</a><a class="link" href="/api">API</a></p>{/if}
+    {#if !isNativeApp()}<p class="else"><a class="link" href="/demo" data-sveltekit-reload>Try it without an account</a><a class="link" href="https://github.com/Kono-o/lift-tracker/releases/latest" rel="noopener">Android app</a><a class="link" href="/api">API</a></p>{/if}
   </section>
 </main>
 <style>
   .art :global(.athlete) { object-fit: cover; }
   main { min-height: 100dvh; display: flex; flex-direction: column; gap: 4px; padding: 0 0 calc(var(--safe-b) + 24px); max-width: 540px; margin: 0 auto; }
-  .art { flex: 1 1 200px; min-height: 210px; max-height: 430px; display: flex; flex-direction: column; justify-content: space-between; padding: calc(var(--safe-t) + 16px) 28px 22px; border-radius: 0 0 38px 38px; --at: 40% 12%; }
+  .art { flex: 1 1 200px; min-height: 210px; max-height: 520px; display: flex; flex-direction: column; justify-content: space-between; padding: calc(var(--safe-t) + 16px) 28px 24px; border-radius: 0 0 38px 38px; --at: 40% 12%; }
   .flare { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; isolation: isolate; } .failed { animation: shake .45s var(--out); } @keyframes shake { 0% { transform: translateX(-14px); } 40% { transform: translateX(9px); } 75% { transform: translateX(-4px); } }
-  .brand { display: flex; align-items: center; gap: 10px; } .brand b { font-weight: 560; } .brand, .say { position: relative; z-index: 1; } .say p { font-size: 2.25rem; font-stretch: 125%; line-height: 1; font-weight: 430; letter-spacing: -.032em; overflow-wrap: anywhere; } .long p { font-size: 1.77rem; font-stretch: 125%; } .longer p { font-size: 1.35rem; }
+  .brand { display: flex; align-items: center; gap: 10px; } .brand b { font-weight: 560; } .brand, .say { position: relative; z-index: 1; } .say p { font-size: clamp(2.6rem, 14.6vw, 4.4rem); font-stretch: 125%; line-height: .9; font-weight: 420; letter-spacing: -.05em; margin-left: -.04em; overflow-wrap: anywhere; } .say span { display: block; } .long p { font-size: 2.1rem; letter-spacing: -.035em; } .longer p { font-size: 1.45rem; }
   .side { padding: 0 28px; display: flex; flex-direction: column; gap: 14px; } h1 { font-size: 1.58rem; font-stretch: 125%; }
+  /* The switch above it already says what this is, and a phone has no room to say it twice. */
+  @media (max-width: 899.98px) { h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   .modes { padding: 0; }
   form { display: flex; flex-direction: column; gap: 14px; } form > div { min-width: 0; } label { display: block; font-weight: 520; margin-bottom: 7px; }
   .in { position: relative; } .in input { min-height: 54px; } .in i { position: absolute; left: 17px; top: 0; line-height: 53px; font-style: normal; color: var(--faint); } .in i + input { padding-left: 37px; } .in .secret { padding-right: 56px; }
@@ -86,8 +91,8 @@
   .spin { width: 17px; height: 17px; border-radius: 50%; border: 2px solid rgb(0 0 0 / .2); border-top-color: #000; animation: spin .8s linear infinite; } @keyframes spin { to { transform: rotate(1turn); } }
   .else { display: flex; justify-content: center; gap: 26px; }
   @media (min-width: 900px) {
-    main { max-width: none; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); padding: 16px; gap: 0; } .art { max-height: none; height: calc(100dvh - 32px); padding: 30px 38px 34px; border-radius: 38px; justify-content: flex-start; gap: 18px; }
-    .say { margin-top: auto; } .say p { font-size: clamp(2.7rem, 4.86vw, 4.86rem); font-stretch: 125%; } .long p { font-size: 3.06rem; font-stretch: 125%; } .longer p { font-size: 1.98rem; font-stretch: 125%; }
+    main { max-width: none; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); padding: 16px; gap: 0; } .art { max-height: none; height: calc(100dvh - 32px); padding: 30px 38px 34px; border-radius: 38px; justify-content: flex-start; gap: 18px; }
+    .say { margin-top: auto; } .say p { font-size: clamp(5rem, 9vw, 9.4rem); } .long p { font-size: 3.6rem; } .longer p { font-size: 2.4rem; }
     .side { align-self: center; justify-self: center; width: min(400px, 100% - 60px); gap: 16px; padding: 0; } h1 { font-size: 2.16rem; font-stretch: 125%; } .modes > :first-child { margin-left: 0; }
   }
   @media (min-width: 900px) and (max-height: 620px) { .art { height: auto; } }

@@ -14,7 +14,12 @@
   import Athlete from '$lib/ui/Athlete.svelte';
   import Bar from '$lib/ui/Bar.svelte';
   import Empty from '$lib/ui/Empty.svelte';
-  import Face from '$lib/ui/Face.svelte';
+  import { canShine, type Box } from '$lib/ui/alive';
+  import { person, within } from '$lib/ui/Glow.svelte';
+  import Poster from '$lib/ui/Poster.svelte';
+  import { ringOf } from '$lib/ui/ring';
+  import { kit } from '$lib/training/kit.svelte';
+  import { asked, ringLifts } from './planned';
   import Item from '$lib/ui/Item.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
   import Stand from '$lib/ui/Stand.svelte';
@@ -43,12 +48,17 @@
   $effect(() => { const n = at; if (n === untrack(() => still)) return; const wait = setTimeout(() => still = n, 160); return () => clearTimeout(wait); });
   const resting = $derived(cards[Math.min(still, cards.length - 1)]);
   const day = $derived(resting.t ? coach?.routine?.days.find((d) => d.id === resting.t!.id) ?? null : null), brief = $derived(coach && day ? coach.brief(app.REAL_TODAY_STR, day) : null);
-  const stage = useStage(() => usable.length || template ? { heat: front.rest ? 'jade' : front.t ? 'ember' : 'silver', tall: true } : null);
+  /** What burns behind the card in front: the ring of its sets, or somebody at work. It stays where it is while the cards slide over it, and turns into the next one. */
+  const lit = canShine(), rings = $derived(cards.map((card, n) => card.t ? ringLifts(card.t.exercises, asked(n === still ? brief : null), kit.place, app.units) : []));
+  let held = $state(-1), nodes = $state<Record<string, HTMLElement | undefined>>({});
+  const place = (key: string) => (field: HTMLElement): Box | null => { const node = nodes[key], at = within(node)(field), card = node?.closest('article'); return at && card ? [at[0] - card.getBoundingClientRect().left + field.getBoundingClientRect().left, at[1], at[2], at[3]] : null; };
+  const figure = $derived.by(() => { void nodes[front.key]; return front.t ? ringOf(rings[at] ?? [], place(front.key), held) : person(front.rest ? 'run' : 'lift', place(front.key), [.8, .5]); });
+  const stage = useStage(() => usable.length || template ? { heat: front.rest ? 'jade' : front.t ? 'ember' : 'silver', tall: true, figure } : null);
   const planned = $derived(still === 0 && !!template);
   const advice = $derived(planned && (brief?.title || step?.why) ? { title: brief?.title || step!.title, lines: brief?.lines ?? [step!.why] } : null);
   /** The card someone chose stays in front when the list around it changes, as it does when the server answers. */
   let chosen = '';
-  function selectCard(n: number) { if (n === at) return; at = n; chosen = n ? cards[n].key : ''; }
+  function selectCard(n: number) { if (n === at) return; at = n; held = -1; chosen = n ? cards[n].key : ''; }
   $effect(() => { const n = chosen ? cards.findIndex((card) => card.key === chosen) : -1; if (n > 0 && n !== untrack(() => at)) void tick().then(() => show(n)); });
   function scrolled() {
     if (!deck) return;
@@ -88,9 +98,8 @@
 {#snippet deckview()}<div class="deck" bind:this={deck} onscroll={scrolled} role="group" aria-label="Choose a workout">
   {#each cards as card, i (card.key)}
     <article aria-label={card.name} inert={i !== at}>
-      {#if card.t}<WorkoutFace name={card.name} exercises={card.t.exercises} minutes={minutes(card.t, i)} notes={[trains(card.t) || (settled ? '' : '\u00a0'), brief?.start != null && i === still ? `${ready(card.t)}, ${clock(brief.start)}` : ready(card.t)]} more={score ? [{ value: score.score, label: 'readiness', href: to('progress', 'recovery'), say: `Readiness ${score.score} of 100. ${score.title}` }] : []} />
-      {:else if card.rest}<div class="who"><Athlete who="run" /></div><Face name={step?.step === 'rest' ? step.title : 'Rest day'} notes={[nextDay ? `Next: ${nice(days.plan(nextDay))}, ${nearBy(nextDay, app.REAL_TODAY_STR)}` : 'Nothing is scheduled']} />
-      {:else}<div class="who"><Athlete who="lift" /></div><Face name="Empty workout" notes={['Add exercises as you go']} />{/if}
+      {#if card.t}<WorkoutFace name={card.name} exercises={card.t.exercises} lifts={rings[i]} minutes={minutes(card.t, i)} {lit} bind:chosen={() => i === at ? held : -1, (n) => { if (i === at) held = n; }} bind:node={nodes[card.key]} notes={[trains(card.t) || (settled ? '' : '\u00a0'), ready(card.t)]} more={[...(score ? [{ value: score.score, label: 'readiness', href: to('progress', 'recovery'), say: `Readiness ${score.score} of 100. ${score.title}` }] : []), ...(brief?.start != null && i === still ? [{ value: clock(brief.start), label: 'start' }] : [])]} />
+      {:else}<Poster name={card.rest ? step?.step === 'rest' ? step.title : 'Rest day' : 'Empty workout'} notes={[card.rest ? nextDay ? `Next: ${nice(days.plan(nextDay))}, ${nearBy(nextDay, app.REAL_TODAY_STR)}` : 'Nothing is scheduled' : 'Add exercises as you go']}><div class="who" bind:this={nodes[card.key]}>{#if !lit}<Athlete who={card.rest ? 'run' : 'lift'} />{/if}</div></Poster>{/if}
     </article>
   {/each}
 </div>{/snippet}
@@ -118,11 +127,11 @@
 {/if}
 <style>
   .deck { flex: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .deck::-webkit-scrollbar { display: none; }
-  .deck article { position: relative; isolation: isolate; flex: 0 0 100%; display: flex; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; } .who { position: absolute; z-index: -1; inset: 0 14px 120px 22%; }
+  .deck article { position: relative; isolation: isolate; flex: 0 0 100%; display: flex; min-width: 0; overflow-x: clip; scroll-snap-align: start; scroll-snap-stop: always; } .who { position: absolute; z-index: -1; inset: 0 10px 22px; }
   .switch { display: flex; align-items: center; } .words { position: relative; padding-inline: 30px; }
   /* The ends of the line fade into the page. */
   .edges { position: relative; flex: 1; min-width: 0; } .edges::before, .edges::after { content: ''; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 34px; background: linear-gradient(90deg, #000, transparent); pointer-events: none; } .edges::after { inset: 0 0 0 auto; transform: scaleX(-1); }
   .say { display: flex; flex-direction: column; gap: 2px; padding: 4px var(--side) 6px; }
   .act { display: contents; } .else { padding: 46px var(--side) 0; }
-  @media (min-width: 900px) { .act { display: block; max-width: 480px; } .else { max-width: 480px; padding: 0; } .next { padding-bottom: 10px; } .who { inset: -60px 90px 0 50%; } }
+  @media (min-width: 900px) { .act { display: block; max-width: 480px; } .else { max-width: 480px; padding: 0; } .next { padding-bottom: 10px; } .who { inset: 14px 0; } }
 </style>

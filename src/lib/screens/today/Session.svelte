@@ -12,10 +12,13 @@
   import { loadsFor, sideOf } from '$lib/training/places';
   import { setKey, setLoad, setTotal } from '$lib/workout/detail';
   import { choose, confirm } from '$lib/ui/ask.svelte';
-  import Glow from '$lib/ui/Glow.svelte';
+  import Glow, { within } from '$lib/ui/Glow.svelte';
+  import Ring from '$lib/ui/Ring.svelte';
+  import { ringOf } from '$lib/ui/ring';
+  import { asked, ringLifts } from './planned';
   import Empty from '$lib/ui/Empty.svelte';
   import { warmSounds } from '$lib/sounds';
-  import { pulse } from '$lib/ui/alive';
+  import { canShine, pulse } from '$lib/ui/alive';
   import { calm } from '$lib/ui/heat';
   import { ignite } from '$lib/ui/ignite';
   import Item from '$lib/ui/Item.svelte';
@@ -31,6 +34,9 @@
   /** The running workout, one lift in front at a time. The field warms up with every set and cools down to green while resting. The bar below always knows what is next; every set of the lift is listed under the field. */
   const app = useApp(), template = $derived(app.activeWorkoutTemplate), detail = $derived(app.sessionDetail);
   let adjusting = $state(false), menu = $state(false), editing = $state<{ id: string; index: number } | null>(null), taken = $state<string | null>(null), moving = $state(false);
+  /** The whole workout as a ring: sets that are logged burn, the lift in front glows, the rest waits. */
+  const lit = canShine(), ring = $derived(ringLifts((template?.exercises ?? []).map((ex) => ({ ...ex, target_sets: setTotal(detail, ex) })), asked(null), null, app.units).map((lift) => { const ex = template!.exercises.find((row) => row.id === lift.id)!; return { ...lift, done: lift.sets.map((_, i) => app.getSetBubbleStatus(ex, i) !== 'empty') }; }));
+  let heart = $state<HTMLElement>();
   const block = $derived(detail.plan?.block ?? null), why = $derived(detail.plan?.why ?? []);
   const linked = (ex: Exercise) => !!template?.superset_with_next?.includes(ex.id) || !!ex.superset_with_next;
   const held = (ex: Exercise) => (!!app.activeRestExerciseId && app.activeRestExerciseId !== ex.id) || !!app.restFadeExerciseId;
@@ -99,6 +105,7 @@
   const counting = $derived(!!app.activeRestExerciseId || !!app.activeTimerExerciseId), run = $derived(`${app.activeRestExerciseId}/${app.activeRestSetIndex}/${app.activeTimerExerciseId}`);
   let peek = $state('');
   const clockUp = $derived(counting && peek !== run);
+  const figure = $derived(clockUp ? null : ringOf(ring, within(heart), ring.findIndex((lift) => lift.id === template?.exercises[front]?.id)));
   /** Reps in reserve of the set just done, asked where the names of the lifts usually are. */
   const rested = $derived.by(() => { const ex = template?.exercises.find((row) => row.id === app.activeRestExerciseId), i = app.activeRestSetIndex; return ex && app.detailed && ex.exercise_type !== 'time' && i != null ? { ex, i, rir: detail.sets[setKey(ex.id, i)]?.rir ?? null } : null; });
   const LEFT = [[4, 'Easy', '4 or more left'], [3, '3 left', '3 left'], [2, '2 left', '2 left'], [1, '1 left', '1 left'], [0, 'Limit', '0 left']] as const;
@@ -122,7 +129,7 @@
 </script>
 <div class="session" class:counting={clockUp}>
 <header class="sky tall top">
-  <Glow live family={app.activeRestExerciseId ? 'jade' : 'ember'} warm={app.activeRestExerciseId ? .9 : .7 + .3 * (app.setCounts.total ? app.setCounts.done / app.setCounts.total : 0)} />
+  <Glow live family={app.activeRestExerciseId ? 'jade' : 'ember'} warm={app.activeRestExerciseId ? .9 : .7 + .3 * (app.setCounts.total ? app.setCounts.done / app.setCounts.total : 0)} {figure} />
   <div class="sky-top"><div class="grow"><h1>{nice(template?.name) || 'Workout'} <small class="num">{timer(app.workoutDuration)}</small></h1></div>
     <button type="button" class="btn done" disabled={app.finishSyncPending} onclick={finish}>Finish</button>
     <button type="button" class="round" aria-label="Workout menu" onclick={() => menu = true}><Glyph name="more" size={24} /></button></div>
@@ -130,7 +137,9 @@
     <span class="sr" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax={app.setCounts.total} aria-valuenow={app.setCounts.done}></span>
     {#each template?.exercises ?? [] as ex, n (ex.id)}{@const total = setTotal(detail, ex)}<button type="button" aria-label={`Go to ${nice(ex.name)}`} aria-current={front === n ? 'true' : undefined} style:flex-grow={total} onclick={() => jump(n)}>{#each Array.from({ length: total }) as _, i (i)}{@const status = app.getSetBubbleStatus(ex, i)}<i class={status} class:next={app.upcoming?.exercise.id === ex.id && app.upcoming?.index === i}></i>{/each}</button>{/each}
   </div>
-  <p class="tally num">{app.setCounts.done} of {app.setCounts.total} sets{block ? `. ${block.name}, week ${block.week} of ${block.weeks}, ${(PHASES[block.phase as Phase] ?? block.phase).toLowerCase()}` : ''}</p>
+  {#if wide && app.upcoming && !clockUp}<p class="lead" aria-hidden="true">{nice(app.upcoming.exercise.name)}</p>{/if}
+  <p class="tally num">{#if !ring.length || clockUp}{app.setCounts.done} of {app.setCounts.total} sets{block ? '. ' : ''}{/if}{#if block}{block.name}, week {block.week} of {block.weeks}, {(PHASES[block.phase as Phase] ?? block.phase).toLowerCase()}{/if}</p>
+  {#if ring.length && !clockUp}<div class="heart"><Ring bare {lit} lifts={ring} value={app.setCounts.done} label={`of ${app.setCounts.total} sets`} bind:node={heart} /></div>{/if}
   {#if clockUp}<Clock onpeek={() => peek = run} />{/if}
 </header>
 <ul class="lifts" bind:this={deck} onscroll={scrolled}>
@@ -190,10 +199,11 @@
 <style>
   /* On a phone the field stands still while the lifts slide across it. What is over the field and what is under it belong to the same slide. */
   .session { position: relative; --sky: max(430px, calc(var(--screen, 100svh) - var(--safe-t) - var(--dock, 156px) - var(--above, 0px) - 32px)); }
-  .top { height: var(--sky); } small { margin-left: 4px; font-size: 1.05rem; font-weight: 480; opacity: .8; } .done { min-height: 42px; padding-inline: 17px; background: rgb(0 0 0 / .34); } .tally { display: none; }
+  .top { height: var(--sky); } small { margin-left: 4px; font-size: 1.05rem; font-weight: 480; opacity: .8; } .done { min-height: 42px; padding-inline: 17px; background: rgb(0 0 0 / .34); } .tally { display: none; } .lead { margin: auto 360px 0 34px; font-size: clamp(2.6rem, 5vw, 4.6rem); font-stretch: 125%; font-weight: 420; letter-spacing: -.045em; line-height: .96; text-wrap: balance; } .lead + .tally { margin-top: 12px !important; }
   /* Every set of the workout on one line: what is done and where you are. */
   .map { position: relative; z-index: 3; display: flex; gap: 10px; margin: 8px 28px 0; } .map button { position: relative; flex: 1 1 0; display: flex; gap: 5px; padding: 5px 0; } .map button::after { content: ''; position: absolute; inset: -12px -5px; }
   .map i { flex: 1; height: 5px; border-radius: 3px; background: rgb(255 255 255 / .28); transition: background-color .35s; } .map .green { background: #fff; } .map .yellow { background: rgb(255 255 255 / .66); } .map .next { background: var(--now); }
+  .heart { position: absolute; top: 112px; bottom: 318px; left: 16px; right: 112px; pointer-events: none; }
   .lifts { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .lifts::-webkit-scrollbar { display: none; }
   .session { display: flex; flex-direction: column; } .lifts { position: relative; z-index: 2; margin: calc(84px - var(--sky)) -10px 0; order: 1; } .top { order: 0; }
   .words { position: absolute; z-index: 3; top: var(--sky); left: 0; right: 0; } .left { justify-content: space-between; gap: 4px; padding: 0 20px; } .left > * { margin: 0 !important; } .away { display: none; }
@@ -216,6 +226,7 @@
   .why { padding: 0 var(--side); } .last { padding: 6px 0; }
   @media (min-width: 900px) {
     .session { gap: 14px; --sky: 320px; } .top { min-height: 320px !important; } .tally { display: block; margin: auto 34px 30px; font-size: 1.1rem; font-weight: 500; } .map { margin: 14px 34px 0; } h1 { font-size: 1.49rem !important; font-stretch: 125%; } .counting .tally { visibility: hidden; }
+    .heart { top: 92px; bottom: 18px; left: auto; right: 34px; width: 300px; }
     .lifts { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); overflow: visible; gap: 12px; align-items: start; } .none { grid-column: 1 / -1; padding: 0; }
     .lift { padding: 20px 22px 12px; border-radius: 30px; background: #0f0f11; transition: background-color .3s; } .lift.now { background: #19191c; }
     .front { height: auto; gap: 8px; padding: 0; opacity: 1 !important; visibility: visible !important; } .stats { display: none; } .head { padding: 0; } .name, .long { font-size: 1.58rem; font-stretch: 125%; max-width: none; }

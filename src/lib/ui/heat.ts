@@ -18,16 +18,31 @@ export const FAMILIES = {
 	silver: ['#060607', '#26262b', '#5d5d66', '#9a9aa4', '#cfcfd6', '#f7f7f9']
 } as const;
 export type Family = keyof typeof FAMILIES;
-/** What the field on top of a page is made of, from its cold edge to its pale foot. */
+/** The light on top of a page, from nothing to white hot. Every ramp passes through a neighbour's colour while it is still cold, which is what makes its edge glow. */
 export const FIELDS: Record<Family | 'done', readonly string[]> = {
-	ember: ['#520000', '#c40c00', '#ff1c00', '#ff7600', '#ff9c12', '#ffc06a'],
-	iris: ['#1c0a4a', '#3a1f9c', '#5b48e0', '#8f7cf0', '#b892e6', '#e9c3d6'],
-	orchid: ['#2b0430', '#7a0b52', '#d3125f', '#f5476f', '#ff8a86', '#ffc4a8'],
-	jade: ['#00243a', '#00506e', '#008a8f', '#12b59a', '#3fc39a', '#a9e8b4'],
-	cobalt: ['#0a0a5a', '#0a22b0', '#0a4dff', '#1f8bff', '#4fb4ff', '#a8dcff'],
-	silver: ['#0c0d14', '#252833', '#474c5c', '#6d7385', '#969cab', '#c9c9cf'],
-	done: ['#520000', '#d31a00', '#ff5a00', '#ff9a10', '#ffc04a', '#fff0cf']
+	ember: ['#000000', '#090322', '#2c0860', '#8c0a40', '#e01505', '#ff6c0e', '#ffc63a', '#fffdf0'],
+	iris: ['#000000', '#03051f', '#0a1264', '#2b1fb4', '#5b3cf4', '#a070ff', '#f0a8e4', '#fff4fb'],
+	orchid: ['#000000', '#0a0322', '#34086a', '#8d0a78', '#d80f63', '#ff4f6a', '#ffae86', '#fff3e6'],
+	jade: ['#000000', '#01061f', '#04215c', '#015a86', '#008f96', '#14c493', '#b6f27c', '#fcffe6'],
+	cobalt: ['#000000', '#05021f', '#170a66', '#1426c0', '#0a55ff', '#1fa2ff', '#92f0ec', '#f4fffd'],
+	silver: ['#000000', '#06060c', '#191a26', '#363845', '#5d606e', '#8f92a0', '#cfd0d8', '#ffffff'],
+	done: ['#000000', '#0d0322', '#420850', '#a81020', '#f43a06', '#ff8a12', '#ffcb48', '#fffdf0']
 };
+/** How hot each colour of a field is. */
+export const HEATS = [0, .07, .17, .29, .43, .62, .8, 1] as const;
+/** How hot a field gets at its foot. What is written there is white, except on the finished workout. */
+export const FOOT = { done: .66, other: .47 } as const;
+/** A field as a strip of 256 colours, mixed in light and not in numbers, so the middle of two colours is not muddy. */
+export function strip(name: Family | 'done'): Uint8Array {
+	const out = new Uint8Array(256 * 3), stops = FIELDS[name].map((hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 1.8));
+	for (let n = 0, k = 1; n < 256; n++) { while (k < HEATS.length - 1 && n / 255 > HEATS[k]) k++; const x = (n / 255 - HEATS[k - 1]) / (HEATS[k] - HEATS[k - 1]), t = .5 * x + .5 * x * x * (3 - 2 * x); for (let c = 0; c < 3; c++) out[n * 3 + c] = Math.round((stops[k - 1][c] + (stops[k][c] - stops[k - 1][c]) * t) ** (1 / 1.8) * 255); }
+	return out;
+}
+/** How hot a field is at a place, as shares of its width and height, while nothing moves. The same sum is in the shader of alive.ts. */
+export function restingHeat(x: number, y: number, foot: number): number {
+	const bend = .06 * Math.sin(x * 3.4 + .8) + .03 * Math.sin(x * 6.1 - y * 4 + 2);
+	return Math.min(1, foot * Math.exp(-((Math.max(0, 1.02 - y - bend) / .45) ** 1.7)) * (1 + .17 * Math.sin(x * 2.3 - y * 5 + 1)));
+}
 const PARTS: Record<string, Rgb[]> = Object.fromEntries(Object.entries(FAMILIES).map(([name, list]) => [name, list.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as Rgb)]));
 const AT = [0, .2, .46, .66, .84, 1];
 export const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v || 0));

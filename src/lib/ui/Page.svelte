@@ -18,7 +18,7 @@
 {#if inside}{#if actions}<div class="row wrap">{@render actions()}</div>{/if}{@render children()}
 {:else}
   <header class="sky" class:tall={show?.tall}>
-    <Glow live look={show ? show.look ?? 'wave' : 'orb'} family={show?.heat ?? heatOf(nav.path)} warm={show?.warm ?? .86} />
+    <Glow live look={show ? show.look ?? 'wave' : 'orb'} family={show?.heat ?? heatOf(nav.path)} warm={show?.warm ?? .86} figure={show?.figure} />
     <div class="sky-top">
       {#if parent}<button type="button" class="round back" aria-label="Back" onclick={() => nav.back(parent)}><Glyph name="arrowLeft" size={20} /></button>{/if}
       <div class="grow">{#if show}<h1>{title}{#if sub}<small>{sub}</small>{/if}</h1>{/if}</div>

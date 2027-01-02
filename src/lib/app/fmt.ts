@@ -49,3 +49,5 @@ export const dated = (text: string) => text.replace(/\b\d{4}-\d\d-\d\d\b/g, (day
 export const words = (cause: unknown, fallback = 'That did not work. Try again.') => cause instanceof Error ? cause.message : (cause as { message?: string } | null)?.message ?? fallback;
 /** "77.5 kg" as its number and its unit, to set them in different sizes. Words stay whole. */
 export function halves(text: string): [string, string] { const hit = /^([+−-]?\d[\d.,:\s]*?)\s*([a-z%]+)?$/i.exec(text); return hit ? [hit[1], hit[2] ?? ''] : [text, '']; }
+/** A lift without what it is done with, for places where there is hardly room: an incline press. One word alone says too little, then it keeps its whole name. */
+export const shortLift = (name: string) => { const whole = nice(name), short = whole.replace(/\b(barbell|dumbbell|cable|smith machine|machine|kettlebell|resistance band|band|ez[- ]bar|lever|plate[- ]loaded)\s+(?=\S)/gi, '').trim(); return /\s/.test(short) ? short.charAt(0).toUpperCase() + short.slice(1) : whole; };

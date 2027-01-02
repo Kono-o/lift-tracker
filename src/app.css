@@ -136,7 +136,7 @@ input[type='file'] { max-width: 100%; }
 /* Anything with colour behind it. */
 .field { flex-shrink: 0; position: relative; isolation: isolate; overflow: hidden; border-radius: var(--r); background: #060607; }
 /* The field of heat a page opens with. It runs off the top and both sides of a phone, and stands on its own on a desktop. */
-.sky { position: relative; isolation: isolate; display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; margin: calc(-1 * var(--page-top, 0px)) -10px 0; border-radius: 0 0 38px 38px; background: #030002; }
+.sky { position: relative; isolation: isolate; display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; margin: calc(-1 * var(--page-top, 0px)) -10px 0; border-radius: 0 0 38px 38px; background: #000; }
 /* One whole phone screen: the field, a line to switch with and the bar. */
 .sky.tall { min-height: max(430px, calc(var(--screen, 100svh) - var(--safe-t) - var(--dock, 156px) - var(--above, 0px) - 32px)); }
 .sky-top { position: relative; z-index: 3; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 16px 0 28px; }
@@ -183,7 +183,7 @@ main.stack:is(*) { &, & > div:is(.stack:not(.tight, section), .cols, .phone-only
 	.cols.half { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.stack.loose { gap: 24px; }
 }
-@media (min-width: 900px) { .phone-only { display: none !important; } .sky { margin: 0; border-radius: 38px; min-height: 250px; } .sky.tall { min-height: 440px; } .sky-top { padding: 14px 20px 0 34px; } .sky-top :is(h1, .name) { font-size: 1.3rem; } }
+@media (min-width: 900px) { .phone-only { display: none !important; } .sky { margin: 0; border-radius: 38px; min-height: 250px; } .sky.tall { min-height: clamp(440px, 64svh, 580px); } .sky-top { padding: 14px 20px 0 34px; } .sky-top :is(h1, .name) { font-size: 1.3rem; } }
 @media (max-width: 899px) { .desk-only { display: none !important; } }
 summary { cursor: pointer; list-style: none; } summary::-webkit-details-marker { display: none; }
 /* Keeps scrolled content out from under the clock and status icons. */

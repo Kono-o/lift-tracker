@@ -16,7 +16,7 @@ export const GET: RequestHandler = async ({ params }) => {
 	const profile = await publicProfile(params.handle), canvas = createCanvas(W, H), pen = canvas.getContext('2d');
 	const [heat, specks, face] = await Promise.all([loadImage(bytes(field)), loadImage(bytes(grain)), loadImage(Buffer.from(facePng(profile.username, null, 200)))]);
 	pen.fillStyle = '#000'; pen.fillRect(0, 0, W, H);
-	pen.imageSmoothingQuality = 'high'; pen.drawImage(heat, 0, -H * .3, W, H * 1.3);
+	pen.imageSmoothingQuality = 'high'; pen.drawImage(heat, 0, 0, W, H);
 	pen.globalAlpha = .8; for (let x = 0; x < W; x += 160) for (let y = 0; y < H; y += 160) pen.drawImage(specks, x, y); pen.globalAlpha = 1;
 	const write = (text: string, x: number, y: number, size: number, weight = 380, wide = 125) => { pen.font = `400 ${size}px "${NAME}"`; pen.fontVariationSettings = `"wdth" ${wide}, "wght" ${weight}`; pen.fillText(text, x, y); return pen.measureText(text).width; };
 	const fit = (text: string, size: number, room: number) => { const wide = write(text, 0, -400, size); return Math.min(size, size * room / wide); };

@@ -12,7 +12,9 @@
   import { MAX_DISTANCE, MAX_SETS_LOGGED } from '$lib/workout/detail';
   import type { SetKind } from '$lib/training/analytics';
   import { confirm } from '$lib/ui/ask.svelte';
+  import { shares } from '$lib/app/peaks';
   import Field from '$lib/ui/Field.svelte';
+  import Glow from '$lib/ui/Glow.svelte';
   import Meter from '$lib/ui/Meter.svelte';
   import Notice from '$lib/ui/Notice.svelte';
   import Num from '$lib/ui/Num.svelte';
@@ -33,7 +35,7 @@
   const after = $derived(shown && coaching.ready && coaching.coach && isFinished(shown) ? coaching.coach.debrief(shown) : null);
   const sessions = $derived((shown?.workout_snapshot?.exercises ?? []).map((ex) => exerciseSession(ex, shown!.workout_date)));
   const waiting = $derived(!!shown && app.isWaiting(shown));
-  const describe = (set: { kg: number; reps: number | null; seconds: number | null; distance?: number }) => set.seconds ? [set.kg ? formatLoad(set.kg, units) : '', set.distance ? formatDistance(set.distance, units) : '', timer(set.seconds)].filter(Boolean).join(' · ') : set.kg ? `${formatLoad(set.kg, units)} × ${set.reps}` : `${set.reps ?? 0} reps`;
+  const describe = (set: { kg: number; reps: number | null; seconds: number | null; distance?: number }) => set.seconds ? [set.kg ? formatLoad(set.kg, units) : '', set.distance ? formatDistance(set.distance, units) : '', timer(set.seconds)].filter(Boolean).join(' × ') : set.kg ? `${formatLoad(set.kg, units)} × ${set.reps}` : `${set.reps ?? 0} reps`;
   // svelte-ignore state_referenced_locally
   let editing = $state(!log);
   let notes = $state(''), minutes = $state<number | null>(null), title = $state(''), start = $state(''), picking = $state(false);
@@ -77,12 +79,12 @@
   {#if editing}<button type="button" class="btn" disabled={task.busy} onclick={() => adding ? onclose() : editing = false}>{adding ? 'Cancel' : 'Discard changes'}</button><button type="button" class="btn solid" disabled={task.busy} onclick={save}>{task.busy ? 'Saving…' : adding ? 'Add workout' : 'Save changes'}</button>
   {:else}{#if app.detailed && !waiting && shown && isFinished(shown)}<button type="button" class="btn" onclick={edit}>Edit sets</button>{/if}<button type="button" class="btn solid" onclick={onclose}>Done</button>{/if}
 {/snippet}
-<Sheet title={adding ? 'Add a workout' : editing ? 'Edit workout' : fresh ? 'Workout saved' : nice(shown?.template_name_snapshot) || 'Workout'} subtitle={adding ? dateLong(date) : [fresh || editing ? nice(shown?.template_name_snapshot) : '', dateLong(shown!.workout_date), shown!.started_minute != null ? clock(shown!.started_minute) : ''].filter(Boolean).join(' · ')} {onclose} busy={task.busy} footer={actions} tall wide>
+<Sheet title={adding ? 'Add a workout' : editing ? 'Edit workout' : fresh ? 'Workout saved' : nice(shown?.template_name_snapshot) || 'Workout'} subtitle={adding ? dateLong(date) : [fresh || editing ? nice(shown?.template_name_snapshot) : '', dateLong(shown!.workout_date), shown!.started_minute != null ? clock(shown!.started_minute) : ''].filter(Boolean).join(', ')} {onclose} busy={task.busy} footer={actions} tall wide>
   <Notice text={task.error} />
   {#if !editing && shown && total}
     {#if waiting}<p class="small">Saved on this device. It is sent when you are online, and can be edited after that.</p>{/if}
-    <dl class="tiles"><div><dt>Time</dt><dd>{span(Math.max(1, (shown.duration_seconds ?? 0) / 60))}</dd></div><div><dt>Sets</dt><dd>{total.sets}</dd></div>{#if total.volume}<div><dt>Volume</dt><dd>{formatVolume(total.volume, units)}</dd></div>{/if}<div><dt>Records</dt><dd>{total.records.length}</dd></div></dl>
-    {#if after}<div class="card"><h3>{after.title}</h3>{#each after.lines as line}<p class="small">{line}</p>{/each}</div>
+    <div class="field total"><Glow name={nice(shown.template_name_snapshot) || 'Workout'} peaks={shares(sessions.map((s) => s.volume || s.seconds * 6))} /><dl class="tiles"><div><dt>Time</dt><dd>{span(Math.max(1, (shown.duration_seconds ?? 0) / 60))}</dd></div><div><dt>Sets</dt><dd>{total.sets}</dd></div>{#if total.volume}<div><dt>Volume</dt><dd>{formatVolume(total.volume, units)}</dd></div>{/if}<div><dt>Records</dt><dd>{total.records.length}</dd></div></dl></div>
+    {#if after}<div class="stack tight"><h3>{after.title}</h3>{#each after.lines as line}<p class="small">{line}</p>{/each}</div>
     {:else if total.volumeChange != null && Math.abs(total.volumeChange) >= .005}<p>{percent(Math.abs(total.volumeChange))} {total.volumeChange > 0 ? 'more' : 'less'} volume than the last time you did this workout.</p>{/if}
     {#if app.schemaVersion >= 20270101 && !waiting && isFinished(shown)}
       <div class="stack tight"><span class="small b">How hard was it? 10 is everything you had.</span><div class="ten" role="group" aria-label="Effort">{#each [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as n}<button type="button" class="btn" aria-pressed={shown.effort === n} onclick={() => task.run(() => rate(shown!, { effort: n }))}>{n}</button>{/each}</div></div>
@@ -92,12 +94,12 @@
     <Section title="Exercises"><ul class="list">{#each sessions as s, i (i)}
       {@const said = after?.lifts.find((row) => row.name === s.name)}{@const rests = restsOf(s).filter((n): n is number => n != null)}
       <li><button type="button" class="item top" onclick={() => app.openLift = { id: s.id, name: s.name, catalog_key: s.catalog_key, setup_label: s.setup_label }}><span class="grow"><span class="b">{nice(s.name)}</span><span class="num">{s.sets.map((set) => `${set.kind === 'warmup' ? 'w ' : ''}${describe(set)}${set.rir != null ? ` @${set.rir}` : ''}${set.prs.length ? ' ★' : ''}`).join(', ') || 'No sets'}</span>
-        <span class="small">{[said?.verdict ? VERDICT[said.verdict] : '', rests.length ? `about ${timer(rests.reduce((a, b) => a + b, 0) / rests.length)} rest` : '', s.pain ? `pain ${s.pain.level} of 5` : '', s.note].filter(Boolean).join(' · ')}</span>
+        <span class="small">{[said?.verdict ? VERDICT[said.verdict] : '', rests.length ? `about ${timer(rests.reduce((a, b) => a + b, 0) / rests.length)} rest` : '', s.pain ? `pain ${s.pain.level} of 5` : '', s.note].filter(Boolean).join(', ')}</span>
         {#if said?.next}<span class="small">Next time: {said.next.kg ? `${formatLoad(said.next.kg, units)} × ` : ''}{said.next.reps}. {said.next.why}</span>{/if}</span></button></li>{/each}</ul></Section>
     {#if total.muscles.length}<Section title="Muscles worked" about="Each muscle gets its share of a set, so a press counts fully for the chest and partly for the triceps.">{#each total.muscles.slice(0, 8) as [id, sets]}<Meter label={muscleName(id)} value={sets} max={peak} text={many(round(sets), 'set')} />{/each}</Section>{/if}
     {#if shown.workout_snapshot?.notes}<Section title="Note"><p style="white-space:pre-wrap">{shown.workout_snapshot.notes}</p></Section>{/if}
     {#if shown.workout_snapshot?.amended}<p class="small">Edited after it was finished.</p>{/if}
-    <button type="button" class="link" onclick={erase}>Erase this workout</button>
+    <button type="button" class="btn danger" style="align-self:flex-start" onclick={erase}>Erase this workout</button>
   {:else}
     {#if adding}<Field label="Name"><input maxlength="40" bind:value={title} /></Field><div class="grid2"><Num label="Minutes" value={minutes} empty whole max={600} step={5} onchange={(n) => minutes = n} /><Field label="Started at"><input type="time" bind:value={start} /></Field></div>{/if}
     {#each rows as ex, at (ex.id)}
@@ -118,7 +120,8 @@
   {/if}
 </Sheet>
 <style>
-  .set { display: flex; align-items: center; gap: 8px; } .set > span { width: 18px; } .set label { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; font-size: .85rem; } .set select { flex: 1; } .set :is(input, select) { padding-inline: 8px; }
-  .ten { display: grid; grid-template-columns: repeat(10, 1fr); } .ten .btn { padding: 0; min-width: 0; } .ten .btn + .btn { border-left: 0; }
+  .total { padding: 110px 22px 22px; } .total dt { color: rgb(255 255 255 / .84); }
+  .set { display: flex; align-items: center; gap: 8px; } .set > span { width: 16px; } .set label { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; font-size: .9rem; color: var(--soft); } .set select { flex: 1; } .set :is(input, select) { padding-inline: 10px; color: #fff; font-size: 1rem; }
+  .ten { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; } .ten .btn { padding: 0; min-width: 0; min-height: 0; aspect-ratio: 1; max-height: 44px; width: 100%; } @media (max-width: 420px) { .ten { grid-template-columns: repeat(5, 1fr); } .ten .btn { aspect-ratio: auto; height: 42px; } }
   .top { align-items: flex-start; }
 </style>

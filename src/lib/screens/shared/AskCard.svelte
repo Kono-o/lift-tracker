@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Family } from '$lib/ui/heat';
   import Glyph from '$lib/ui/Glyph.svelte';
   import { nav } from '$lib/app/nav.svelte';
   import { logOf, rate } from '$lib/app/logs';
@@ -7,6 +8,7 @@
   import type { MarkKey } from '$lib/coach/marks';
   import { coaching } from '$lib/coach/store.svelte';
   import Notice from '$lib/ui/Notice.svelte';
+  import Scale from '$lib/ui/Scale.svelte';
   import Num from '$lib/ui/Num.svelte';
   import { Task } from '$lib/ui/task.svelte';
   /** One question from the coach, answered in place with a tap. */
@@ -14,6 +16,7 @@
   const task = new Task();
   let typed = $state<number | null>(null);
   const LOW: Record<string, [string, string]> = { energy: ['Empty', 'Full'], stress: ['Calm', 'A lot'], sleep_quality: ['Bad', 'Great'], enjoyment: ['No', 'Loved it'], effort: ['Easy', 'All I had'], soreness: ['Not at all', 'Very'] };
+  const TONE: Record<string, Family> = { stress: 'iris', sleep_quality: 'jade', enjoyment: 'jade', soreness: 'orchid' };
   const ends = $derived(LOW[ask.field] ?? (ask.kind === 'sore' ? ['Not at all', 'Very'] : ['Low', 'High']));
   const answer = (value: number) => task.run(async () => {
     const { field, day } = ask;
@@ -30,7 +33,6 @@
   {#if ask.kind === 'weigh' || ask.kind === 'measure' || ask.kind === 'profile'}<button type="button" class="btn" onclick={go}>{ask.kind === 'weigh' ? 'Weigh in' : ask.kind === 'measure' ? 'Open measurements' : 'Open body profile'}</button>
   {:else if ask.type === 'yes'}<div class="join"><button type="button" class="btn" disabled={task.busy} onclick={() => answer(1)}>Yes</button><button type="button" class="btn" disabled={task.busy} onclick={() => answer(0)}>No</button></div>
   {:else if ask.type === 'scale'}
-    <div class="join">{#each Array.from({ length: (ask.max ?? 5) - (ask.min ?? 1) + 1 }, (_, i) => (ask.min ?? 1) + i) as n}<button type="button" class="btn" disabled={task.busy} aria-label={`${n} of ${ask.max ?? 5}`} onclick={() => answer(n)}>{n}</button>{/each}</div>
-    <div class="row between small" aria-hidden="true"><span>{ends[0]}</span><span>{ends[1]}</span></div>
+    <Scale hide label={ask.question} low={ends[0]} high={ends[1]} min={ask.min ?? 1} max={ask.max ?? 5} value={null} disabled={task.busy} heat={TONE[ask.field] ?? (ask.kind === 'sore' ? 'orchid' : 'ember')} onpick={answer} />
   {:else}<div class="row" style="align-items:flex-end"><div class="grow"><Num label={ask.question} hide unit={ask.unit ?? ''} value={typed} empty min={ask.min ?? 0} max={ask.max ?? 9999} step={ask.field === 'sleep_hours' ? .5 : 1} placeholder={ask.unit ?? ''} onchange={(n) => typed = n} /></div><button type="button" class="btn solid" disabled={task.busy || typed == null} onclick={() => { if (typed != null) void answer(typed); }}>Save</button></div>{/if}
 </div>

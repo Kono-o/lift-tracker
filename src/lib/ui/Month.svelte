@@ -28,7 +28,7 @@
   const KEY: DayState[] = ['done', 'partly', 'planned', 'missed', 'skipped', 'rest'];
 </script>
 
-<div class="stack" style="gap:10px">
+<div class="stack" data-heat="ember">
   <div class="row">
     <button type="button" class="btn icon box" aria-label="Previous month" onclick={() => move(-1)}><Glyph name="chevronLeft" size={18} /></button>
     <select aria-label="Month" value={month.slice(5)} onchange={(e) => month = month.slice(0, 5) + e.currentTarget.value}>{#each NAMES as name, i}<option value={String(i + 1).padStart(2, '0')}>{name}</option>{/each}</select>
@@ -47,15 +47,15 @@
 </div>
 
 <style>
-  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-  .day { min-height: 42px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; background: rgb(255 255 255 / .03); transition: transform .15s var(--out), background-color .15s; }
+  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; justify-items: center; }
+  .day { position: relative; width: 100%; max-width: 54px; aspect-ratio: 1; max-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 50%; transition: transform .2s var(--out), background-color .2s; } .day:hover { background: rgb(255 255 255 / .06); }
   .day:active { transform: scale(.9); }
   /* Trained days hold their heat, so a month shows its rhythm from across the room. */
-  .day.done { background: #103b63; } .day.partly { background: #0a233a; }
-  .day.done :global(svg) { color: var(--h6); }
-  .today { box-shadow: inset 0 0 0 1.5px var(--soft); }
-  .out { opacity: .28; }
-  .day[aria-pressed='true'] { background: var(--hot); color: #071322; } .day[aria-pressed='true'] :global(svg) { color: #071322; filter: none; }
-  .key { display: flex; flex-wrap: wrap; gap: 3px 12px; }
-  .key li { display: flex; align-items: center; gap: 5px; }
+  .day.done { background: radial-gradient(circle at 50% 110%, var(--h4), var(--h3) 45%, var(--h2)); } .day.partly { background: radial-gradient(circle at 50% 120%, var(--h3), var(--h2) 55%, var(--h1)); }
+  .day.done :global(svg), .day.partly :global(svg) { color: #fff; }
+  .today { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .55); }
+  .out { opacity: .26; }
+  .day[aria-pressed='true'] { background: #fff; color: #000; } .day[aria-pressed='true'] :global(svg) { color: #000; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .key li { display: flex; align-items: center; gap: 6px; }
 </style>

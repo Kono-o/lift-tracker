@@ -11,6 +11,7 @@
   import Num from '$lib/ui/Num.svelte';
   import Pick from '$lib/ui/Pick.svelte';
   import Section from '$lib/ui/Section.svelte';
+  import Scale from '$lib/ui/Scale.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
   import { Task } from '$lib/ui/task.svelte';
   /** How someone slept and feels on a day. Everything is optional, and only what changed is sent. */
@@ -20,7 +21,6 @@
   let a = $state({ sleep_hours: held?.sleep_hours ?? null, sleep_quality: held?.sleep_quality ?? null, energy: held?.energy ?? null, stress: held?.stress ?? null, soreness: held?.soreness ?? null, sore: { ...held?.sore }, pain: { ...held?.pain }, note: held?.note ?? '', tags: [...held?.tags ?? []], bed: held?.bed ?? null, wake: held?.wake ?? null, marks: { ...held?.marks } as Partial<Record<MarkKey, number>> });
   /** Before noon belongs to this day, after it to the evening before. */
   const bedOf = (text: string) => { const m = toMinutes(text); return m == null ? null : m > 720 ? m - 1440 : m; };
-  const scale = (low: string, high: string) => [[1, `1 ${low}`], [2, '2'], [3, '3'], [4, '4'], [5, `5 ${high}`]] as const;
   const again = <T,>(now: T | null, next: T) => now === next ? null : next;
   const planned = $derived(coaching.coach?.dayOn(day) ?? null);
   /** Muscles worked lately come first, because those can be sore. */
@@ -32,14 +32,14 @@
   const merge = (now: Record<string, number>, before: Record<string, number> = {}) => ({ ...Object.fromEntries(Object.keys(before).filter((key) => !(key in now)).map((key) => [key, null])), ...now });
   const save = async () => { if (await task.run(() => coaching.checkIn({ day, sleep_hours: a.sleep_hours, sleep_quality: a.sleep_quality, energy: a.energy, stress: a.stress, soreness: a.soreness, sore: { ...a.sore }, pain: { ...a.pain }, note: a.note.trim() || null, tags: [...a.tags], bed: a.bed, wake: a.wake, marks: merge(a.marks as Record<string, number>, held?.marks as Record<string, number>) }), 'Check-in saved')) onclose(); };
 </script>
-<Sheet title={day === app.REAL_TODAY_STR ? 'How are you today?' : `Check-in, ${dateShort(day)}`} subtitle={planned ? `${dateLong(day)} · ${planned.name} planned` : dateLong(day)} {onclose} busy={task.busy}>
+<Sheet tall title={day === app.REAL_TODAY_STR ? 'How are you today?' : `Check-in, ${dateShort(day)}`} subtitle={planned ? `${dateLong(day)}, ${planned.name} planned` : dateLong(day)} {onclose} busy={task.busy}>
   <Notice text={task.error} />
-  <Pick label="Energy" options={scale('empty', 'full')} value={a.energy ?? undefined} onpick={(n) => a.energy = again(a.energy, n)} />
-  <Pick label="Sleep" options={scale('bad', 'great')} value={a.sleep_quality ?? undefined} onpick={(n) => a.sleep_quality = again(a.sleep_quality, n)} />
+  <Scale label="Energy" low="Empty" high="Full" value={a.energy} onpick={(n) => a.energy = again(a.energy, n)} />
+  <Scale label="Sleep" heat="jade" low="Bad" high="Great" value={a.sleep_quality} onpick={(n) => a.sleep_quality = again(a.sleep_quality, n)} />
   <Num label="Hours slept" value={a.sleep_hours} empty max={24} step={.5} onchange={(n) => a.sleep_hours = n} />
   <details open={a.bed != null || a.wake != null}><summary class="link">Bedtime and waking</summary><div class="grid2" style="padding-top:8px"><Field label="Fell asleep"><input type="time" value={a.bed == null ? '' : toTime((a.bed + 1440) % 1440)} onchange={(e) => a.bed = bedOf(e.currentTarget.value)} /></Field><Field label="Woke up"><input type="time" value={toTime(a.wake)} onchange={(e) => a.wake = toMinutes(e.currentTarget.value)} /></Field></div></details>
-  <Pick label="Stress" options={scale('calm', 'a lot')} value={a.stress ?? undefined} onpick={(n) => a.stress = again(a.stress, n)} />
-  <Pick label="Soreness overall" options={scale('none', 'a lot')} value={a.soreness ?? undefined} onpick={(n) => a.soreness = again(a.soreness, n)} />
+  <Scale label="Stress" heat="iris" low="Calm" high="A lot" value={a.stress} onpick={(n) => a.stress = again(a.stress, n)} />
+  <Scale label="Soreness overall" heat="orchid" low="None" high="A lot" value={a.soreness} onpick={(n) => a.soreness = again(a.soreness, n)} />
   <Section title="Sore muscles" about="Tap to raise from 1 to 5. One more tap clears it."><div class="chips">{#each body as id}<button type="button" class="btn" aria-pressed={!!a.sore[id]} onclick={() => a.sore = cycle(a.sore, String(id))}>{MUSCLES[id].name}{a.sore[id] ? ` ${a.sore[id]}` : ''}</button>{/each}{#if !every}<button type="button" class="link" onclick={() => every = true}>All muscles</button>{/if}</div></Section>
   <Section title="Pain in a joint" about="Not muscle soreness. Lifts that load it are eased."><div class="chips">{#each Object.entries(JOINTS) as [code, name]}<button type="button" class="btn" aria-pressed={!!a.pain[code]} onclick={() => a.pain = cycle(a.pain, code)}>{name}{a.pain[code] ? ` ${a.pain[code]}` : ''}</button>{/each}</div></Section>
   <Section title="Anything unusual?"><div class="chips">{#each Object.entries(TAGS) as [key, name]}<button type="button" class="btn" aria-pressed={a.tags.includes(key)} onclick={() => a.tags = a.tags.includes(key) ? a.tags.filter((t) => t !== key) : [...a.tags, key]}>{name}</button>{/each}</div></Section>

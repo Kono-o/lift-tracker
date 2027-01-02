@@ -222,19 +222,18 @@ test('a long workout title fits in the workout header on a compact phone', async
   expect(label!.x + label!.width).toBeLessThanOrEqual(area!.x + area!.width);
 });
 
-test('weekly strip opens the selected day and has a list alternative', async ({page}) => {
+test('weekly strip shows a day on the first tap and opens it on the second, with the full schedule one link away', async ({page}) => {
   await installBackend(page);
   await signIn(page);
   await go(page,'plan');
   const dial = page.getByRole('group',{name:'Next seven days'});
   await dial.getByRole('button').nth(1).click();
   await expect(dial.getByRole('button').nth(1)).toHaveAttribute('aria-pressed','true');
-  await page.getByRole('button',{name:'List',exact:true}).click();
-  await expect(page.locator('.agenda')).toHaveCount(7);
-  await page.getByRole('button',{name:'Week',exact:true}).click();
   await dial.getByRole('button').nth(1).click();
-  await dial.getByRole('button',{name:/Open day/}).click();
   await expect(page.getByRole('heading',{name:'Tomorrow',exact:true})).toBeVisible();
+  await go(page,'plan');
+  await page.getByRole('link',{name:/Full schedule/}).click();
+  await expect(page.getByRole('heading',{name:'Schedule',exact:true})).toBeVisible();
 });
 
 test('training chart can be scrubbed by week and switched between metrics', async ({page}) => {
@@ -266,12 +265,11 @@ test('mobile history keeps the search when switching to the calendar and back', 
   await expect(search).toBeVisible();
 });
 
-test('the mobile progress menu opens detailed charts', async ({ page }) => {
+test('the progress page leads to every chart', async ({ page }) => {
   await installBackend(page);
   await signIn(page);
   await go(page, 'progress');
-  await page.getByRole('navigation', { name: 'Progress pages' }).getByRole('button', { name: 'More' }).click();
-  await page.getByRole('dialog').getByRole('link', { name: 'Charts', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Progress pages' }).getByRole('link')).toHaveCount(6);
+  await page.getByRole('link', { name: /^All charts Thirty/ }).click();
   await expect(page.getByRole('heading', { name: 'All charts', exact: true })).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

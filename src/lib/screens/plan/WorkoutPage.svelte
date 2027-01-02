@@ -12,6 +12,7 @@
   import { variationOf, type Variation } from '$lib/training/library';
   import { choose, confirm } from '$lib/ui/ask.svelte';
   import Empty from '$lib/ui/Empty.svelte';
+  import Glyph from '$lib/ui/Glyph.svelte';
   import Item from '$lib/ui/Item.svelte';
   import Notice from '$lib/ui/Notice.svelte';
   import Page from '$lib/ui/Page.svelte';
@@ -83,16 +84,16 @@
   }
   const copy = () => task.run(async () => { nav.replace(`plan/routine/${await takeCopy(app, template!.routine_id)}`); }, 'Copied. This one is yours to change.');
 </script>
-{#if !template}<Page title="Workout" parent="plan"><Empty title={app.isSyncing ? 'Loading…' : 'This workout is gone'} text={app.isSyncing ? '' : 'It may have been deleted on another device.'}><a class="btn" href={to('plan')}>Back to Plan</a></Empty></Page>
+{#if !template}<Page title="Workout" parent="plan"><Empty heat="iris" title={app.isSyncing ? 'Loading…' : 'This workout is gone'} text={app.isSyncing ? '' : 'It may have been deleted on another device.'}><a class="btn" href={to('plan')}>Back to Plan</a></Empty></Page>
 {:else if readonly}<Page title={nice(template.name)} sub={`${nice(routine?.name)}, read only`} parent="plan"><Notice text={task.error} /><WorkoutCard {template}><button type="button" class="btn wide" disabled={task.busy} onclick={copy}>{task.busy ? 'Copying…' : 'Copy this routine to change it'}</button></WorkoutCard></Page>
-{:else}<Page title={nice(template.name)} sub={[nice(routine?.name), many(rows.length, 'exercise'), rows.length ? `about ${minutesOf(day)} min` : ''].filter(Boolean).join(' · ')} parent={`plan/routine/${template.routine_id}`}>
-  {#snippet actions()}<button type="button" class="btn" onclick={() => menu = true}>Menu</button>{/snippet}
-  {#if running}<p class="card dash small">This workout is running. Changes here count from the next time. To change today, use Adjust this session.</p>{/if}
+{:else}<Page title={nice(template.name)} sub={[nice(routine?.name), many(rows.length, 'exercise'), rows.length ? `about ${minutesOf(day)} min` : ''].filter(Boolean).join(', ')} parent={`plan/routine/${template.routine_id}`}>
+  {#snippet actions()}<button type="button" class="btn icon box" aria-label="Menu" onclick={() => menu = true}><Glyph name="more" size={20} /></button>{/snippet}
+  {#if running}<p class="small">This workout is running. Changes here count from the next time. To change today, use Adjust this session.</p>{/if}
   <Notice text={task.error} />
   <label class="stack" style="gap:6px"><span class="small b">Name</span><input maxlength="18" autocomplete="off" value={name} oninput={(e) => { name = e.currentTarget.value; dirty = true; }} /></label>
   <ol class="rows">{#each rows as row, i (row.id)}<div id={`row-${row.id}`}><ExerciseRow {row} place={i} count={rows.length} open={openId === row.id} shared={others(row)} ontoggle={() => openId = openId === row.id ? '' : row.id} onchange={(next) => change(rows.map((r) => r.id === row.id ? next : r))} onmove={(by) => move(i, by)} onremove={() => remove(row)} onswap={() => { swapping = row.id; adding = 'quick'; }} onversion={() => { swapping = row.id; label = row.setup_label ?? ''; adding = 'version'; }} /></div>
-    {:else}<Empty title="No exercises yet" text="Add the first one. Two to eight make a good workout." />{/each}</ol>
-  <button type="button" class="btn big wide" disabled={rows.length >= 30} onclick={() => adding = 'quick'}>Add an exercise</button>
+    {:else}<Empty heat="iris" title="No exercises yet" text="Add the first one. Two to eight make a good workout." />{/each}</ol>
+  <button type="button" class="btn big" style="align-self:flex-start" disabled={rows.length >= 30} onclick={() => adding = 'quick'}><Glyph name="plus" size={18} />Add an exercise</button>
   {#if hit.length}<p class="small">Trains mostly: {muscles(hit).toLowerCase()}.</p>{/if}
   {#if dirty}<div class="save row even"><button type="button" class="btn" disabled={task.busy} onclick={undo}>Discard</button><button type="button" class="btn solid" disabled={task.busy} onclick={save}>{task.busy ? 'Saving…' : 'Save workout'}</button></div>{/if}
 </Page>
@@ -100,9 +101,9 @@
   {#if adding === 'quick'}<button type="button" class="btn wide" onclick={() => adding = 'all'}>Browse all with filters</button><Picker exclude={rows.map((r) => r.id)} like={swapping ? rows.find((r) => r.id === swapping) as Exercise : null} onpick={pick}>{#snippet extra(text)}<button type="button" class="btn wide" onclick={() => put(ownRow(text))}>Create “{text}”</button>{/snippet}</Picker>
   {:else if changing}<Catalog start={variationOf(changing)} labels bind:label>{#snippet foot(v)}{@const same = v.key === variationOf(changing)?.key && label.trim() === (changing.setup_label ?? '')}<button type="button" class="btn solid big wide" disabled={same} onclick={() => version(v)}>{same ? 'Current version' : 'Use this version'}</button>{/snippet}</Catalog>
   {:else}<Catalog planned={new Set(rows.flatMap((r) => r.catalog_key ?? []))} labels bind:label>{#snippet foot(v)}<button type="button" class="btn solid big wide" onclick={() => pick(v)}>{swapping ? 'Use this one' : 'Add to workout'}</button>{/snippet}{#snippet none(text)}<button type="button" class="btn wide" onclick={() => put(ownRow(text))}>Create “{text}”</button>{/snippet}</Catalog>{/if}</Sheet>{/if}
-{#if menu}<Sheet title={nice(template.name)} onclose={() => menu = false}><ul class="list"><Item title="Duplicate" sub="A copy in the same routine" onclick={duplicate} /><Item title="Delete" onclick={drop} /></ul></Sheet>{/if}
+{#if menu}<Sheet title={nice(template.name)} onclose={() => menu = false}><ul class="list"><Item icon="copy" title="Duplicate" sub="A copy in the same routine" onclick={duplicate} /><Item icon="trash" title="Delete" onclick={drop} /></ul></Sheet>{/if}
 {/if}
 <style>
-  .rows { display: grid; gap: 10px; }
-  .save { position: sticky; bottom: calc(var(--foot, 0px) + 8px); background: var(--bg); border: var(--line); padding: 8px; z-index: 2; }
+  .rows > div + div { border-top: var(--line); }
+  .save { position: sticky; bottom: calc(var(--foot, 0px) + 12px); z-index: 4; padding: 8px; border-radius: 99px; background: #1b1b1e; box-shadow: 0 16px 60px #000; animation: up .4s var(--spring); } @keyframes up { from { transform: translateY(30px); opacity: 0; } } .save .btn { min-height: 50px; } .save .btn:not(.solid) { background: none; }
 </style>

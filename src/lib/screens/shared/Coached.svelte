@@ -6,9 +6,10 @@
   import { useApp } from '$lib/app/app.svelte';
   import { SMART_SCHEMA } from '$lib/db';
   import Empty from '$lib/ui/Empty.svelte';
+  import type { Family } from '$lib/ui/heat';
   import Notice from '$lib/ui/Notice.svelte';
   /** Draws its content once the coach has read the log, and says why it cannot when it cannot. */
-  let { children, needs = 0, text = 'Finish a workout and this page fills up.' }: { children: Snippet<[Coach]>; /** Finished workouts it takes before the page says anything. */ needs?: number; text?: string } = $props();
+  let { children, needs = 0, heat = 'silver', text = 'Finish a workout and this page fills up.' }: { heat?: Family; children: Snippet<[Coach]>; /** Finished workouts it takes before the page says anything. */ needs?: number; text?: string } = $props();
   const app = useApp(), coach = $derived(coaching.ready ? coaching.coach : null);
   // Version 0 is a server from before versions, or one that has not answered yet.
   const old = $derived(app.schemaVersion < SMART_SCHEMA && (app.schemaVersion > 0 || (app.connectionOk === true && !app.isSyncing)));
@@ -16,8 +17,8 @@
 {#if coach && coach.facts.logs.filter((log) => log.workout_status === 0).length >= needs}
   {#if training.stale}<Notice text="This may be missing your newest workouts." retry={() => void training.sync(true)} />{/if}
   {@render children(coach)}
-{:else if coach}<Empty title="Nothing here yet" {text}><a class="btn" href="#/today">Go to today</a></Empty>
-{:else if app.offlineMode || app.connectionOk === false}<Empty title="Not on this device yet" text="Connect once and this page works offline from then on."><button type="button" class="btn" onclick={() => void app.refresh()}>Try again</button></Empty>
-{:else if old}<Empty title="The server needs an update" text="Statistics and coaching switch on once its database is up to date." />
-{:else if coaching.failed}<Empty title="This could not be loaded" text="The server did not answer as expected."><button type="button" class="btn" onclick={() => { void training.sync(true); void coaching.sync(true); }}>Try again</button></Empty>
+{:else if coach}<Empty {heat} title="Nothing here yet" {text}><a class="btn" href="#/today">Go to today</a></Empty>
+{:else if app.offlineMode || app.connectionOk === false}<Empty {heat} title="Not on this device yet" text="Connect once and this page works offline from then on."><button type="button" class="btn" onclick={() => void app.refresh()}>Try again</button></Empty>
+{:else if old}<Empty {heat} title="The server needs an update" text="Statistics and coaching switch on once its database is up to date." />
+{:else if coaching.failed}<Empty {heat} title="This could not be loaded" text="The server did not answer as expected."><button type="button" class="btn" onclick={() => { void training.sync(true); void coaching.sync(true); }}>Try again</button></Empty>
 {:else}<p role="status">Reading your history…</p>{/if}

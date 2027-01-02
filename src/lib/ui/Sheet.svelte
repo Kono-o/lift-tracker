@@ -3,12 +3,13 @@
   import { onMount } from 'svelte';
   import Glyph from '$lib/ui/Glyph.svelte';
   import { haptic } from '$lib/haptics';
-  import { calm } from './heat';
+  import { calm, type Family } from './heat';
   /** Everything that opens over a page: full height from the bottom on phones, centred on desktop. Escape, Android back and a tap outside close it. */
-  let { title, subtitle = '', onclose, onback, busy = false, wide = false, tall = false, footer, children }: {
-    title: string; subtitle?: string; onclose: () => void; onback?: () => void; busy?: boolean; wide?: boolean; tall?: boolean; footer?: Snippet; children: Snippet;
+  let { title, subtitle = '', onclose, onback, busy = false, wide = false, tall = false, small = false, heat, footer, children }: {
+    title: string; subtitle?: string; onclose: () => void; onback?: () => void; busy?: boolean; wide?: boolean; tall?: boolean; /** A short question. */ small?: boolean; /** What it is about. */ heat?: Family; footer?: Snippet; children: Snippet;
   } = $props();
-  let dialog: HTMLDialogElement, going = false;
+  /** Selecting text and letting go outside is not a request to close. */
+  let dialog: HTMLDialogElement, going = false, pressed = false;
   const phone = () => matchMedia('(max-width: 899px)').matches;
   /** Slides away first, then tells whoever opened it. */
   function exit(then: () => void) {
@@ -31,7 +32,7 @@
     const up = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       id = -1;
-      if (e.type === 'pointerup' && (by > 130 || (speed > .6 && by > 24))) { haptic('impact'); close(); setTimeout(() => { if (dialog?.isConnected) dialog.style.transform = ''; }, 280); }
+      if (e.type === 'pointerup' && (by > 120 || (speed > .5 && by > 24))) { haptic('impact'); close(); setTimeout(() => { if (dialog?.isConnected) dialog.style.transform = ''; }, 280); }
       else { dialog.style.transition = 'transform .35s var(--spring)'; dialog.style.transform = ''; }
     };
     head.addEventListener('pointerdown', down); head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
@@ -44,7 +45,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
-<dialog bind:this={dialog} data-sheet aria-label={title} class:wide class:tall oncancel={(e) => { if (e.target !== dialog) return; e.preventDefault(); leave(); }} onclick={(e) => { if (e.target === dialog && !busy) close(); }}>
+<dialog bind:this={dialog} data-sheet aria-label={title} class:wide class:tall class:small data-heat={heat} oncancel={(e) => { if (e.target !== dialog) return; e.preventDefault(); leave(); }} onpointerdown={(e) => pressed = e.target === dialog} onclick={(e) => { if (pressed && e.target === dialog && !busy) close(); }}>
   <div class="sheet">
     <header {@attach pull}>
       {#if onback}<button type="button" class="btn icon" aria-label="Back" disabled={busy} onclick={onback}><Glyph name="arrowLeft" size={20} /></button>{/if}
@@ -57,28 +58,29 @@
 </dialog>
 
 <style>
-  dialog { position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 100%; max-height: calc(100dvh - var(--safe-t) - 20px); border: 0; border-radius: 28px 28px 0 0; background: linear-gradient(180deg, #1a1a1d, #0c0c0e 180px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 -30px 80px 10px #000; color: var(--fg); overflow: hidden; }
-  dialog[open] { display: flex; animation: rise .42s var(--out); }
+  dialog { position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 100%; max-height: calc(100dvh - var(--safe-t) - 20px); border: 0; border-radius: 34px 34px 0 0; background: #131315; color: var(--fg); overflow: hidden; }
+  dialog[open] { display: flex; animation: rise .46s var(--out); }
   dialog.tall { height: calc(100dvh - var(--safe-t) - 20px); }
-  dialog::backdrop { background: rgb(0 0 0 / .66); backdrop-filter: blur(3px); animation: dim .25s; }
+  dialog::backdrop { background: rgb(0 0 0 / .72); animation: dim .3s; }
   dialog:global([data-leaving])::backdrop { opacity: 0; transition: opacity .17s; }
   .sheet { flex: 1; min-width: 0; display: flex; flex-direction: column; max-height: 100%; }
-  header { position: relative; display: flex; align-items: center; gap: 8px; padding: 18px 14px 10px 18px; touch-action: none; }
-  header::before { content: ''; position: absolute; left: 50%; top: 7px; width: 38px; height: 4px; margin-left: -19px; border-radius: 9px; background: rgb(255 255 255 / .2); }
-  header h2 { font-size: 1.3rem; }
-  header:has(.btn:first-child + .grow) { padding-left: 8px; }
-  header .btn { width: 34px; min-width: 34px; min-height: 34px; } header .btn::after { inset: -6px; }
-  .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 14px calc(16px + var(--safe-b)); scrollbar-width: none; }
-  .sheet:has(footer) .body { padding-bottom: 14px; }
-  footer { padding: 10px 14px calc(12px + var(--safe-b)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06); }
-  @keyframes rise { from { transform: translateY(60%); opacity: .4; } }
+  header { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 26px 16px 12px 22px; touch-action: none; }
+  header::before { content: ''; position: absolute; left: 50%; top: 9px; width: 40px; height: 4px; margin-left: -20px; border-radius: 9px; background: rgb(255 255 255 / .22); }
+  header h2 { font-size: 1.5rem; font-weight: 500; letter-spacing: -.03em; line-height: 1.15; padding-top: 2px; }
+  header p { margin-top: 4px; }
+  header:has(.btn:first-child + .grow) { padding-left: 12px; }
+  header .btn { flex: none; width: 36px; min-width: 36px; min-height: 36px; } header .btn::after { inset: -6px; }
+  .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 22px calc(24px + var(--safe-b)); scrollbar-width: none; gap: 20px; } .body > :global(*) { flex-shrink: 0; }
+  .sheet:has(> footer) .body { padding-bottom: 18px; }
+  footer { padding: 12px 16px calc(16px + var(--safe-b)); background: #131315; border-top: var(--line); } footer :global(.btn) { min-height: 50px; }
+  @keyframes rise { from { transform: translateY(100%); } }
   @keyframes dim { from { opacity: 0; } }
-  @keyframes open { from { opacity: 0; transform: scale(.965) translateY(8px); } }
+  @keyframes open { from { opacity: 0; transform: scale(.97) translateY(10px); } }
   @media (min-width: 900px) {
-    dialog { inset: 0; margin: auto; width: 500px; height: fit-content; max-height: min(88dvh, 860px); border-radius: 26px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 0 1px rgb(255 255 255 / .05), 0 40px 120px #000; }
-    dialog[open] { animation: open .26s var(--out); }
-    dialog.wide { width: 800px; }
-    dialog.tall { height: min(88dvh, 860px); }
-    header { touch-action: auto; } header::before { display: none; }
+    dialog { inset: 0; margin: auto; width: 520px; height: fit-content; max-height: min(88dvh, 860px); border-radius: 32px; box-shadow: 0 40px 140px #000; }
+    dialog[open] { animation: open .3s var(--out); }
+    dialog.small { width: 420px; } dialog.wide { width: 820px; } dialog.tall { height: min(88dvh, 860px); }
+    header { touch-action: auto; padding: 26px 24px 12px 30px; } header::before { display: none; }
+    .body { padding-inline: 30px; } footer { padding: 16px 24px 22px; }
   }
 </style>

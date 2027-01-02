@@ -25,27 +25,29 @@
   const bump = (by: number) => onchange(value == null ? stops?.[0] ?? tidy(Math.max(min, by > 0 ? step : 0)) : hop(value, by));
   const pull = scrub({ gap: 12, enabled: () => !disabled && document.activeElement !== field, start: () => { base = value ?? Math.max(min, Number(placeholder) || 0); pulled = base; }, move: (steps) => { pulled = hop(base, Math.round(steps)); }, end: (ok) => { const to = pulled; pulled = null; if (ok && to != null && to !== value) onchange(to); } });
 </script>
-<div class="stack" style="gap:5px">
-  {#if !hide}<label class="small b" for={id}>{label}{unit ? ` (${unit})` : ''}</label>{/if}
+<div class="stack tight" class:dial>
+  {#if !hide}<label for={id}>{label}{unit ? ` (${unit})` : ''}</label>{/if}
   <div class="num-field" class:off={disabled}>
     <button type="button" aria-label={`Less: ${label}`} disabled={disabled || (value != null && value <= min)} onclick={() => bump(-1)}><Glyph name="minus" size={16} /></button>
     <span class="hold" {@attach pull}><input {id} bind:this={field} class="center num" size="1" inputmode={whole ? 'numeric' : 'decimal'} autocomplete="off" aria-label={hide ? `${label}${unit ? ' in ' + unit : ''}` : undefined} {placeholder} {disabled} value={shown ?? ''}
       onmousedown={(e) => { if (document.activeElement !== e.currentTarget) e.preventDefault(); }} onclick={(e) => { if (document.activeElement !== e.currentTarget) e.currentTarget.focus(); }}
-      onfocus={(e) => e.currentTarget.select()} onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onblur={(e) => typed(e.currentTarget)} />{#if hide && dial}<small aria-hidden="true">{unit}</small>{/if}<i aria-hidden="true" style:background-position-x={`calc(50% - ${(((shown ?? 0) / step) % 10) * 8}px)`}></i></span>
+      onfocus={(e) => e.currentTarget.select()} onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onblur={(e) => typed(e.currentTarget)} />{#if hide && dial}<small aria-hidden="true">{unit}</small>{/if}</span>
     <button type="button" aria-label={`More: ${label}`} disabled={disabled || (value != null && value >= max)} onclick={() => bump(1)}><Glyph name="plus" size={16} /></button>
   </div>
   {#if dial}<Dial {label} {stops} {min} {max} {step} {major} {unit} {disabled} value={value ?? Math.max(min, Number(placeholder) || 0)} onchange={(n) => onchange(tidy(n))} />{/if}
 </div>
 <style>
-  .num-field { display: flex; border-radius: 14px; background: var(--well); box-shadow: var(--sink); height: 44px; padding: 3px; }
-  button { flex: none; width: 42px; border-radius: 11px; display: grid; place-items: center; background: var(--control); transition: transform .15s var(--out); }
-  button:active:not(:disabled) { transform: scale(.9); }
+  label { font-weight: 520; }
+  .num-field { display: flex; align-items: center; border-radius: 99px; background: var(--well); box-shadow: var(--sink); height: 50px; padding: 4px; transition: box-shadow .2s; }
+  button { position: relative; flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #29292d; transition: transform .2s var(--out), background-color .2s; } button::after { content: ''; position: absolute; inset: -4px; }
+  button:active:not(:disabled) { transform: scale(.9); background: #3a3a3f; }
   button:disabled { opacity: .3; }
-  .hold { position: relative; flex: 1; min-width: 0; display: flex; cursor: ew-resize; }
-  .hold input { background: none !important; box-shadow: none !important; min-height: 0 !important; height: 100%; padding: 0 2px 3px !important; font-weight: 560; font-size: 1.08rem; cursor: inherit; }
-  small { position: absolute; left: calc(50% + 34px); top: 50%; translate: 0 -40%; font-size: .9rem; color: var(--soft); pointer-events: none; }
+  .hold { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; cursor: ew-resize; }
+  .hold input { background: none !important; box-shadow: none !important; min-height: 0 !important; height: 100%; padding: 0 2px !important; font-weight: 540; font-size: 1.16rem; cursor: inherit; }
   .hold input:focus { cursor: text; }
-  .hold i { position: absolute; inset: auto 12% 1px; height: 4px; opacity: .3; pointer-events: none; background: repeating-linear-gradient(90deg, var(--fg) 0 1px, transparent 1px 8px); mask: linear-gradient(90deg, transparent, #000 40% 60%, transparent); transition: background-position .18s var(--out), opacity .2s; }
-  .hold:global([data-scrubbing]) i { opacity: 1; background-image: repeating-linear-gradient(90deg, var(--h4) 0 1.5px, transparent 1.5px 8px); }
-  .num-field:focus-within { box-shadow: var(--sink), 0 0 0 1.5px var(--h4); }
+  .hold:global([data-scrubbing]) { transform: scale(1.06); }
+  .num-field:focus-within { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .8); }
+  /* With a dial under it, the number is what the page is about. */
+  .dial .num-field { background: none; box-shadow: none; height: 76px; } .dial .hold input { font-size: 4rem; font-weight: 400; letter-spacing: -.06em; line-height: 1; field-sizing: content; width: auto; min-width: 1.2em; max-width: 100%; flex: none; }
+  .dial button { width: 50px; height: 50px; } .dial small { font-size: 1.05rem; color: var(--soft); align-self: flex-end; padding: 0 0 15px 4px; pointer-events: none; }
 </style>

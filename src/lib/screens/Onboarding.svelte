@@ -11,6 +11,8 @@
   import { db } from '$lib/db';
   import { fromDisplayHeight, fromDisplayMass, massUnit, toDisplayHeight, toDisplayMass } from '$lib/units';
   import type { Sex } from '$lib/bodyComp';
+  import DotNum from '$lib/ui/DotNum.svelte';
+  import Glow from '$lib/ui/Glow.svelte';
   import Notice from '$lib/ui/Notice.svelte';
   import Num from '$lib/ui/Num.svelte';
   import Options from '$lib/ui/Options.svelte';
@@ -81,11 +83,12 @@
   const canGo = $derived(a.step !== 2 || a.weekdays.length > 0);
 </script>
 <svelte:head><title>Set up · Lift Tracker</title></svelte:head>
-<main class="stack loose">
-  <header class="stack tight">
-    <div class="row between"><span class="small">Step {a.step + 1} of {STEPS.length}</span><button type="button" class="link small" disabled={task.busy} onclick={() => finish('today')}>Skip setup</button></div>
-    <div class="steps" aria-hidden="true">{#each STEPS as _, i}<i class:on={i <= a.step}></i>{/each}</div>
-  </header>
+<main>
+  <aside class="field"><Glow family="iris" peaks={STEPS.map((_, i) => i <= a.step ? .55 + (i % 3) * .2 : .2)} warm={.22 + .78 * a.step / (STEPS.length - 1)} name="setup" />
+    <div class="row between"><DotNum text={`${a.step + 1}/${STEPS.length}`} size={26} label={`Step ${a.step + 1} of ${STEPS.length}`} /><button type="button" class="btn glass" disabled={task.busy} onclick={() => finish('today')}>Skip setup</button></div>
+    <ol class="desk-only">{#each STEPS as name, i}<li class:on={i === a.step} class:past={i < a.step}>{name}</li>{/each}</ol>
+    <div class="steps" aria-hidden="true">{#each STEPS as _, i}<i class:on={i <= a.step}></i>{/each}</div></aside>
+  {#key a.step}<section class="stack loose">
 
   {#if a.step === 0}
     <h1 bind:this={heading} tabindex="-1">What are you training for?</h1>
@@ -126,7 +129,7 @@
     <label class="stack" style="gap:6px"><span class="small b">Start time</span><input type="time" bind:value={a.time} /></label>
     <div class="list"><Switch label="Remind me on training days" help="At this time, on the days you picked. Only in the Android app." on={a.remind} onchange={(on) => a.remind = on} /></div>
   {/if}
-  <Notice text={task.error} />
+  <Notice text={task.error} /></section>{/key}
   <footer class="row">
     {#if a.step > 0}<button type="button" class="btn big" disabled={task.busy} onclick={() => go(a.step - 1)}>Back</button>{/if}
     {#if a.step < 5}<button type="button" class="btn solid big grow" disabled={!canGo || task.busy} onclick={next}>{task.busy ? 'Saving…' : 'Next'}</button>
@@ -135,11 +138,16 @@
   </footer>
 </main>
 <style>
-  main { max-width: 640px; margin: 0 auto; min-height: 100dvh; padding: calc(var(--safe-t) + 16px) 20px calc(var(--safe-b) + 100px); }
+  main { max-width: 640px; margin: 0 auto; min-height: 100dvh; padding: calc(var(--safe-t) + 10px) 12px calc(var(--safe-b) + 110px); display: flex; flex-direction: column; gap: 30px; }
+  aside { min-height: 148px; padding: 18px 18px 20px 22px; display: flex; flex-direction: column; justify-content: space-between; } .glass { background: rgb(0 0 0 / .45); backdrop-filter: blur(14px); }
+  section { padding: 0 8px; animation: step .5s var(--out); } @keyframes step { from { opacity: 0; transform: translateX(22px); } }
   h1:focus { outline: none; }
-  .steps { display: flex; gap: 4px; } .steps i { flex: 1; height: 6px; border: var(--line); } .steps i.on { background: var(--fg); }
-  .days { display: grid; grid-template-columns: repeat(7, 1fr); } .days .btn { padding: 0; min-width: 0; } .days .btn + .btn { border-left: 0; }
-  footer { position: fixed; inset: auto 0 0; background: var(--bg); border-top: var(--line); padding: 12px 20px calc(var(--safe-b) + 12px); justify-content: center; }
-  footer .grow { max-width: 560px; }
-  summary { cursor: pointer; }
+  .steps { display: flex; gap: 5px; } .steps i { flex: 1; height: 4px; border-radius: 9px; background: rgb(255 255 255 / .28); transition: background-color .4s; } .steps .on { background: #fff; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; } .days .btn { padding: 0; min-width: 0; min-height: 54px; border-radius: 17px; }
+  footer { position: fixed; z-index: 5; inset: auto 0 0; background: linear-gradient(transparent, #000 34%); padding: 34px 20px calc(var(--safe-b) + 16px); justify-content: center; } footer .grow { max-width: 480px; }
+  @media (min-width: 900px) {
+    main { max-width: none; display: grid; grid-template-columns: 380px minmax(0, 620px); justify-content: start; gap: 0 clamp(40px, 8vw, 130px); padding: 16px 16px 130px; align-items: start; }
+    aside { position: sticky; top: 16px; height: calc(100dvh - 32px); padding: 30px; border-radius: 44px; } aside ol { margin-top: auto; margin-bottom: 26px; display: grid; gap: 6px; font-size: 1.5rem; letter-spacing: -.03em; line-height: 1.25; } aside li { color: rgb(255 255 255 / .5); transition: color .3s; } aside .past { color: rgb(255 255 255 / .8); } aside .on { color: #fff; font-weight: 560; }
+    section { padding: 9vh 0 40px; } footer { left: calc(396px + clamp(40px, 8vw, 130px)); right: auto; width: min(620px, calc(100vw - 480px)); padding-inline: 0; justify-content: flex-start; }
+  }
 </style>

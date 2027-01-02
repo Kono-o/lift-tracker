@@ -66,10 +66,10 @@
     <Section title="Machines" about="Open a machine or cable exercise and set its stack under Loading.">{#if Object.keys(place.stacks).length}{#each Object.entries(place.stacks) as [key, list] (key)}<Field label={`${names.get(key) ?? 'Exercise'} (${place.unit})`}><input autocomplete="off" value={showSteps(list)} onchange={(e) => read(e.currentTarget.value, (next) => { const { [key]: _, ...others } = place!.stacks; put({ stacks: next.length > 1 ? { ...others, [key]: next } : others }); })} /></Field>{/each}{/if}</Section>
   </div>
   <div class="stack loose"><Section title="Equipment" about="Suggestions and substitutes use only this."><GymEditor gym={place.kit} onchange={(list) => put({ kit: list })} /></Section>
-    <button type="button" class="btn wide" onclick={drop}>Delete this gym</button></div></div>
+    <button type="button" class="btn danger" style="align-self:flex-start" onclick={drop}>Delete this gym</button></div></div>
 </Page>{/if}
 <style>
-  .plates { display:grid; } .plates li { display:flex; align-items:center; min-height:46px; border-top:var(--line); } .plates li:first-child { border:0; }
-  .plates li > :first-child { flex:1; font-size:1.1rem; } .plates [role=status] { width:34px; text-align:center; font-size:1.1rem; }
-  .plates button { width:46px; height:44px; text-align:center; font-size:1.3rem; color:var(--h5); } .plates button:disabled { opacity:.25; } .none { color:var(--soft); }
+  .plates { display: grid; } .plates li { display: flex; align-items: center; min-height: 52px; border-top: var(--line); } .plates li:first-child { border: 0; }
+  .plates li > :first-child { flex: 1; font-size: 1.15rem; } .plates [role=status] { width: 40px; text-align: center; font-size: 1.15rem; font-weight: 540; }
+  .plates button { width: 44px; height: 44px; border-radius: 50%; background: var(--control); text-align: center; font-size: 1.3rem; transition: transform .2s var(--out); } .plates button:active { transform: scale(.9); } .plates button:disabled { opacity: .3; } .none > span { color: var(--faint); }
 </style>

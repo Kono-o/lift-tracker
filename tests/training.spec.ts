@@ -146,7 +146,7 @@ test('compact signup, starter program and timed set', async ({browser}) => {
   await expect(page.getByRole('button',{name:'Save time'})).toBeVisible();
   await page.getByRole('button',{name:'Pause'}).tap();
   await page.getByRole('button',{name:'Resume'}).tap();
-  await expect(page.getByRole('timer')).toHaveText(/0:0[1-9]/);
+  await expect(page.getByRole('timer')).toHaveAttribute('aria-label', /0:0[1-9]/);
   await page.getByRole('button',{name:'Save time'}).tap();
   await expect(page.locator('.set-bubble--logged')).toHaveCount(1);
   expect(errors).toEqual([]);
@@ -305,7 +305,7 @@ test('live workout controls reject duplicate taps, skip rest and recover a faile
   await page.getByRole('button',{name:/^Sync/}).click();
   await page.getByRole('button',{name:'Sync now'}).click();
   await expect.poll(()=>submissions.length).toBe(2);
-  await expect(page.getByText('Nothing is waiting.')).toBeVisible();
+  await expect(page.getByText('Everything on this device is also in your account.')).toBeVisible();
   expect(Object.values(submissions[0])).toEqual([8,8]);
   expect(submissions[1]).toEqual(submissions[0]);
   await expect.poll(notice).toEqual({start:0});

@@ -20,6 +20,7 @@
   import Pick from '$lib/ui/Pick.svelte';
   import Section from '$lib/ui/Section.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
+  import Tabs from '$lib/ui/Tabs.svelte';
   import Backup from '../shared/Backup.svelte';
   import ExerciseInfo from '../shared/ExerciseInfo.svelte';
   import Picker from '../shared/Picker.svelte';
@@ -40,7 +41,7 @@
   const order = $derived(Array.from({ length: total }, (_, i) => i).sort((a, b) => Number(detail.sets[setKey(exercise.id, b)]?.type === 'warmup') - Number(detail.sets[setKey(exercise.id, a)]?.type === 'warmup') || a - b));
   const parse = (value: string) => { const n = Number(value.trim().replace(',', '.')); return value.trim() && Number.isFinite(n) && n >= 0 ? n : null; };
   const patch = (index: number, change: Parameters<typeof app.patchLiveSet>[2]) => app.patchLiveSet(exercise, index, change);
-  const describe = (set: { kg: number; reps: number | null; seconds: number | null; distance?: number }) => set.seconds ? [set.kg ? show(set.kg) : '', set.distance ? far(set.distance) : '', timer(set.seconds)].filter(Boolean).join(' · ') : set.kg ? `${show(set.kg)} × ${set.reps}` : `${set.reps} reps`;
+  const describe = (set: { kg: number; reps: number | null; seconds: number | null; distance?: number }) => set.seconds ? [set.kg ? show(set.kg) : '', set.distance ? far(set.distance) : '', timer(set.seconds)].filter(Boolean).join(' × ') : set.kg ? `${show(set.kg)} × ${set.reps}` : `${set.reps} reps`;
   function setWeight(index: number, input: HTMLInputElement) {
     const value = parse(input.value);
     if (value == null) { if (!input.value.trim()) patch(index, { weight: null }); } else patch(index, { weight: Math.min(500, fromDisplayLoad(value, units)) });
@@ -73,11 +74,11 @@
   const close = () => { app.openLift = null; };
   const untouched = $derived(!Object.keys(app.trackedReps).some((key) => key.startsWith(exercise.id)));
 </script>
-<Sheet title={nice(exercise.name)} subtitle={[exercise.setup_label, musclesFor(exercise).primary.map(muscleName).join(', ')].filter(Boolean).join(' · ')} onclose={close} busy={app.sheetBusy} tall>
-  <div class="scroll-x"><div class="join" role="tablist">{#each tabs as name}<button type="button" role="tab" class="btn" aria-selected={tab === name} onclick={() => tab = name}>{name}</button>{/each}</div></div>
+<Sheet title={nice(exercise.name)} subtitle={[exercise.setup_label, musclesFor(exercise).primary.map(muscleName).join(', ')].filter(Boolean).join(', ')} onclose={close} busy={app.sheetBusy} tall>
+  <Tabs names={tabs} value={tab} onpick={(name) => tab = name} />
   <Notice text={app.sheetError} />
   {#if tab === 'Sets'}
-    <div class="card"><h3>{advice.title}</h3><p class="small">{advice.why}</p>
+    <div class="advice"><h3>{advice.title}</h3><p class="small">{advice.why}</p>
       {#if advice.kg != null && advice.kg !== exercise.current_weight && untouched}<button type="button" class="btn" onclick={() => app.setWorkingWeight(exercise.id, advice.kg!)}>Use {show(advice.kg)}</button>{/if}</div>
     {#if last}<p class="small"><b>Last time, {dateShort(last.date)}.</b> {describeSets(last, show, timer, far)}{last.note ? ` “${last.note}”` : ''}</p>{/if}
     <table class="sets"><thead><tr><th>Set</th>{#if has.loads}<th>{units}</th>{/if}{#if has.covers}<th>{distanceUnit(units, has.long)}</th>{/if}<th>{timed ? 'Seconds' : 'Reps'}</th>{#if app.detailed && !timed}<th>Left</th>{/if}{#if total > exercise.target_sets}<th><span class="sr">Remove</span></th>{/if}</tr></thead>
@@ -138,8 +139,10 @@
   {/if}
 </Sheet>
 <style>
-  .sets td { padding: 4px 6px 4px 0; vertical-align: top; } .sets td:first-child { width: 112px; } .sets :is(input, select) { padding-inline: 8px; } .sets select { padding-right: 24px; } .sets .tag { margin-top: 4px; }
-  .plates { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; } .plates span { min-width: 44px; border: var(--line); display: grid; place-items: center; font-weight: 700; }
-  .reps { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
-  .top { align-items: flex-start; } summary { cursor: pointer; }
+  .advice { display: flex; flex-direction: column; gap: 4px; } .advice .btn { align-self: flex-start; margin-top: 8px; }
+  .sets :global(tr > *) { border: 0 !important; } .sets td { padding: 4px 8px 4px 0; vertical-align: top; } .sets td:first-child { width: 116px; line-height: 48px; } .sets td:last-child { padding-right: 0; } .sets :is(input, select) { padding-inline: 12px; line-height: 1.4; font-weight: 520; } .sets input { text-align: center; } .sets select { padding-right: 28px; background-position: calc(100% - 7px) 50%; } .sets .tag { line-height: 1.4; margin-top: 4px; }
+  /* Plates as they sit on the bar: bigger ones taller, all on one sleeve. */
+  .plates { position: relative; display: flex; align-items: center; gap: 4px; min-height: 96px; padding: 0 26px 0 18px; align-self: flex-start; } .plates::before { content: ''; position: absolute; inset: calc(50% - 5px) 0; border-radius: 3px; background: #5d5d66; } .plates span { position: relative; min-width: 40px; border-radius: 10px; display: grid; place-items: center; font-weight: 600; background: #f4f4f6; color: #000; }
+  .reps { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+  .top { align-items: flex-start; }
 </style>

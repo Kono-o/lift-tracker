@@ -25,9 +25,6 @@
     <Field label="Today is"><select {disabled} value={String(now)} onchange={(e) => start(Number(e.currentTarget.value))}>{#each value.slots as slot, i}<option value={String(i)}>Day {i + 1}: {nice(templates.find((t) => t.id === slot)?.name) || 'Rest'}</option>{/each}</select></Field>{/if}
 </div>
 <style>
-  .day { width:64px; line-height:1.3; }
-  .current .day, .current .small { color:var(--h5); }
-  .item { padding:5px 12px; }
-  select { background:transparent; box-shadow:none; text-align:right; font-weight:530; }
-  .rest { color:var(--soft); font-weight:420; }
+  .day { width: 72px; line-height: 1.3; color: var(--soft); } .current .day { color: #fff; }
+  .item { padding: 4px 0; } select { background-color: transparent; box-shadow: none; text-align: right; text-align-last: right; font-weight: 540; } .rest { color: var(--faint); font-weight: 420; }
 </style>

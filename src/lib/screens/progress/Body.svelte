@@ -12,6 +12,7 @@
   import Empty from '$lib/ui/Empty.svelte';
   import Item from '$lib/ui/Item.svelte';
   import Notice from '$lib/ui/Notice.svelte';
+  import Hero from '$lib/ui/Hero.svelte';
   import Page from '$lib/ui/Page.svelte';
   import Pick from '$lib/ui/Pick.svelte';
   import Section from '$lib/ui/Section.svelte';
@@ -28,30 +29,32 @@
   const chart = $derived({ title: nice(metricByKey(active).label), kind: 'line' as const, unit: '', x: 'date' as const, series: [{ key: active, label: goal && active === 'weight_kg' ? 'Weight' : '', unit: '', band: null, points: [...new Map(points.map((p) => [toDateStr(new Date(p.at)), p.value]))].map(([x, y]) => ({ x, y })) }, ...(goal && active === 'weight_kg' && points.length > 1 ? [{ key: 'goal', label: 'Goal', unit: '', band: null, points: [points[0], points[points.length - 1]].map((p) => ({ x: toDateStr(new Date(p.at)), y: goal.kg })) }] : [])] });
   const coach = $derived(coaching.ready ? coaching.coach : null), body = $derived(coach?.body ?? null), trend = $derived(coach ? drawChart(coach, 'weight', {}) : null), sites = $derived(coach ? drawChart(coach, 'body', {}) : null);
   const incomplete = $derived(!profile.sex || !profile.date_of_birth || !profile.height_cm);
+  /** The last weigh-ins as the shape of the field. */
+  const recent = $derived.by(() => { const w = rows.slice(0, 8).map((r) => r.reading.weight_kg).reverse(), low = Math.min(...w), high = Math.max(...w); return w.map((n) => high > low ? .3 + .6 * (n - low) / (high - low) : .6); });
   const TIER = { ...TIER_LABEL, mixed: 'Mixed' };
   async function erase(row: DerivedReading) { if (await confirm({ title: 'Delete this weigh-in?', body: `${formatBodyMass(row.reading.weight_kg, units)}, ${formatMeasuredAt(row.reading.measured_at)}`, yes: 'Delete', no: 'Keep it' }) && await task.run(() => app.removeBodyReading(row.reading), 'Deleted')) open = null; }
 </script>
 <Page title="Body" parent="progress">
   {#snippet actions()}<button type="button" class="btn solid" onclick={() => sheets.open({ kind: 'weigh' })}>Weigh in</button>{/snippet}
   <Notice text={app.bodySaveError} />
-  {#if !latest}<Empty title="No weigh-ins yet" text="Use a Bluetooth scale or type in a number. Weight also sharpens strength estimates for pull-ups, dips and the like."><div class="row wrap"><button type="button" class="btn solid" onclick={() => sheets.open({ kind: 'weigh' })}>Weigh in</button><button type="button" class="btn" onclick={() => sheets.open({ kind: 'weigh', manual: true })}>Type it in</button></div></Empty>
-  {:else}<div class="cols"><div class="stack loose">
-    <Section title="Now"><p class="huge num">{formatBodyMass(latest.reading.weight_kg, units)}</p><p class="small">{formatMeasuredAt(latest.reading.measured_at)}{goal ? ` · goal ${formatBodyMass(goal.kg, units)}${goal.by ? ` by ${dateShort(goal.by)}` : ''}` : ''}</p>
-      {#if body?.verdict}<div class="card"><h3>{body.title}</h3><p>{body.advice}</p>{#if body.based_on.length}<p class="small">Based on {body.based_on.join(', ')}.</p>{/if}</div>{/if}</Section>
+  {#if !latest}<Empty heat="orchid" title="No weigh-ins yet" text="Use a Bluetooth scale or type in a number. Weight also sharpens strength estimates for pull-ups, dips and the like."><div class="row wrap"><button type="button" class="btn solid" onclick={() => sheets.open({ kind: 'weigh' })}>Weigh in</button><button type="button" class="btn" onclick={() => sheets.open({ kind: 'weigh', manual: true })}>Type it in</button></div></Empty>
+  {:else}<div data-heat="orchid" class="cols"><div class="stack loose">
+    <Hero heat="orchid" value={formatBodyMass(latest.reading.weight_kg, units)} peaks={recent} name="body" title={body?.verdict ? body.title : ''} text={`${formatMeasuredAt(latest.reading.measured_at)}${goal ? `, goal ${formatBodyMass(goal.kg, units)}${goal.by ? ` by ${dateShort(goal.by)}` : ''}` : ''}`} />
+    {#if body?.verdict}<div><p>{body.advice}</p>{#if body.based_on.length}<p class="small">Based on {body.based_on.join(', ')}.</p>{/if}</div>{/if}
     <Section title="History">
       <select aria-label="Metric" bind:value={key}>{#each metrics as m (m.key)}<option value={m.key}>{nice(m.label)}</option>{/each}</select>
       <Pick label="Time" hide options={[['3weeks', '3 wk'], ['3m', '3 mo'], ['6m', '6 mo'], ['ytd', 'Year'], ['all', 'All']]} value={range} onpick={(v) => range = v} />
-      {#if points.length}<Chart {chart} title={false} say={(n) => formatMetric(active, n, units)} tick={(n) => formatAxisValue(active, n, units)} />
+      {#if points.length}<Chart family="orchid" {chart} title={false} say={(n) => formatMetric(active, n, units)} tick={(n) => formatAxisValue(active, n, units)} />
         <dl class="tiles"><div><dt>7 days</dt><dd>{formatMetricDelta(active, trendDelta(series, 7), units)}</dd></div><div><dt>30 days</dt><dd>{formatMetricDelta(active, trendDelta(series, 30), units)}</dd></div><div><dt>Average</dt><dd>{show(sum.avg)}</dd></div><div><dt>Lowest</dt><dd>{show(sum.min)}</dd></div><div><dt>Highest</dt><dd>{show(sum.max)}</dd></div></dl>
       {:else}<p class="small">Nothing in this time. Choose a longer one.</p>{/if}
       {#if tier && active !== 'weight_kg'}<p class="small"><span class="tag">{TIER[tier]}</span> {metricByKey(active).hint}</p>{/if}
-      {#if incomplete}<a class="btn wide" href="#/you/body">Add sex, birth date and height for body fat and more</a>{/if}
+      {#if incomplete}<a class="btn" style="align-self:flex-start" href="#/you/body">Add sex, birth date and height for body fat and more</a>{/if}
     </Section>
-    {#if trend && active === 'weight_kg'}<Section title="Trend" about="Without the daily noise of water and food."><Chart chart={trend} units={massUnit(units) === 'lb' ? 'lb' : 'kg'} title={false} /></Section>{/if}
-    {#if sites}<Section title="Measurements" href="#/progress/metrics" more="Edit"><Chart chart={sites} title={false} /></Section>{/if}
+    {#if trend && active === 'weight_kg'}<Section title="Trend" about="Without the daily noise of water and food."><Chart family="orchid" chart={trend} units={massUnit(units) === 'lb' ? 'lb' : 'kg'} title={false} /></Section>{/if}
+    {#if sites}<Section title="Measurements" href="#/progress/metrics" more="Edit"><Chart family="orchid" chart={sites} title={false} /></Section>{/if}
   </div>
-  <Section title={many(rows.length, 'weigh-in')}><ul class="list">{#each rows.slice(0, count) as row (row.reading.id)}<Item title={formatBodyMass(row.reading.weight_kg, units)} sub={`${formatMeasuredAt(row.reading.measured_at)} · ${row.reading.source === 'scale' ? row.reading.device_label ?? 'scale' : 'typed in'}`} value={row.metrics.bodyFatPct != null ? `${round(row.metrics.bodyFatPct)}% fat` : ''} onclick={() => open = row} />{/each}</ul>
-    {#if rows.length > count}<button type="button" class="btn wide" onclick={() => count += 30}>Show more</button>{/if}
+  <Section title={many(rows.length, 'weigh-in')}><ul class="list">{#each rows.slice(0, count) as row (row.reading.id)}<Item title={formatBodyMass(row.reading.weight_kg, units)} sub={`${formatMeasuredAt(row.reading.measured_at)}, ${row.reading.source === 'scale' ? row.reading.device_label ?? 'scale' : 'typed in'}`} value={row.metrics.bodyFatPct != null ? `${round(row.metrics.bodyFatPct)}% fat` : ''} onclick={() => open = row} />{/each}</ul>
+    {#if rows.length > count}<button type="button" class="btn" style="align-self:flex-start" onclick={() => count += 30}>Show more</button>{/if}
     <div class="grid2"><button type="button" class="btn" onclick={() => sheets.open({ kind: 'weigh', manual: true })}>Type one in</button><a class="btn" href="#/you/goals">Weight goal</a></div></Section>
   </div>{/if}
 </Page>

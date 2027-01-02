@@ -23,7 +23,7 @@
   const save = (activate: boolean) => task.run(async () => { const row = await saveDesign(made!.routine, name || made!.routine.name, app.REAL_TODAY_STR); if (activate) await app.activateRoutine(row.id); else await app.refresh(); nav.replace(`plan/routine/${row.id}`); }, 'Routine saved');
 </script>
 <Page title="Write me a routine" parent="plan/new">
-  {#if !coaching.ready}<Empty title="The coach is not reachable" text="It needs the server once. You can build a routine by hand meanwhile."><button type="button" class="btn" onclick={() => coaching.sync(true)}>Try again</button></Empty>
+  {#if !coaching.ready}<Empty heat="iris" title="The coach is not reachable" text="It needs the server once. You can build a routine by hand meanwhile."><button type="button" class="btn" onclick={() => coaching.sync(true)}>Try again</button></Empty>
   {:else}
     <Notice text={task.error} />
     <div class="cols"><div class="stack">

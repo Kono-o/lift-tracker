@@ -7,15 +7,19 @@
   } = $props();
 </script>
 {#snippet inside()}
-  {#if icon}<span class="symbol"><Glyph name={icon} size={18} /></span>{/if}
+  {#if icon}<span class="symbol"><Glyph name={icon} size={20} /></span>{/if}
   {@render lead?.()}
-  <span class="grow"><span class="b">{title}</span>{#if sub}<span class="small">{sub}</span>{/if}</span>
-  {#if value !== '' && value != null}<span class="num">{value}</span>{/if}
+  <span class="grow"><span class="title">{title}</span>{#if sub}<span class="small">{sub}</span>{/if}</span>
+  {#if value !== '' && value != null}<span class="num value">{value}</span>{/if}
   {@render end?.()}
 {/snippet}
 <li>
-  {#if href}<a class="item" {href} aria-current={current ? 'true' : undefined}>{@render inside()}<Glyph name="chevronRight" size={16} /></a>
-  {:else if onclick}<button type="button" class="item" {disabled} {onclick} aria-pressed={current}>{@render inside()}{#if !end}<Glyph name="chevronRight" size={16} />{/if}</button>
+  {#if href}<a class="item" {href} aria-current={current ? 'true' : undefined}>{@render inside()}<Glyph name="chevronRight" size={17} /></a>
+  {:else if onclick}<button type="button" class="item" {disabled} {onclick} aria-pressed={current}>{@render inside()}{#if current}<Glyph name="check" size={18} />{:else if !end}<Glyph name="chevronRight" size={17} />{/if}</button>
   {:else}<div class="item">{@render inside()}</div>{/if}
 </li>
-<style>.symbol { color: var(--h5); display:grid; place-items:center; width:22px; flex:none; } [aria-current], [aria-pressed='true'] { background: linear-gradient(90deg, rgb(69 165 255 / .22), transparent 80%); }</style>
+<style>
+  .symbol { display: grid; place-items: center; width: 24px; flex: none; color: var(--soft); }
+  .title { font-weight: 520; } .value { color: var(--soft); max-width: 55%; text-align: right; }
+  [aria-pressed='true'] > :global(svg:last-child) { opacity: 1; }
+</style>

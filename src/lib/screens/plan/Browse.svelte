@@ -31,8 +31,8 @@
   <input type="search" placeholder="Name of a routine or a person" aria-label="Search routines" autocomplete="off" bind:value={query} />
   <Pick label="Workouts in it" options={[[0, 'Any'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6+']]} value={days} onpick={(v) => days = v} />
   {#if !all && !failed}<p role="status">Loading routines…</p>
-  {:else if all}<ul class="list">{#each list.slice(0, shown) as r (r.id)}<Item title={nice(r.name)} sub={`by ${r.owner_username} · ${many(r.template_count ?? 0, 'workout')} · ${r.schedule_mode === 'cycle' ? `${r.cycle_length}-day cycle` : 'by weekday'}`} value={held.has(r.id) ? 'In your list' : ''} onclick={() => look(r)} />{/each}</ul>
-    {#if !list.length}<Empty title={all.length ? 'Nothing matches' : 'Nobody shared a routine yet'} />{:else if list.length > shown}<button type="button" class="btn wide" onclick={() => shown += 40}>Show more</button>{/if}{/if}
+  {:else if all}<ul class="list">{#each list.slice(0, shown) as r (r.id)}<Item title={nice(r.name)} sub={`by ${r.owner_username}, ${many(r.template_count ?? 0, 'workout')}, ${r.schedule_mode === 'cycle' ? `${r.cycle_length}-day cycle` : 'by weekday'}`} value={held.has(r.id) ? 'In your list' : ''} onclick={() => look(r)} />{/each}</ul>
+    {#if !list.length}<Empty heat="iris" title={all.length ? 'Nothing matches' : 'Nobody shared a routine yet'} />{:else if list.length > shown}<button type="button" class="btn wide" onclick={() => shown += 40}>Show more</button>{/if}{/if}
 </Page>
 {#if open}<Sheet title={nice(open.name)} subtitle={`by ${open.owner_username}`} tall onclose={() => open = null} busy={task.busy}>
   <Notice text={task.error} /><Notice text={broken} retry={() => look(open!)} />

@@ -17,7 +17,7 @@
   const step = $derived((last ?? stat.target_value ?? 10) >= 1000 ? 100 : (last ?? 10) >= 20 ? 1 : .5);
   function save() { if (value == null || value <= 0) { if (held != null) app.deleteStatLogEntry(stat.id, date); } else app.persistStatLogEntry(stat.id, date, value); onclose(); }
 </script>
-<Sheet title={nice(stat.name)} subtitle={[stat.has_target && stat.target_value != null ? `Goal ${stat.target_prefers_lower ? 'at most' : 'at least'} ${stat.target_value} ${unit}` : '', last != null ? `last ${round(last, 2)} ${unit}` : ''].filter(Boolean).join(' · ')} {onclose}>
+<Sheet title={nice(stat.name)} subtitle={[stat.has_target && stat.target_value != null ? `Goal ${stat.target_prefers_lower ? 'at most' : 'at least'} ${stat.target_value} ${unit}` : '', last != null ? `last ${round(last, 2)} ${unit}` : ''].filter(Boolean).join(', ')} {onclose}>
   <Num label="Value" {unit} {value} empty max={999999} {step} placeholder={last != null ? String(round(last, 2)) : '0'} onchange={(n) => { typed = n; touched = true; }} />
   <Field label="Day"><input type="date" max={app.REAL_TODAY_STR} value={date} onchange={(e) => { if (e.currentTarget.value && e.currentTarget.value <= app.REAL_TODAY_STR) { date = e.currentTarget.value; touched = false; } else e.currentTarget.value = date; }} /></Field>
   {#if all.length}<Section title="Before" href={to('progress', 'metric', stat.id)}><ul class="list">{#each all.slice(0, 4) as [d, n]}<li class="item"><span class="grow">{near(d, app.REAL_TODAY_STR)}</span><span class="num b">{round(n, 2)} {unit}</span></li>{/each}</ul></Section>{/if}

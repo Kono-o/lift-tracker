@@ -51,9 +51,9 @@
   const star = (key: string) => app.setPreference('favorites', stars.has(key) ? favorites.filter((item) => item !== key) : [key, ...favorites].slice(0, MAX_FAVORITES));
   function clear() { muscle = equipment = sport = kind = easyOn = ''; beginner = stretch = saved = anywhere = false; }
   const low = (name: string) => /^[A-Z]{2}/.test(name) ? name : name.toLowerCase();
-  const about = (v: Variation) => { const kits = (v.record.o.equipment ?? []).map((name) => low(EQUIPMENT[name])); return `${split(v.muscles).primary.slice(0, 2).map(muscleName).join(', ') || KINDS[v.record.k]} · ${kits.slice(0, 2).join(', ')}${kits.length > 2 ? ` +${kits.length - 2}` : ''}`; };
+  const about = (v: Variation) => { const kits = (v.record.o.equipment ?? []).map((name) => low(EQUIPMENT[name])); return `${split(v.muscles).primary.slice(0, 2).map(muscleName).join(', ') || KINDS[v.record.k]}, ${kits.slice(0, 2).join(', ')}${kits.length > 2 ? ` +${kits.length - 2}` : ''}`; };
   /** Say which other name matched, so a result never looks unrelated. */
-  const alias = (v: Variation) => { const typed = query.trim().toLowerCase(), hit = typed.length < 3 || v.name.toLowerCase().includes(typed) ? '' : (v.record.q ?? []).find((name) => name.toLowerCase().includes(typed)); return hit ? `Also “${hit}” · ` : ''; };
+  const alias = (v: Variation) => { const typed = query.trim().toLowerCase(), hit = typed.length < 3 || v.name.toLowerCase().includes(typed) ? '' : (v.record.q ?? []).find((name) => name.toLowerCase().includes(typed)); return hit ? `Also “${hit}”, ` : ''; };
 </script>
 {#snippet choices(rows: [string, string[]][])}
   {#each rows as [name, values] (name)}
@@ -98,12 +98,7 @@
 {#if editGym}<Sheet title="My equipment" onclose={() => editGym = false}><GymEditor {gym} onchange={(next) => app.setPreference('gym', next)} /></Sheet>{/if}
 
 <style>
-  .areas .btn { border-radius:99px; min-height:36px; padding:6px 14px; font-size:.93rem; }
-  .results { background:transparent; border-radius:0; }
-  .results :global(.item) { padding:12px 3px; }
-  .results :global(.num) { color:var(--h5); font-size:.86rem; }
-  @media(min-width:1100px) {
-    .results { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:28px; }
-    .results :global(li) { border-top:var(--line); box-shadow:none; }
-  }
+  .areas { margin-inline: -20px; } .areas .row { padding-inline: 20px; gap: 6px; } .areas .btn { min-height: 38px; padding-inline: 15px; font-weight: 500; }
+  @media (min-width: 900px) { .areas { margin-inline: 0; } .areas .row { padding-inline: 0; } }
+  @media (min-width: 1100px) { .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; } .results > :global(li) { border-top: var(--line); } }
 </style>

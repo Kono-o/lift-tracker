@@ -36,7 +36,7 @@
 <Page title="Phone data" parent="you">
   <Notice text={task.error} />
   <div class="cols half"><div class="stack loose">
-    {#if !here}<section class="card"><h2>Your phone can do this for you</h2><p>The Android app counts steps, notices walks and runs, and works out how you slept. It needs no other app.</p><button type="button" class="btn" onclick={() => app.openGitHubReleases()}>Get the Android app</button><p class="small">Without it, type steps and sleep in by hand.</p></section>
+    {#if !here}<section class="card"><h2>Your phone can do this for you</h2><p>The Android app counts steps, notices walks and runs, and works out how you slept. It needs no other app.</p><a class="btn" href="https://github.com/Kono-o/lift-tracker/releases/latest" target="_blank" rel="noreferrer">Get the Android app</a><p class="small">Without it, type steps and sleep in by hand.</p></section>
     {:else if !status}<p role="status">Asking your phone…</p>
     {:else}
       {#if status.refused}<Notice text="This phone was removed from another device. Connect it again to use it." retry={() => void connect()} />{/if}

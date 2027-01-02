@@ -23,7 +23,7 @@
   const GROUPS: [string, NudgeKind[]][] = [['Training', ['session', 'late', 'missed', 'streak', 'comeback', 'block', 'target', 'review']], ['Body and sleep', ['check_in', 'bedtime', 'weigh', 'metric']], ['Movement', ['steps', 'move']]];
 </script>
 <Page title="Notifications" parent="you">
-  {#if !here}<Notice text="Notifications come from the Android app. What you choose here applies there." />{/if}
+  {#if !here}<Notice info text="Notifications come from the Android app. What you choose here applies there." />{/if}
   {#if app.notificationPermissionHint}<Notice text={app.notificationPermissionHint} />{/if}
   <div class="cols half"><div class="stack loose">
     <Section title="During a workout">

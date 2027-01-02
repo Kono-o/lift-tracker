@@ -1,14 +1,23 @@
 package com.lifttracker.app;
 
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
-import androidx.core.content.FileProvider;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -16,21 +25,92 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Native support for self-updating the sideloaded APK from GitHub releases.
- * Handles permission prompting for "Install unknown apps" and launching
- * the system Package Installer with a content:// URI via FileProvider.
+ * Puts a newer version of this app over itself, from a release on GitHub. The file must carry the same
+ * signature and a higher version code. Android 12 and later let an app do that without asking each time,
+ * so there it can also wait until nobody is looking. The decisions are made in src/lib/updates.svelte.ts.
  */
 @CapacitorPlugin(name = "Updater")
 public class UpdaterPlugin extends Plugin {
     private static final String UPDATE_PATH = "updates/lift-tracker-update.apk";
     private static final long MAX_APK_BYTES = 128L * 1024 * 1024;
+    /** Long enough that a glance at another app is not taken for leaving. */
+    private static final long AWAY_MS = 60_000;
     private final AtomicBoolean downloading = new AtomicBoolean();
+    private final Handler clock = new Handler(Looper.getMainLooper());
+    private String action;
+    private PluginCall waiting;
+    private volatile boolean visible = true;
+    private volatile boolean whenAway;
+    private long leftAt;
+
+    private final Runnable onAway = () -> {
+        // A frozen app runs this the moment it is opened again, which is the wrong moment.
+        boolean late = SystemClock.elapsedRealtime() - leftAt > AWAY_MS * 2;
+        if (visible || late || !whenAway || !canInstall()) return;
+        new Thread(() -> {
+            try { commit(); } catch (Exception ignored) { /* It is offered again at the next start. */ }
+        }, "lift-tracker-install").start();
+    };
+
+    private final BroadcastReceiver results = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent ask = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    ? intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class) : intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                // Never over whatever else someone is doing.
+                if (ask != null && visible) getActivity().startActivity(ask);
+                else context.getPackageManager().getPackageInstaller().abandonSession(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, 0));
+                return;
+            }
+            PluginCall call = waiting;
+            waiting = null;
+            if (call == null) return;
+            // Success is rarely heard of here: by then this process has been replaced.
+            if (status == PackageInstaller.STATUS_SUCCESS) call.resolve();
+            else call.reject(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), reason(status));
+        }
+    };
+
+    @Override
+    public void load() {
+        action = getContext().getPackageName() + ".UPDATE_RESULT";
+        ContextCompat.registerReceiver(getContext(), results, new IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        clock.removeCallbacks(onAway);
+        getContext().unregisterReceiver(results);
+    }
+
+    @Override
+    protected void handleOnStart() {
+        visible = true;
+        whenAway = false;
+        clock.removeCallbacks(onAway);
+    }
+
+    @Override
+    protected void handleOnStop() {
+        visible = false;
+        startClock();
+    }
+
+    private void startClock() {
+        clock.removeCallbacks(onAway);
+        leftAt = SystemClock.elapsedRealtime();
+        if (whenAway) clock.postDelayed(onAway, AWAY_MS);
+    }
 
     @SuppressWarnings("deprecation")
     private void validateUpdate(File apk) throws Exception {
@@ -47,87 +127,105 @@ public class UpdaterPlugin extends Plugin {
         if (nextCode <= currentCode) throw new IllegalArgumentException("This APK is not a newer Android build.");
     }
 
+    /** May it install, may it do so unasked, does this connection cost money, and which newer version is already here. */
     @PluginMethod
-    public void installApk(PluginCall call) {
-        String path = call.getString("path");
-        if (!UPDATE_PATH.equals(path)) {
-            call.reject("Invalid update APK path");
-            return;
-        }
-
-        getActivity().runOnUiThread(() -> {
-            try {
-                // Android 8+ requires the "install unknown sources" permission at runtime.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    if (!getContext().getPackageManager().canRequestPackageInstalls()) {
-                        // Signal to JS layer so it can guide the user.
-                        // We also proactively open the settings screen.
-                        openUnknownSourcesSettings();
-                        call.reject("permission_required");
-                        return;
-                    }
-                }
-
-                File apkFile = resolveCacheFile(path);
-                if (!apkFile.exists() || !apkFile.isFile()) {
-                    call.reject("APK file not found at " + path);
-                    return;
-                }
-
-                validateUpdate(apkFile);
-                String authority = getContext().getPackageName() + ".fileprovider";
-                Uri apkUri = FileProvider.getUriForFile(getContext(), authority, apkFile);
-
-                Intent intent = new Intent(Intent.ACTION_VIEW);
-                intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-
-                getContext().startActivity(intent);
-                call.resolve();
-            } catch (Exception e) {
-                call.reject(e.getMessage() != null ? e.getMessage() : "Unknown error launching installer");
-            }
-        });
-    }
-
-    @PluginMethod
-    public void openInstallSettings(PluginCall call) {
-        openUnknownSourcesSettings();
-        call.resolve();
-    }
-
-    /**
-     * Check whether the app currently has permission to request installs from unknown sources.
-     * On Android 8+ (API 26+) this is the runtime "Install unknown apps" toggle.
-     * Returns { canInstall: boolean }.
-     */
-    @PluginMethod
-    public void canInstallFromUnknownSources(PluginCall call) {
-        boolean canInstall = true;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            canInstall = getContext().getPackageManager().canRequestPackageInstalls();
-        }
+    public void state(PluginCall call) {
+        ConnectivityManager network = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
         JSObject ret = new JSObject();
-        ret.put("canInstall", canInstall);
+        ret.put("canInstall", canInstall());
+        ret.put("silent", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S);
+        ret.put("metered", network == null || network.isActiveNetworkMetered());
+        ret.put("ready", readyVersion());
         call.resolve(ret);
     }
 
-    private void openUnknownSourcesSettings() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
-                intent.setData(Uri.parse("package:" + getContext().getPackageName()));
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(intent);
-            } catch (Exception ignored) {
-                // If the specific intent fails, fall back to general settings (rare)
-                try {
-                    Intent fallback = new Intent(Settings.ACTION_SECURITY_SETTINGS);
-                    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    getContext().startActivity(fallback);
-                } catch (Exception ignored2) {}
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) { call.resolve(); return; }
+        try {
+            getActivity().startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName())));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Android settings could not be opened.");
+        }
+    }
+
+    @PluginMethod
+    public void install(PluginCall call) {
+        if (!resolveCacheFile(UPDATE_PATH).isFile()) { call.reject("The download is gone.", "missing"); return; }
+        if (!canInstall()) { call.reject("Not allowed to install.", "permission"); return; }
+        if (waiting != null) { call.reject("Already installing.", "failed"); return; }
+        waiting = call;
+        new Thread(() -> {
+            try { commit(); }
+            catch (IllegalArgumentException e) { fail(e, "corrupt"); }
+            catch (Exception e) { fail(e, "failed"); }
+        }, "lift-tracker-install").start();
+    }
+
+    /** Installs the downloaded file once the app has been left alone for a minute, or forgets about it. */
+    @PluginMethod
+    public void installWhenAway(PluginCall call) {
+        whenAway = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Boolean.TRUE.equals(call.getBoolean("on", false)) && resolveCacheFile(UPDATE_PATH).isFile();
+        // Asked for on the way out, this can arrive after the door has closed.
+        if (!visible) startClock();
+        call.resolve();
+    }
+
+    private void fail(Exception e, String code) {
+        PluginCall call = waiting;
+        waiting = null;
+        if (call != null) call.reject(e.getMessage(), code);
+    }
+
+    private boolean canInstall() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getContext().getPackageManager().canRequestPackageInstalls();
+    }
+
+    /** What was downloaded earlier and is still worth installing. Anything else is thrown away. */
+    private String readyVersion() {
+        File apk = resolveCacheFile(UPDATE_PATH);
+        if (!apk.isFile()) return "";
+        try {
+            validateUpdate(apk);
+            PackageInfo next = getContext().getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            return next == null || next.versionName == null ? "" : next.versionName;
+        } catch (Exception e) {
+            if (!downloading.get()) apk.delete();
+            return "";
+        }
+    }
+
+    private void commit() throws Exception {
+        File apk = resolveCacheFile(UPDATE_PATH);
+        validateUpdate(apk);
+        PackageInstaller installer = getContext().getPackageManager().getPackageInstaller();
+        for (PackageInstaller.SessionInfo old : installer.getMySessions()) installer.abandonSession(old.getSessionId());
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(getContext().getPackageName());
+        params.setSize(apk.length());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        int id = installer.createSession(params);
+        try (PackageInstaller.Session session = installer.openSession(id)) {
+            try (InputStream from = new FileInputStream(apk); OutputStream to = session.openWrite("app", 0, apk.length())) {
+                byte[] buffer = new byte[65536];
+                for (int n; (n = from.read(buffer)) > 0; ) to.write(buffer, 0, n);
+                session.fsync(to);
             }
+            // Android writes the outcome into this intent, so it has to stay open to change.
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0);
+            session.commit(PendingIntent.getBroadcast(getContext(), id, new Intent(action).setPackage(getContext().getPackageName()), flags).getIntentSender());
+        }
+    }
+
+    private static String reason(int status) {
+        switch (status) {
+            case PackageInstaller.STATUS_FAILURE_ABORTED: return "cancelled";
+            case PackageInstaller.STATUS_FAILURE_CONFLICT:
+            case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE: return "conflict";
+            case PackageInstaller.STATUS_FAILURE_STORAGE: return "storage";
+            case PackageInstaller.STATUS_FAILURE_BLOCKED: return "blocked";
+            default: return "failed";
         }
     }
 

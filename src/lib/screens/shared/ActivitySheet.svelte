@@ -44,7 +44,7 @@
     <Field label="Activity"><select bind:value={kind}>{#each Object.entries(ACTIVITIES).filter(([k]) => k !== 'strength') as [key, name]}<option value={key}>{name}</option>{/each}</select></Field>
     <div class="grid2"><Field label="Started at"><input type="time" bind:value={start} /></Field><Num label="Minutes" value={minutes} empty whole min={1} max={1440} step={5} onchange={(n) => minutes = n} /></div>
     <Num label="Distance" unit={distanceUnit(app.units, true)} value={far} empty max={600} step={1} placeholder="Optional" onchange={(n) => far = n} />
-    {#if done.length}<Section title="Already counted"><ul class="list">{#each done as s (s.id)}<li class="item"><span class="grow"><span class="b">{activityName(s.kind)}</span><span class="small">{s.source}</span></span><span class="num small">{clock(facts!.minuteOf(s.started_at))} · {span((Date.parse(s.ended_at) - Date.parse(s.started_at)) / 60_000)}{s.distance_m ? ` · ${formatDistance(s.distance_m, app.units)}` : ''}</span></li>{/each}</ul></Section>{/if}
+    {#if done.length}<Section title="Already counted"><ul class="list">{#each done as s (s.id)}<li class="item"><span class="grow"><span class="b">{activityName(s.kind)}</span><span class="small">{s.source}</span></span><span class="num small">{clock(facts!.minuteOf(s.started_at))}, {span((Date.parse(s.ended_at) - Date.parse(s.started_at)) / 60_000)}{s.distance_m ? `, ${formatDistance(s.distance_m, app.units)}` : ''}</span></li>{/each}</ul></Section>{/if}
   {:else}
     <Num label="Steps" value={steps} empty whole max={200000} step={500} onchange={(n) => steps = n} />
     <Num label="Sleep" unit="h" value={slept} empty max={24} step={.5} onchange={(n) => slept = n} />

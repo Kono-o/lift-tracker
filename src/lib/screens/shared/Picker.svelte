@@ -12,7 +12,7 @@
   const app = useApp(), library = $derived(app.exerciseLibrary);
   let query = $state('');
   const known = $derived(library.map((item) => ({ item, v: variationOf(item) })));
-  const mineRow = (item: Exercise, note = ''): Row => ({ id: item.id, name: nice(item.name), note: [item.setup_label, note || (item.current_weight ? formatLoad(item.current_weight, app.units) : 'Yours')].filter(Boolean).join(' · '), choice: item });
+  const mineRow = (item: Exercise, note = ''): Row => ({ id: item.id, name: nice(item.name), note: [item.setup_label, note || (item.current_weight ? formatLoad(item.current_weight, app.units) : 'Yours')].filter(Boolean).join(', '), choice: item });
   const rows = $derived.by((): Row[] => {
     const text = query.trim(), out = new Set(exclude), mine = known.filter(({ item }) => !out.has(item.id)), taken = new Set(library.map((item) => identityOf(item)));
     const kit = app.preferences.gym.length ? new Set(app.preferences.gym) : null, fresh = (v: Variation) => !taken.has(trackKey(v.key));

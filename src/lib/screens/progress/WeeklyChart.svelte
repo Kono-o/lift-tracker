@@ -3,50 +3,30 @@
   import { dateShort, many, span } from '$lib/app/fmt';
   import { formatVolume, type LoadUnits } from '$lib/units';
   import { haptic } from '$lib/haptics';
-  let { weeks, units }: { weeks:Week[]; units:LoadUnits } = $props();
-  const id = $props.id();
-  const modes = [['volume','Volume'],['sets','Sets'],['minutes','Time'],['sessions','Workouts']] as const;
-  let mode = $state<typeof modes[number][0]>('volume');
-  let at = $state(11);
-  const values = $derived(weeks.map(w => w[mode]));
-  const high = $derived(Math.max(1,...values));
-  const reading = $derived(mode==='volume'?formatVolume(values[at],units):mode==='minutes'?span(values[at]):many(values[at],mode==='sets'?'set':'workout'));
-  const y = (i:number) => 111-92*values[i]/high;
-  const line = $derived('M10 '+y(0)+values.slice(1).map((_,i)=>{
-    const x=10+i*30;
-    return 'C'+(x+14)+' '+y(i)+' '+(x+16)+' '+y(i+1)+' '+(x+30)+' '+y(i+1);
-  }).join(''));
+  import DotNum from '$lib/ui/DotNum.svelte';
+  import { heat } from '$lib/ui/heat';
+  import Tabs from '$lib/ui/Tabs.svelte';
+  /** Twelve weeks as pillars. Slide a finger along them to read any week. */
+  let { weeks, units }: { weeks: Week[]; units: LoadUnits } = $props();
+  const modes = [['volume', 'Volume'], ['sets', 'Sets'], ['minutes', 'Time'], ['sessions', 'Workouts']] as const;
+  let mode = $state<typeof modes[number][0]>('volume'), at = $state(11);
+  const values = $derived(weeks.map((w) => w[mode])), high = $derived(Math.max(1, ...values));
+  const reading = $derived(mode === 'volume' ? formatVolume(values[at], units) : mode === 'minutes' ? span(values[at]) : many(Math.round(values[at]), mode === 'sets' ? 'set' : 'workout'));
+  const figure = $derived(/^([\d.,]+) ([^\d]+)$/.exec(reading));
 </script>
-<div class="terrain">
-  <div class="read"><b>{reading}</b><span>{at===11?'This week':'Week of '+dateShort(weeks[at].start)}</span></div>
+<div class="weeks">
+  <div class="read">{#if figure}<DotNum text={figure[1]} size={58} label="" /><span aria-hidden="true">{figure[2]}</span><span class="sr">{reading}</span>{:else}<b>{reading}</b>{/if}</div>
+  <p class="small">{at === 11 ? 'This week so far' : `Week of ${dateShort(weeks[at].start)}`}</p>
   <div class="plot">
-    <svg viewBox="0 0 350 150" preserveAspectRatio="none" aria-hidden="true" fill="none">
-      <defs><linearGradient {id} x2="0" y2="1">
-        <stop stop-color="#88c5fb" stop-opacity=".38"/><stop offset="1" stop-color="#34669d" stop-opacity="0"/>
-      </linearGradient></defs>
-      <path d={line+'V143H10Z'} fill={'url(#'+id+')'} />
-      <path d={line} stroke="#aed8ff" stroke-width="2" />
-      <path d={'M'+(10+30*at)+' '+y(at)+'V143'} stroke="#aed8ff" opacity=".34"/>
-      <circle cx={10+30*at} cy={y(at)} r="8" fill="#9ae2ff44"/>
-      <circle cx={10+30*at} cy={y(at)} r="3.4" fill="white"/>
-    </svg>
-    <input type="range" aria-label="Training week" aria-valuetext={dateShort(weeks[at].start)+', '+reading} min="0" max="11" step="1" bind:value={at} oninput={()=>haptic('select')} />
+    {#each values as v, i (weeks[i].start)}<i class:at={i === at} style:height={v ? `${Math.max(9, v / high * 100)}%` : '8px'} style:background={v ? i === at ? `linear-gradient(${heat(.9)}, ${heat(.68)} 30%, ${heat(.4)})` : `linear-gradient(${heat(.2 + v / high * .36)}, ${heat(.14 + v / high * .1)})` : 'var(--control)'}></i>{/each}
+    <input type="range" aria-label="Training week" aria-valuetext={`${dateShort(weeks[at].start)}, ${reading}`} min="0" max="11" step="1" bind:value={at} oninput={() => haptic('select')} />
   </div>
-  <div class="dates"><span>{dateShort(weeks[0].start)}</span><span>{dateShort(weeks[11].start)}</span></div>
-  <div class="modes" role="group" aria-label="Training measure">
-    {#each modes as [key,label]}<button aria-pressed={key===mode} onclick={()=>mode=key}>{label}</button>{/each}
-  </div>
+  <div class="dates small"><span>{dateShort(weeks[0].start)}</span><span>{dateShort(weeks[11].start)}</span></div>
+  <div role="group" aria-label="Training measure"><Tabs names={modes.map((m) => m[1])} value={modes.find((m) => m[0] === mode)![1]} onpick={(name) => mode = modes.find((m) => m[1] === name)![0]} label="Measure" /></div>
 </div>
 <style>
-
-  .read,.dates,.modes { display:flex; justify-content:space-between; align-items:baseline; gap:5px; }
-  .read b { font:600 clamp(2.5rem,10vw,3.8rem)/1 var(--display); letter-spacing:-.018em; }
-  .read span,.dates { font-size:.87rem; color:var(--soft); }
-  .plot { position:relative; height:clamp(142px,20svh,210px); }
-  svg,input { position:absolute; inset:0; width:100%; height:100%; }
-  input { opacity:0; cursor:ew-resize; margin:0; touch-action:pan-y; }
-  .plot:focus-within { outline:1px solid var(--h5); }
-  .modes { border-bottom:var(--line); margin-top:8px; }
-  button { flex:1; min-height:44px; font-size:.91rem; text-align:center; color:var(--soft); border-bottom:2px solid transparent; }
-  button[aria-pressed=true] { color:var(--h5); border-color:currentColor; }
+  .weeks { display: flex; flex-direction: column; gap: 8px; } .read { display: flex; align-items: flex-end; gap: 12px; min-height: 58px; font-size: 1.2rem; line-height: 1; } b { font-size: 3.6rem; font-weight: 440; letter-spacing: -.055em; line-height: .95; }
+  .plot { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; align-items: end; height: clamp(180px, 25svh, 250px); margin-top: 18px; } i { border-radius: 14px; transition: height .6s var(--out), box-shadow .2s; } .at { box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
+  input { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); opacity: 0; margin: 0; cursor: ew-resize; touch-action: pan-y; } .plot:focus-within:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 8px; border-radius: 14px; }
+  .dates { display: flex; justify-content: space-between; }
 </style>

@@ -9,8 +9,8 @@
 </script>
 <ul class="list">
   {#each routine.days as day (day.id)}
-    <li><details {open}><summary class="item"><span class="grow"><span class="b">{day.name}</span><span class="small">{when(day.id) || 'Not scheduled'} · {day.lifts.length} exercises · about {minutesOf(day)} min</span></span></summary>
-      <ol class="stack tight small" style="padding:0 0 14px">{#each day.lifts as lift (lift.id)}<li class="row between"><span class="grow">{lift.name}</span><span class="num">{lift.sets} × {lift.timed ? timer(lift.seconds) : `${lift.reps}${lift.repsMax ? `–${lift.repsMax}` : ''}`}{lift.kg ? ` · ${formatLoad(lift.kg, units)}` : ''}</span></li>{/each}</ol></details></li>
+    <li><details {open}><summary class="item"><span class="grow"><span class="b">{day.name}</span><span class="small">{when(day.id) || 'Not scheduled'}, {day.lifts.length} exercises, about {minutesOf(day)} min</span></span></summary>
+      <ol class="stack tight small" style="padding:0 0 14px">{#each day.lifts as lift (lift.id)}<li class="row between"><span class="grow">{lift.name}</span><span class="num">{lift.sets} × {lift.timed ? timer(lift.seconds) : `${lift.reps}${lift.repsMax ? `–${lift.repsMax}` : ''}`}{lift.kg ? `, ${formatLoad(lift.kg, units)}` : ''}</span></li>{/each}</ol></details></li>
   {/each}
 </ul>
 <style>summary { cursor: pointer; }</style>

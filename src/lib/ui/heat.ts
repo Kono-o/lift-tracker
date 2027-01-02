@@ -1,19 +1,38 @@
-// Continuous effort ramp, from deep navy through sky blue to ice.
-const STOPS: [number, [number, number, number]][] = [
- [0,[8,19,34]], [.25,[22,67,116]], [.5,[41,127,222]], [.72,[90,190,255]], [1,[221,247,255]]
-];
-const mix = (v: number): [number, number, number] => {
-	const x = Math.max(0, Math.min(1, v));
-	for (let i = 1; i < STOPS.length; i++) if (x <= STOPS[i][0]) {
-		const [a, from] = STOPS[i - 1], [b, to] = STOPS[i], t = (x - a) / (b - a);
-		return [0, 1, 2].map((c) => Math.round(from[c] + (to[c] - from[c]) * t)) as [number, number, number];
+/**
+ * Colour means one thing here: what a number is about (the family) and how much of it there is (how far up the ramp).
+ * Everything else on screen is black, white and grey.
+ */
+type Rgb = readonly [number, number, number];
+export const FAMILIES = {
+	/** Training and effort. */
+	ember: ['#140203', '#5c0509', '#d0210a', '#ff6a14', '#ffb02e', '#ffe9b8'],
+	/** The plan and the coach. */
+	iris: ['#07061c', '#1f1b6b', '#4d48c8', '#8480f4', '#b9b8ff', '#eeedff'],
+	/** The body itself. */
+	orchid: ['#17020f', '#660736', '#cf2070', '#f2639f', '#ecaacb', '#f9e1ed'],
+	/** Recovery, sleep and everything that heals. */
+	jade: ['#01120f', '#064a3f', '#0f8f7c', '#3fcaa8', '#a6ecc6', '#ebfbe8'],
+	/** Strength and where it is heading. */
+	cobalt: ['#01081d', '#072f8e', '#1160e6', '#4497ff', '#a4d3ff', '#e8f5ff'],
+	/** No subject: you, settings, accounts. */
+	silver: ['#060607', '#26262b', '#5d5d66', '#9a9aa4', '#cfcfd6', '#f7f7f9']
+} as const;
+export type Family = keyof typeof FAMILIES;
+const PARTS: Record<string, Rgb[]> = Object.fromEntries(Object.entries(FAMILIES).map(([name, list]) => [name, list.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as Rgb)]));
+const AT = [0, .2, .46, .66, .84, 1];
+export const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v || 0));
+export function heatRgb(v: number, family: Family = 'ember'): Rgb {
+	const x = clamp(v), stops = PARTS[family];
+	for (let i = 1; i < AT.length; i++) if (x <= AT[i]) {
+		const t = (x - AT[i - 1]) / (AT[i] - AT[i - 1]), a = stops[i - 1], b = stops[i];
+		return [0, 1, 2].map((c) => Math.round(a[c] + (b[c] - a[c]) * t)) as unknown as Rgb;
 	}
-	return STOPS[STOPS.length - 1][1];
-};
-const TABLE = Array.from({ length: 65 }, (_, i) => mix(i / 64));
-export const heatRgb = (v: number) => TABLE[Math.round(Math.max(0, Math.min(1, v || 0)) * 64)];
+	return stops[AT.length - 1];
+}
 /** A share from 0 to 1 as a CSS colour. */
-export const heat = (v: number, alpha = 1) => { const [r, g, b] = heatRgb(v); return alpha === 1 ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${alpha})`; };
-/** Colours for things that are different, not more or less: chart series and body areas. */
-export const SERIES = ['#63c5ff', '#ef8acb', '#8793ff', '#42c9b0', '#c6a4ff'];
+export const heat = (v: number, family: Family = 'ember', alpha = 1) => { const [r, g, b] = heatRgb(v, family); return alpha === 1 ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${alpha})`; };
+/** Colours for things that are different, not more or less. Each is the clearest step of its family. */
+export const SERIES = ['#4497ff', '#ff8a2a', '#3fcaa8', '#f2639f', '#a39fff'];
+/** What each chart of the coach is about. */
+export const FAMILY_OF: Record<string, Family> = { strength: 'cobalt', records: 'cobalt', dose: 'cobalt', intensity: 'ember', volume: 'ember', muscles: 'ember', load: 'ember', effort: 'ember', reps: 'ember', rest: 'ember', monotony: 'ember', sessions: 'ember', plan: 'iris', calendar: 'ember', times: 'ember', adherence: 'iris', discipline: 'iris', punctuality: 'iris', steps: 'ember', active: 'ember', sleep: 'jade', bedtimes: 'jade', sleep_debt: 'jade', heart: 'orchid', readiness: 'jade', feeling: 'jade', mark: 'jade', weight: 'orchid', body: 'orchid', phone: 'iris' };
 export const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -6,6 +6,7 @@
   import { sheets } from '$lib/app/sheets.svelte';
   import { coaching } from '$lib/coach/store.svelte';
   import Agenda from '../shared/Agenda.svelte';
+  import Empty from '$lib/ui/Empty.svelte';
   import Notice from '$lib/ui/Notice.svelte';
   import Section from '$lib/ui/Section.svelte';
   import { Task } from '$lib/ui/task.svelte';
@@ -18,9 +19,9 @@
 </script>
 <Notice text={task.error} />
 {#if template}<WorkoutCard {template} {brief}>{#if main}<button type="button" class="btn wide" onclick={() => sheets.open({ kind: 'plan', date, planned: main })}>Change this day</button>{/if}</WorkoutCard>
-{:else}<section class="card dash"><h2 class="big">{agenda?.paused ? nice(agenda.paused) : change?.off ? 'Day off' : 'Rest day'}</h2>
-  {#if change?.off}<p class="small">You took this day off.</p><button type="button" class="btn" disabled={task.busy} onclick={() => task.run(() => coaching.removePlan(change!.id), 'Back to the schedule')}>Undo</button>
-  {:else if !app.templates.length}<button type="button" class="btn" onclick={() => nav.go('plan/new')}>Create a routine</button>{:else}<p class="small">Nothing planned from your routine.</p>{/if}</section>{/if}
+{:else}<Empty heat="jade" title={agenda?.paused ? nice(agenda.paused) : change?.off ? 'Day off' : 'Rest day'} text={change?.off ? 'You took this day off.' : app.templates.length ? 'Nothing planned from your routine. Muscles grow on days like this.' : ''}>
+  {#if change?.off}<button type="button" class="btn" disabled={task.busy} onclick={() => task.run(() => coaching.removePlan(change!.id), 'Back to the schedule')}>Undo</button>
+  {:else if !app.templates.length}<button type="button" class="btn solid" onclick={() => nav.go('plan/new')}>Create a routine</button>{/if}</Empty>{/if}
 {#if agenda && app.schemaVersion >= 20261231}
   {#if agenda.items.some((i) => !i.planned?.main)}<Section title="Also planned"><Agenda day={{ ...agenda, items: agenda.items.filter((i) => !i.planned?.main) }} /></Section>{/if}
   <button type="button" class="btn wide" onclick={() => sheets.open({ kind: 'plan', date, planned: null })}>Add a session to this day</button>{/if}

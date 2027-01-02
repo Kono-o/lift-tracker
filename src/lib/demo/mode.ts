@@ -27,7 +27,7 @@ if (DEMO) {
 	Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true });
 	const part = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, '').replaceAll('+', '-').replaceAll('/', '_');
 	const now = Math.floor(Date.now() / 1000), expires_at = now + SESSION_LENGTH;
-	const user = { id: DEMO_USER, aud: 'authenticated', role: 'authenticated', email: '', created_at: new Date().toISOString(), app_metadata: {}, user_metadata: {} };
+	const user = { id: DEMO_USER, aud: 'authenticated', role: 'authenticated', email: '', created_at: new Date().toISOString(), app_metadata: {}, user_metadata: { username: 'demo' } };
 	localStorage.setItem(DEMO_KEY, JSON.stringify({ access_token: [part({ alg: 'HS256', typ: 'JWT' }), part({ sub: DEMO_USER, exp: expires_at, iat: now, role: 'authenticated' }), 'demo'].join('.'), refresh_token: 'demo', token_type: 'bearer', expires_in: SESSION_LENGTH, expires_at, user }));
 
 	const real = window.fetch.bind(window), server = new URL(PUBLIC_SUPABASE_URL).origin;

@@ -4,6 +4,7 @@
   import { nice } from '$lib/app/fmt';
   import { sheets } from '$lib/app/sheets.svelte';
   import { coaching } from '$lib/coach/store.svelte';
+  import Empty from '$lib/ui/Empty.svelte';
   import Notice from '$lib/ui/Notice.svelte';
   import Agenda from '../shared/Agenda.svelte';
   import Done from './Done.svelte';
@@ -17,7 +18,7 @@
 {#if real.length}<Done {logs} {date} />
 {:else if app.isSelectedDayLogLoading}<p role="status">Loading this day…</p>
 {:else if app.isSelectedDayLogError}<Notice text="Could not load this day." retry={() => void app.retrySelectedDayLog()} />
-{:else if rest}<section class="card dash"><h2 class="big">Rest day</h2><div class="grid2"><button type="button" class="btn" onclick={() => app.undoRestLog(date)}>Remove</button><button type="button" class="btn" onclick={add}>I did train</button></div></section>
-{:else if days.state(date) === 'missed' && template}<section class="card dash"><p class="small">{agenda?.items.some((i) => i.state === 'excused') ? 'Not done, excused' : agenda?.items.some((i) => i.state === 'moved') ? 'Done on another day' : 'Not logged'}</p><h2 class="big">{nice(template.name)}</h2><p>Trained without the app? Fill it in, and it counts for your history, records and recovery.</p><button type="button" class="btn solid wide" onclick={add}>Add what you did</button></section>
-{:else}<section class="card dash"><h2>{app.isBeforeAccountCreation ? 'Before you started here' : 'No workout'}</h2><button type="button" class="btn" onclick={() => sheets.open({ kind: 'add_log', date, plan: null })}>Add a workout</button></section>{/if}
+{:else if rest}<Empty heat="jade" title="Rest day"><div class="row"><button type="button" class="btn solid" onclick={add}>I did train</button><button type="button" class="btn glass" onclick={() => app.undoRestLog(date)}>Remove</button></div></Empty>
+{:else if days.state(date) === 'missed' && template}<Empty title={nice(template.name)} text={`${agenda?.items.some((i) => i.state === 'excused') ? 'Not done, excused' : agenda?.items.some((i) => i.state === 'moved') ? 'Done on another day' : 'Not logged'}. Trained without the app? Fill it in, and it counts for your history, records and recovery.`}><button type="button" class="btn solid" onclick={add}>Add what you did</button></Empty>
+{:else}<Empty title={app.isBeforeAccountCreation ? 'Before you started here' : 'No workout'}><button type="button" class="btn solid" onclick={() => sheets.open({ kind: 'add_log', date, plan: null })}>Add a workout</button></Empty>{/if}
 {#if agenda && other.length}<Section title="Also that day"><Agenda day={{ ...agenda, items: other }} /></Section>{/if}

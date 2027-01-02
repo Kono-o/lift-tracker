@@ -55,9 +55,9 @@
     if (await confirm(mine ? { title: `Delete ${nice(routine!.name)}?`, body: 'Its workouts are deleted too. Your history stays.', yes: 'Delete routine', no: 'Keep it' } : { title: `Stop following ${nice(routine!.name)}?`, body: 'It leaves your list. The original is not touched.', yes: 'Stop following', no: 'Keep it' }) && await task.run(() => dropRoutine(app, routine!), mine ? 'Routine deleted' : 'Removed from your list')) nav.replace('plan/routines');
   }
 </script>
-{#if !routine}<Page title="Routine" parent="plan/routines"><Empty title="This routine is not in your list" text="It may have been deleted on another device."><a class="btn" href={to('plan', 'routines')}>My routines</a></Empty></Page>
-{:else}<Page title={nice(routine.name)} sub={[active ? 'Active' : 'Not active', mine ? '' : `by ${routine.owner_username ?? 'someone else'}, read only`].filter(Boolean).join(' · ')} parent="plan/routines">
-  {#snippet actions()}<button type="button" class="btn" onclick={() => menu = true}>Menu</button>{/snippet}
+{#if !routine}<Page title="Routine" parent="plan/routines"><Empty heat="iris" title="This routine is not in your list" text="It may have been deleted on another device."><a class="btn" href={to('plan', 'routines')}>My routines</a></Empty></Page>
+{:else}<Page title={nice(routine.name)} sub={[active ? 'Active' : 'Not active', mine ? '' : `by ${routine.owner_username ?? 'someone else'}, read only`].filter(Boolean).join(', ')} parent="plan/routines">
+  {#snippet actions()}<button type="button" class="btn icon box" aria-label="Menu" onclick={() => menu = true}><Glyph name="more" size={20} /></button>{/snippet}
   <Notice text={task.error} /><Notice text={failed} retry={open} />
   {#if !active}<button type="button" class="btn solid big wide" disabled={task.busy || app.workoutState === 'active'} onclick={() => task.run(() => app.activateRoutine(id), `${nice(routine!.name)} is active`)}>{app.workoutState === 'active' ? 'Finish your workout to switch' : 'Use this routine'}</button>{/if}
   {#if mine}
@@ -71,9 +71,9 @@
     {#if shared}<RoutinePreview routine={shared} units={app.units} open />{:else if !failed}<p role="status">Loading…</p>{/if}{/if}
 </Page>
 {#if menu}<Sheet title={nice(routine.name)} onclose={() => menu = false}><ul class="list">
-  {#if mine}<Item title="Rename" onclick={() => { menu = false; name = nice(routine!.name); renaming = true; }} />{/if}
-  <Item title="Check this routine" sub="Volume, balance, recovery and time" href={to('plan', 'analysis', id)} onclick={undefined} />
-  {#if mine}<Item title="Adapt to other equipment" sub="Hotel gym, home, or nothing at all" href={to('plan', 'adapt', id)} />{/if}
-  <Item title={mine ? 'Duplicate' : 'Copy to my routines'} onclick={copy} /><Item title="Export as a file" onclick={save} /><Item title={mine ? 'Delete' : 'Stop following'} onclick={drop} /></ul></Sheet>{/if}
+  {#if mine}<Item icon="edit" title="Rename" onclick={() => { menu = false; name = nice(routine!.name); renaming = true; }} />{/if}
+  <Item icon="pulse" title="Check this routine" sub="Volume, balance, recovery and time" href={to('plan', 'analysis', id)} onclick={undefined} />
+  {#if mine}<Item icon="swap" title="Adapt to other equipment" sub="Hotel gym, home, or nothing at all" href={to('plan', 'adapt', id)} />{/if}
+  <Item icon="copy" title={mine ? 'Duplicate' : 'Copy to my routines'} onclick={copy} /><Item icon="share" title="Export as a file" onclick={save} /><Item icon="trash" title={mine ? 'Delete' : 'Stop following'} onclick={drop} /></ul></Sheet>{/if}
 {#if renaming}<Sheet title="Rename routine" onclose={() => renaming = false} busy={task.busy}><Notice text={task.error} /><form class="stack" onsubmit={(e) => { e.preventDefault(); if (name.trim()) void rename(); }}><!-- svelte-ignore a11y_autofocus --><input aria-label="Name" maxlength="18" autofocus bind:value={name} /><button class="btn solid" disabled={!name.trim() || task.busy}>Save</button></form></Sheet>{/if}
 {/if}

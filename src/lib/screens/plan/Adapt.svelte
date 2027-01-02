@@ -25,7 +25,7 @@
   <Notice text={failed} retry={open} /><Notice text={task.error} />
   <div class="cols"><Section title="What is there?"><GymEditor gym={kit} onchange={(next) => kit = next} /></Section>
     {#if made}<div class="stack">
-      <Section title="What changes"><ul class="list">{#each made.swapped as s}<li class="item"><span class="grow"><span class="b">{nice(s.from)} → {s.to}</span><span class="small">{s.why}</span></span></li>{:else}<li class="item">Nothing. Everything can be done there.</li>{/each}{#each made.kept_out as k}<li class="item"><span class="grow"><span class="b">{nice(k.name)}</span><span class="small">Left out, nothing there replaces it</span></span></li>{/each}</ul></Section>
+      <Section title="What changes"><ul class="list">{#each made.swapped as s}<li class="item"><span class="grow"><span class="b">{s.to}</span><span class="small">Instead of {nice(s.from)}</span><span class="small">{s.why}</span></span></li>{:else}<li class="item">Nothing. Everything can be done there.</li>{/each}{#each made.kept_out as k}<li class="item"><span class="grow"><span class="b">{nice(k.name)}</span><span class="small">Left out, nothing there replaces it</span></span></li>{/each}</ul></Section>
       <details><summary class="link">See the whole routine</summary><RoutinePreview routine={made.routine} units={app.units} /></details>
       <button type="button" class="btn solid big wide" disabled={task.busy || app.workoutState === 'active'} onclick={() => save(true)}>{task.busy ? 'Saving…' : 'Save and use it now'}</button><button type="button" class="btn wide" disabled={task.busy} onclick={() => save(false)}>Only save it</button></div>{/if}</div>
 </Page>

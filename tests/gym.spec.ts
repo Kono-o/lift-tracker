@@ -121,7 +121,7 @@ test('the demo runs without an account and leaves nothing behind', async ({ page
   await shot(page, 'settings');
   expect(outside).toEqual([]);
   await page.getByRole('link', { name: /Create an account/ }).click();
-  await expect(page.getByRole('heading', { name: 'Create an account' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /demo|00de30/.test(key)))).toEqual([]);
 });
 

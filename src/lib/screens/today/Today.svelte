@@ -6,7 +6,8 @@
   import { coaching } from '$lib/coach/store.svelte';
   import { parseDateStr } from '$lib/dates';
 
-  import Meter from '$lib/ui/Meter.svelte';
+  import DotNum from '$lib/ui/DotNum.svelte';
+  import Ruler from '$lib/ui/Ruler.svelte';
   import Month from '$lib/ui/Month.svelte';
   import Page from '$lib/ui/Page.svelte';
   import Section from '$lib/ui/Section.svelte';
@@ -33,24 +34,27 @@
   <Session />
 {:else}
   <Page title={near(date, today)} sub={dateLong(date)}>
-    {#snippet actions()}{#if !app.isViewingToday}<button type="button" class="btn" onclick={() => app.selectDate(app.REAL_TODAY)}>Today</button>{:else if ready}<a class="ready" href={to('progress', 'recovery')} aria-label={`Readiness ${ready.score} of 100. ${ready.title}`}><span class="small">Readiness</span><strong>{ready.score}%</strong></a>{/if}{/snippet}
+    {#snippet actions()}{#if !app.isViewingToday}<button type="button" class="btn" onclick={() => app.selectDate(app.REAL_TODAY)}>Today</button>{:else if ready}<a class="ready" href={to('progress', 'recovery')} aria-label={`Readiness ${ready.score} of 100. ${ready.title}`}><DotNum text={ready.score} size={26} label="" /><span>Readiness</span></a>{/if}{/snippet}
     <DayStrip />
-    <div class="cols" style="margin-top:4px">
-      <div class="stack">
+    <div class="cols">
+      <div class="stack main">
         {#if app.isViewingToday}
           {#if app.workoutState === 'done' || app.workoutState === 'skipped'}<Done logs={app.todayLogs} date={today} />{:else}<Idle />{/if}
           {#if several && agenda}<Section title="Today" href={to('plan', 'schedule')}><Agenda day={agenda} onstart={start} /></Section>{/if}
-          <Asks />
         {:else if app.isFuture}<Future {date} />
         {:else}<Past {date} />{/if}
-        {#if !app.isFuture}<Numbers day={date} />{/if}
       </div>
       <aside class="stack loose">
-        {#if app.isViewingToday && ready}<div class="desk-only"><Section title="Readiness" href={to('progress', 'recovery')} more="Why"><Meter label={ready.title} value={ready.score} max={100} cool text={`${ready.score} of 100`} /><p class="small">{ready.advice}</p></Section></div>{/if}
+        {#if app.isViewingToday}<Asks />{/if}
+        {#if !app.isFuture}<Numbers day={date} />{/if}
+        {#if app.isViewingToday && ready}<Section title="Readiness" href={to('progress', 'recovery')} more="Why" heat="jade"><div class="score"><DotNum text={ready.score} size={56} label={`${ready.score} of 100`} /><div class="grow"><h3>{ready.title}</h3><Ruler share={ready.score / 100} ticks={41} /></div></div><p class="small">{ready.advice}</p></Section>{/if}
         <div class="desk-only"><Section title="Calendar"><Month selected={date} onpick={go} /></Section></div>
         {#if app.isViewingToday && coach && app.schemaVersion >= 20261231}<div class="row wrap"><button type="button" class="btn" onclick={() => sheets.open({ kind: 'plan', date: today, planned: null })}>Add a session</button><button type="button" class="btn" onclick={() => sheets.open({ kind: 'activity', day: today })}>Add activity</button></div>{/if}
       </aside>
     </div>
   </Page>
 {/if}
-<style>.ready strong {color:var(--h5);font-weight:520;} .ready { display: flex; align-items: center; gap: 8px; text-decoration: none; }</style>
+<style>
+  .ready { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-decoration: none; color: #3fcaa8; } .ready span { font-size: .88rem; line-height: 1; color: var(--soft); }
+  .main { gap: 30px; } .score { display: flex; align-items: center; gap: 22px; color: var(--h5); } .score .grow { display: flex; flex-direction: column; gap: 10px; color: #fff; }
+</style>

@@ -210,7 +210,7 @@ function markRecords(sessions: ExerciseSession[]) {
 export function describeSets(session: ExerciseSession, load: (kg: number) => string, clock: (seconds: number) => string, far: (metres: number) => string = (m) => `${m} m`): string {
 	let kg = -1;
 	return session.sets.filter((set) => set.kind !== 'warmup').map((set) => {
-		if (session.timed) return [set.kg ? load(set.kg) : '', set.distance ? far(set.distance) : '', clock(set.seconds ?? 0)].filter(Boolean).join(' · ');
+		if (session.timed) return [set.kg ? load(set.kg) : '', set.distance ? far(set.distance) : '', clock(set.seconds ?? 0)].filter(Boolean).join(' × ');
 		const same = set.kg === kg;
 		kg = set.kg;
 		return same || !set.kg ? String(set.reps) : `${load(set.kg)} × ${set.reps}`;

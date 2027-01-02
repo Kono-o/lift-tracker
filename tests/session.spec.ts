@@ -95,8 +95,8 @@ test('a workout finished offline survives a reload and syncs once', async ({ pag
   await expect(waiting(page)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Push' })).toBeVisible();
   state.offline = false;
-  await page.getByRole('button', { name: /Details/ }).click();
-  await page.getByRole('button', { name: 'Sync now' }).click();
+  await page.getByRole('button', { name: /will sync later/ }).click();
+  await page.getByRole('button', { name: /^(Sync now|Try again)$/ }).click();
   await expect(waiting(page)).toHaveCount(0);
   expect(state.calls.filter((call) => call.name === 'complete_workout_session')).toHaveLength(1);
   expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes(':finished:')).map((key) => localStorage.getItem(key)).join(''))).not.toContain('Push');
@@ -333,6 +333,6 @@ test('the exercise shortcut directs the next log to that lift', async ({ page })
   await incline.click();
   await expect(page.locator('.set-dock')).toContainText('Incline dumbbell press');
   await page.getByRole('button', { name: 'Log 10 reps' }).click();
-  await expect(incline).toContainText('1 / 3');
-  await expect(queue.getByRole('button', { name: /Barbell bench press/ })).toContainText('0 / 3');
+  await expect(incline).toContainText('1 of 3 sets');
+  await expect(queue.getByRole('button', { name: /Barbell bench press/ })).toContainText('0 of 3 sets');
 });

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import Logo from '$lib/ui/Logo.svelte';
   import { siteOrigin } from '$lib/site';
 
   type Json = Record<string, any>;
@@ -89,22 +90,22 @@
 {#snippet block(id: string, text: string)}
   <div class="block"><pre>{text}</pre><button class="btn" type="button" onclick={() => copy(id, text)}>{copied === id ? 'Copied' : failedCopy === id ? 'Select it to copy' : 'Copy'}</button></div>
 {/snippet}
-<main><article class="stack">
-  <a class="link" href="/">← Lift Tracker</a>
-  <h1>Your training, anywhere</h1>
-  <p>One key gives a script, spreadsheet, calendar or assistant your workouts, and lets it log new ones. Exercises go by name, weights in kg or lb, dates as <code>today</code> or <code>-30d</code>.</p>
-
+<main>
+  <div class="top"><a class="brand" href="/"><Logo size={26} />Lift Tracker</a><a class="btn box" href="/#/you/api">Get a key</a></div>
+  <header><h1>Your training, anywhere</h1>
+  <p>One key gives a script, spreadsheet, calendar or assistant your workouts, and lets it log new ones. Exercises go by name, weights in kg or lb, dates as <code>today</code> or <code>-30d</code>.</p></header>
+  <div class="page"><nav aria-label="On this page"><a href="#start">Start</a><a href="#recipes">Ready to paste</a><a href="#behaviour">How it behaves</a><a href="#endpoints">Endpoints</a></nav>
+  <article class="stack" id="start">
   <ol class="steps">
-    <li>In the app, open <a href="/#/you/api">You, then API keys</a>, and create a key.</li>
-    <li>Paste it here to fill in every example below. It stays in this tab.
-      <input type="password" bind:value={key} placeholder="lt_…" aria-label="API key" autocomplete="off" spellcheck="false" /></li>
+    <li><span>In the app, open <a href="/#/you/api">You, then API keys</a>, and create a key.</span></li>
+    <li><span>Paste it here to fill in every example below. It stays in this tab.
+      <input type="password" bind:value={key} placeholder="lt_…" aria-label="API key" autocomplete="off" spellcheck="false" /></span></li>
     <li>Make a request.</li>
   </ol>
   <div class="join" role="group" aria-label="Example language">{#each ['curl', 'JavaScript', 'Python'] as const as item}<button class="btn" type="button" aria-pressed={language === item} onclick={() => language = item}>{item}</button>{/each}</div>
   {@render block('first', code({ method: 'GET' }, base + '/today'))}
   {@render block('log', code({ method: 'POST', body: { example: { exercises: [{ exercise: 'Bench press', sets: '3x8@60' }, { exercise: 'Plank', sets: '3x45s' }] } } }, base + '/workouts'))}
 
-  <nav class="row wrap" aria-label="On this page"><a class="link" href="#recipes">Ready to paste</a><a class="link" href="#behaviour">How it behaves</a><a class="link" href="#endpoints">Endpoints</a></nav>
 
   <h2 id="recipes">Ready to paste</h2>
   <div class="list">{#each recipes as recipe (recipe.title)}
@@ -153,34 +154,37 @@
     {/each}</div>
   {/each}
   <p class="small">The first version at <code>/api/v1</code> still answers signed-in sessions and will not change.</p>
-</article></main>
+</article></div></main>
 
 <style>
-  article { max-width: 832px; margin: auto; padding: 24px 16px 80px; }
-  @media (min-width: 900px) { article { padding: 40px 32px 96px; } }
-  h2 { font-size: 1.3rem; margin-top: 28px; scroll-margin-top: 16px; }
-  h3 { margin-top: 16px; }
-  nav { gap: 0 20px; }
-  .steps input { margin-top: 6px; }
+  main { max-width: 1240px; margin: auto; padding: calc(var(--safe-t) + 22px) 18px 90px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 540; }
+  header { padding: 54px 0 34px; max-width: 46rem; } h1 { font-size: clamp(2.6rem, 9vw, 4.4rem); font-weight: 460; letter-spacing: -.05em; line-height: 1; } header p { margin-top: 18px; font-size: 1.1rem; color: var(--soft); }
+  article { min-width: 0; max-width: 820px; }
+  h2 { font-size: 1.7rem; font-weight: 490; letter-spacing: -.035em; margin-top: 54px; scroll-margin-top: 24px; } h3 { margin-top: 30px; }
+  nav { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; padding-bottom: 20px; } nav a { flex: none; color: var(--soft); text-decoration: none; min-height: 40px; display: flex; align-items: center; transition: color .2s; } nav a:hover { color: #fff; }
+  .steps li > span { flex: 1; }
+  .steps input { margin-top: 10px; }
   .block { position: relative; }
-  pre { padding: 12px; border: var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .block pre { padding-bottom: 56px; }
-  .block .btn { position: absolute; right: 0; bottom: 0; }
-  .output { max-height: 416px; margin-top: 8px; }
-  code { overflow-wrap: anywhere; }
-  summary { display: flex; align-items: center; gap: 4px 12px; min-height: 52px; padding: 8px 0; font-weight: 600; }
+  pre { padding: 18px 20px; border-radius: 22px; background: var(--well); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; line-height: 1.6; }
+  .block pre { padding-bottom: 66px; }
+  .block .btn { position: absolute; right: 12px; bottom: 12px; }
+  .output { max-height: 416px; overflow: auto; margin-top: 8px; }
+  code { overflow-wrap: anywhere; font-size: .92em; }
+  summary { display: flex; align-items: center; gap: 4px 14px; min-height: 62px; padding: 12px 0; font-weight: 520; cursor: pointer; }
   summary::-webkit-details-marker { display: none; }
-  summary::before { content: '+'; flex: none; width: 16px; font-weight: 700; }
+  summary::before { content: '+'; flex: none; width: 16px; color: var(--soft); font-size: 1.3rem; font-weight: 400; line-height: 1; }
   details[open] > summary::before { content: '−'; }
-  details[open] { padding-bottom: 16px; }
-  details > p { margin-bottom: 8px; }
+  details[open] { padding-bottom: 22px; }
+  details > p { margin-bottom: 12px; color: var(--soft); }
   .endpoint > summary { flex-wrap: wrap; }
-  .endpoint > summary > span { flex: 1 1 240px; font-weight: 400; }
-  .endpoint > summary > b { width: 56px; font-size: .8rem; }
-  .params { display: grid; gap: 12px; margin: 12px 0; }
-  .params input, .params select { margin-top: 4px; }
-  .run { margin-top: 8px; }
-  dl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: var(--line); }
-  dl dt { font-weight: 600; }
+  .endpoint > summary > span { flex: 1 1 240px; font-weight: 400; color: var(--soft); }
+  .endpoint > summary > b { width: 62px; font-size: .84rem; font-weight: 600; } .GET { color: #3fcaa8; } .POST { color: #4497ff; } .PATCH, .PUT { color: #ffb02e; } .DELETE { color: #ff7468; }
+  .params { display: grid; gap: 16px; margin: 16px 0; }
+  .params input, .params select { margin-top: 6px; }
+  .run { margin-top: 12px; }
+  dl > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 20px; padding: 16px 0; border-top: var(--line); }
+  dl dt { font-weight: 540; } dl dd { color: var(--soft); } dl code { color: #fff; }
   @media (max-width: 560px) { dl > div { grid-template-columns: minmax(0, 1fr); } .endpoint > summary > span { flex-basis: 100%; } }
+  @media (min-width: 1000px) { main { padding-inline: 40px; } header { padding: 90px 0 56px; } .page { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 60px; } nav { position: sticky; top: 30px; flex-direction: column; align-self: start; gap: 2px; } }
 </style>

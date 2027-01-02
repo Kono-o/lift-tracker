@@ -52,14 +52,15 @@
 <div class="dial" class:turning class:off={disabled} style:height={`${height}px`} role="slider" tabindex={disabled ? -1 : 0} aria-label={`${label} dial`} aria-valuenow={say(Math.round(at))} aria-valuemin={min} aria-valuemax={max} aria-valuetext={`${say(Math.round(at))} ${unit}`} aria-disabled={disabled}
   bind:clientWidth={wide} onkeydown={key} {@attach wheel}>
   <svg width={wide} {height} aria-hidden="true">
-    {#each notches as { n, x, fade, big } (n)}<line x1={x} x2={x} y1={7} y2={big ? 24 : 16} stroke="var(--fg)" stroke-width={big ? 1.8 : 1.2} opacity={fade * (big ? .95 : .45)} />{#if big}<text {x} y={height - 9} text-anchor="middle" opacity={fade * (Math.abs(n - at) < major / 2 ? 1 : .55)}>{say(n)}</text>{/if}{/each}
+    {#each notches as { n, x, fade, big } (n)}<line x1={x} x2={x} y1={7} y2={big ? 24 : 16} stroke="#fff" stroke-width={big ? 1.6 : 1.2} opacity={fade * (big ? .95 : .45)} />{#if big}<text {x} y={height - 9} text-anchor="middle" opacity={fade * (Math.abs(n - at) < major / 2 ? 1 : .55)}>{say(n)}</text>{/if}{/each}
   </svg><i></i>
 </div>
 <style>
-  .dial { position: relative; width: 100%; border-radius: 14px; overflow: hidden; cursor: grab; user-select: none; -webkit-user-select: none; background: linear-gradient(90deg, #000, #141416 22%, #232326 50%, #141416 78%, #000); box-shadow: var(--sink); }
+  .dial { position: relative; width: 100%; overflow: hidden; cursor: grab; user-select: none; -webkit-user-select: none; }
   .dial:active { cursor: grabbing; }
   svg { position: absolute; inset: 0; }
-  text { font: 11px var(--mono); fill: var(--fg); }
-  i { position: absolute; left: 50%; top: 0; width: 2px; height: 30px; margin-left: -1px; border-radius: 2px; background: linear-gradient(var(--h5), var(--h4)); box-shadow: 0 0 12px 1px var(--h4); transition: height .25s var(--spring), box-shadow .2s; }
-  .turning i { height: 34px; box-shadow: 0 0 22px 4px var(--h4); }
+  text { font: 480 12px var(--sans); font-variant-numeric: tabular-nums; fill: #fff; }
+  /* The needle. */
+  i { position: absolute; left: 50%; top: 0; width: 2px; height: 28px; margin-left: -1px; background: var(--now); transition: height .25s var(--spring); } i::before { content: ''; position: absolute; left: -4px; top: 0; border: 5px solid transparent; border-top: 7px solid var(--now); border-bottom: 0; }
+  .turning i { height: 34px; }
 </style>

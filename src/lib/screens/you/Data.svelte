@@ -82,16 +82,15 @@
 </script>
 <Page title="Your data" parent="you">
   <input type="file" class="sr" tabindex="-1" aria-label="File to bring in" accept=".csv,.json,application/json,text/csv,text/plain" disabled={task.busy || offline} bind:this={input} onchange={choose} />
-  <Notice text={found || archive ? '' : task.error} />{#if done}<p class="card b" role="status">{done}</p>{/if}
+  <Notice text={found || archive ? '' : task.error} />{#if done}<p class="b" role="status">{done}</p>{/if}
   {#if offline}<p class="small">You are offline. Exporting workouts still works.</p>{:else if pending}<p class="small">Finish your workout and let everything sync before you back up or restore.</p>{/if}
-  <div class="cols half"><Section title="Bring in" about="From Strong, Hevy, FitNotes or any CSV with a date, an exercise, weight and reps. Days you already logged here are never touched.">
-    <button type="button" class="btn solid wide" disabled={task.busy || offline} onclick={() => input?.click()}>Choose a CSV file</button>
-    <details><summary class="link">Where do I find it?</summary><ul class="list" style="margin-top:8px"><li class="item"><span class="grow"><span class="b">Strong</span><span class="small">Settings, then Export Strong Data</span></span></li><li class="item"><span class="grow"><span class="b">Hevy</span><span class="small">Settings, then Export and Import Data, then Export Workouts</span></span></li><li class="item"><span class="grow"><span class="b">FitNotes</span><span class="small">Settings, then Spreadsheet Export, then Workout Data</span></span></li><li class="item"><span class="grow"><span class="b">Something else</span><span class="small">One row for each set, with a header on top</span></span></li></ul></details>
-    <h3>Restore a backup</h3><p class="small">Only into an account without workouts or routines. Your username and password stay.</p>
-    <button type="button" class="btn wide" disabled={task.busy || offline || !backups} onclick={() => input?.click()}>Choose a backup file</button></Section>
-  <Section title="Take out" about="It is yours. Take it whenever you like.">
-    <button type="button" class="btn wide" disabled={task.busy || !training.logs.length} onclick={() => save('csv')}>Export workouts as CSV</button><p class="small">{training.logs.length ? 'Every set, for spreadsheets and other apps.' : 'There are no workouts to export yet.'}</p>
-    <button type="button" class="btn wide" disabled={task.busy || offline || pending || !backups} onclick={() => save('json')}>Back up account</button><p class="small">Everything: routines, workouts, body, sleep and settings, to restore later.</p></Section></div>
+  <div class="cols half"><Section title="Bring in"><ul class="list">
+      <li class="line"><div><p class="b">Another app</p><p class="small">Strong, Hevy, FitNotes or any CSV with a date, an exercise, weight and reps. Days you already logged here are never touched.</p></div><button type="button" class="btn solid" disabled={task.busy || offline} onclick={() => input?.click()}>Choose a CSV file</button>
+        <details><summary class="link">Where do I find it?</summary><dl>{#each [['Strong', 'Settings, then Export Strong Data'], ['Hevy', 'Settings, then Export and Import Data, then Export Workouts'], ['FitNotes', 'Settings, then Spreadsheet Export, then Workout Data'], ['Something else', 'One row for each set, with a header on top']] as [name, where]}<dt>{name}</dt><dd>{where}</dd>{/each}</dl></details></li>
+      <li class="line"><div><p class="b">A backup of this app</p><p class="small">Only into an account without workouts or routines. Your username and password stay.</p></div><button type="button" class="btn" disabled={task.busy || offline || !backups} onclick={() => input?.click()}>Choose a backup file</button></li></ul></Section>
+  <Section title="Take out"><ul class="list">
+      <li class="line"><div><p class="b">Every set as a spreadsheet</p><p class="small">{training.logs.length ? 'A CSV that other apps can read too.' : 'There are no workouts to export yet.'}</p></div><button type="button" class="btn" disabled={task.busy || !training.logs.length} onclick={() => save('csv')}>Export workouts as CSV</button></li>
+      <li class="line"><div><p class="b">Everything</p><p class="small">Routines, workouts, body, sleep and settings, to restore later.</p></div><button type="button" class="btn" disabled={task.busy || offline || pending || !backups} onclick={() => save('json')}>Back up account</button></li></ul></Section></div>
 </Page>
 {#if archive}{@const s = archive.sections}<Sheet title="Restore this backup?" subtitle={`${archive.account.username}, ${dateShort(archive.exported_at.slice(0, 10))}`} onclose={() => archive = null} busy={task.busy}>
   <Notice text={task.error} /><dl class="tiles"><div><dt>Workouts</dt><dd>{s.workout_history.length}</dd></div><div><dt>Routines</dt><dd>{s.routines.length}</dd></div><div><dt>Weigh-ins</dt><dd>{s.body_readings.length}</dd></div><div><dt>Metric entries</dt><dd>{s.stat_logs.length}</dd></div></dl>
@@ -104,3 +103,7 @@
     {#if found.workouts.length > fresh.length}<p class="small">{many(found.workouts.length - fresh.length, 'workout')} from days you already have stay out.</p>{/if}{#if found.skipped}<p class="small">{many(found.skipped, 'row')} without reps or time {found.skipped === 1 ? 'is' : 'are'} left out.</p>{/if}
     {#if found.needsUnit}<Pick label="Weights in the file are in" options={[['kg', 'kg'], ['lb', 'lb']]} value={unit} onpick={(v) => { unit = v; read(); }} />{/if}{/if}
   {#snippet footer()}<button type="button" class="btn" disabled={task.busy} onclick={() => found = null}>Cancel</button><button type="button" class="btn solid" disabled={task.busy || !fresh.length} onclick={run}>{task.busy ? 'Working…' : 'Import'}</button>{/snippet}</Sheet>{/if}
+<style>
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 16px 0; } .line > div { flex: 1 1 15rem; } .line .small { margin-top: 2px; } details { flex: 1 0 100%; }
+  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 20px; padding-top: 10px; } dt { font-weight: 520; } dd { color: var(--soft); }
+</style>

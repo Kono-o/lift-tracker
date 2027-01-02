@@ -1,14 +1,17 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  let { title, about = '', href = '', more = 'See all', action, children }: { title: string; about?: string; href?: string; more?: string; action?: Snippet; children: Snippet } = $props();
+  import Glyph from './Glyph.svelte';
+  import type { Family } from './heat';
+  let { title, about = '', href = '', more = 'See all', heat, action, children }: { title: string; about?: string; href?: string; more?: string; /** Colours everything inside by subject. */ heat?: Family; action?: Snippet; children: Snippet } = $props();
 </script>
-<section class="stack" style="gap:8px" aria-label={title}>
-  <div class="row between heading"><h2>{title}</h2>{#if href}<a class="link small b"  {href} aria-label={`${more}: ${title}`}>{more}</a>{/if}{@render action?.()}</div>
-  {#if about}<p class="small" style="padding-inline:2px;margin-top:-4px">{about}</p>{/if}
+<section class="stack" aria-label={title} data-heat={heat}>
+  <div class="head"><div class="row between"><h2>{title}</h2>{#if href}<a {href} aria-label={`${more}: ${title}`}>{more}<Glyph name="chevronRight" size={15} /></a>{/if}{@render action?.()}</div>
+  {#if about}<p class="small">{about}</p>{/if}</div>
   {@render children()}
 </section>
 <style>
-  .heading { padding-inline:1px; min-height:26px; }
-  .heading h2 { font:600 1.38rem/1.12 var(--display); letter-spacing:-.012em; color:var(--fg); }
-  .heading a { min-height:40px; margin-block:-7px; color:var(--h5); }
+  section { gap: 12px; }
+  .row { min-height: 30px; }
+  a { position: relative; display: inline-flex; align-items: center; gap: 2px; min-height: 30px; color: var(--soft); text-decoration: none; font-size: .95rem; transition: color .2s; } a::after { content: ''; position: absolute; inset: -7px; } a:hover { color: var(--fg); }
+  p { margin-top: 2px; max-width: 42rem; }
 </style>

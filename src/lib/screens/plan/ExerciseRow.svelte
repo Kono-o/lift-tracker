@@ -19,10 +19,10 @@
   const app = useApp(), timed = $derived(row.exercise_type === 'time'), rest = $derived((row.rest_minutes || 0) * 60 + (row.rest_seconds || 0)), length = $derived((row.target_minutes || 0) * 60 + (row.target_seconds || 0));
   const v = $derived(variationOf(row)), loads = $derived(!timed || (app.withCatalog && takesWeight(v)));
   const put = (change: Partial<Row>) => onchange({ ...row, ...change });
-  const line = $derived([targetText(row), row.current_weight ? formatLoad(row.current_weight, app.units) : '', rest ? `rest ${timer(rest)}` : '', row.setup_label ?? ''].filter(Boolean).join(' · '));
+  const line = $derived([targetText(row), row.current_weight ? formatLoad(row.current_weight, app.units) : '', rest ? `rest ${timer(rest)}` : '', row.setup_label ?? ''].filter(Boolean).join(', '));
   function type(next: 'reps' | 'time') { const copy = { ...row }; applyDraftExerciseType(copy, next); if (next === 'time') copy.target_reps_max = null; onchange(copy); }
 </script>
-<li class="card" class:open>
+<li class:open>
   <button type="button" class="head" aria-expanded={open} onclick={ontoggle}><span class="grow"><span class="b">{nice(row.name) || 'New exercise'}</span><span class="small num">{line}</span></span>{#if row.linked && place < count - 1}<span class="tag">Superset</span>{/if}{#if open}<Glyph name="chevronUp" size={18} />{:else}<Glyph name="chevronDown" size={18} />{/if}</button>
   {#if open}
     {#if !row.catalog_key}<Field label="Name"><input maxlength="40" value={row.name} onchange={(e) => put({ name: e.currentTarget.value })} /></Field><Pick label="Counted in" options={[['reps', 'Reps'], ['time', 'Time']]} value={row.exercise_type} onpick={type} />{/if}
@@ -45,4 +45,7 @@
       <button type="button" class="btn grow" onclick={onswap}>Swap</button><button type="button" class="btn grow" onclick={onremove}>Remove</button></div>
   {/if}
 </li>
-<style>.open { border-width: 3px; padding: 14px; } .head { display: flex; align-items: center; gap: 8px; min-height: 44px; } .head .grow { display: flex; flex-direction: column; }</style>
+<style>
+  li { display: flex; flex-direction: column; gap: 18px; transition: padding .3s var(--out); } .open { padding: 6px 0 30px; }
+  .head { display: flex; align-items: center; gap: 12px; min-height: 72px; transition: opacity .2s; } .head:active { opacity: .6; } .head .grow { display: flex; flex-direction: column; gap: 2px; } .head .b { font-size: 1.1rem; letter-spacing: -.015em; transition: font-size .3s var(--out); } .open .head .b { font-size: 1.5rem; font-weight: 520; line-height: 1.15; } .head > :global(svg) { color: var(--soft); }
+</style>

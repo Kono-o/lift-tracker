@@ -4,27 +4,25 @@
   import { dateLong, nice, round, timer } from '$lib/app/fmt';
   import { summarize } from '$lib/training/analytics';
   import { training } from '$lib/training/store.svelte';
-  import Logo from '$lib/ui/Logo.svelte';
+  import { shares } from '$lib/app/peaks';
+  import DotNum from '$lib/ui/DotNum.svelte';
+  import Glow from '$lib/ui/Glow.svelte';
   import { formatLoad, formatVolume } from '$lib/units';
-  /** A finished workout as a printed slip: every lift on its own line, totals underneath. */
+  /** A finished workout: the field it burned, totals in dots, and every lift on its own line. */
   let { log, children }: { log: WorkoutHistory; children?: import('svelte').Snippet } = $props();
   const app = useApp(), sum = $derived(summarize(log, training.logs)), lifts = $derived(log.workout_snapshot?.exercises ?? []);
-  const top = (row: (typeof lifts)[number]) => { const sets = row.sets.filter((s) => s.type !== 'warmup'), kg = Math.max(0, ...sets.map((s) => s.weight ?? row.weight_before ?? 0)); return { load: row.exercise_type === 'time' ? '' : kg ? formatLoad(kg, app.units) : '', did: sets.map((s) => row.exercise_type === 'time' ? timer(s.seconds_completed ?? 0) : s.reps_completed ?? 0).join(' ') }; };
+  const top = (row: (typeof lifts)[number]) => { const sets = row.sets.filter((s) => s.type !== 'warmup'), kg = Math.max(0, ...sets.map((s) => s.weight ?? row.weight_before ?? 0)); return { load: row.exercise_type === 'time' ? '' : kg ? formatLoad(kg, app.units) : '', did: sets.map((s) => row.exercise_type === 'time' ? timer(s.seconds_completed ?? 0) : s.reps_completed ?? 0).join(', ') }; };
 </script>
-<div class="slip" role="group" aria-label={`${nice(log.template_name_snapshot) || 'Workout'}, summary`}>
-  <div class="art"><Logo size={40} /></div>
-  <div class="head"><h2>{nice(log.template_name_snapshot) || 'Workout'}</h2><p>{dateLong(log.workout_date)}</p></div>
-  <table><tbody>{#each lifts as row (row.exercise_id)}{@const t = top(row)}{#if row.sets.length}<tr><td>{nice(row.name)}</td><td>{t.load}</td><td>{t.did}</td></tr>{/if}{/each}</tbody></table>
-  <dl><div><dt>Time</dt><dd>{timer(log.duration_seconds ?? 0)}</dd></div><div><dt>Sets</dt><dd>{round(sum.sets)}</dd></div>{#if sum.volume}<div><dt>Lifted</dt><dd>{formatVolume(sum.volume, app.units)}</dd></div>{/if}{#if sum.records.length}<div class="best"><dt>{sum.records.length === 1 ? 'Record' : 'Records'}</dt><dd>{sum.records.length}</dd></div>{/if}</dl>
+<article role="group" aria-label={`${nice(log.template_name_snapshot) || 'Workout'}, summary`}>
+  <div class="field top"><Glow name={nice(log.template_name_snapshot) || 'Workout'} peaks={shares(lifts.map((row) => row.sets.reduce((n, s) => n + (s.type === 'warmup' ? 0 : row.exercise_type === 'time' ? (s.seconds_completed ?? 0) * 6 : (s.reps_completed ?? 0) * Math.max(10, s.weight ?? row.weight_before ?? 0)), 0)))} />
+    <dl><div><dd><DotNum text={timer(log.duration_seconds ?? 0)} size={34} /></dd><dt>time</dt></div><div><dd><DotNum text={round(sum.sets)} size={34} /></dd><dt>sets</dt></div>{#if sum.volume}{@const v = formatVolume(sum.volume, app.units).match(/^([\d.,]+)\s*(.*)$/)}<div><dd><DotNum text={v?.[1] ?? ''} size={34} /></dd><dt>{v?.[2]} lifted</dt></div>{/if}{#if sum.records.length}<div><dd><DotNum text={sum.records.length} size={34} /></dd><dt>{sum.records.length === 1 ? 'record' : 'records'}</dt></div>{/if}</dl>
+    <div class="head"><h2>{nice(log.template_name_snapshot) || 'Workout'}</h2><p>{dateLong(log.workout_date)}</p></div></div>
   {@render children?.()}
-</div>
+  <ul class="list">{#each lifts as row (row.exercise_id)}{@const t = top(row)}{#if row.sets.length}<li class="item"><span class="grow b">{nice(row.name)}</span><span class="right num"><span>{t.load}</span><span class="small">{t.did}</span></span></li>{/if}{/each}</ul>
+</article>
 <style>
-  .slip { position: relative; isolation: isolate; padding: 18px 16px 24px; font-family: var(--mono); letter-spacing: 0; font-size: .92rem; background: #101012; animation: print .7s cubic-bezier(.3, .9, .3, 1);
-    /* Torn off along the teeth of the printer. */
-    --cut: conic-gradient(from 135deg at top, transparent 90deg, #000 0) 0 100% / 12px 7px repeat-x; mask: var(--cut), linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat; border-radius: 22px 22px 0 0; }
-  @keyframes print { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
-  .art { height: 56px; color: var(--h5); }
-  .head h2 { font: 560 1.7rem/1.05 var(--sans), sans-serif; letter-spacing: -.035em; } .head p { color: var(--soft); margin: 3px 0 10px; }
-  table { border-top: 1px dashed rgb(225 239 255 / .3); } td { padding: 5px 0; vertical-align: top; } tr:first-child td { padding-top: 10px; } td:nth-child(n + 2) { text-align: right; padding-left: 10px; white-space: nowrap; color: var(--soft); }
-  dl { margin-top: 8px; padding-top: 10px; border-top: 1px dashed rgb(225 239 255 / .3); display: flex; flex-wrap: wrap; gap: 8px 22px; } dt { color: var(--soft); font-size: .84rem; } dd { font-size: 1.15rem; } .best dd { color: var(--h5); }
+  article { display: flex; flex-direction: column; gap: 22px; } .top { display: flex; flex-direction: column; min-height: clamp(360px, 48svh, 440px); padding: 24px; margin-inline: -12px; }
+  dl { display: flex; flex-direction: column; align-items: flex-end; gap: 15px; } dl div { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; } dt { font-size: .93rem; line-height: 1; color: rgb(255 255 255 / .84); }
+  .head { margin-top: auto; padding-top: 18px; } h2 { font-size: clamp(2.4rem, 11vw, 3.1rem); line-height: 1; font-weight: 460; letter-spacing: -.045em; } p { margin-top: 10px; color: rgb(255 255 255 / .86); } .right { display: flex; flex-direction: column; }
+  @media (min-width: 900px) { .top { margin-inline: 0; padding: 34px; border-radius: 40px; min-height: 460px; } }
 </style>

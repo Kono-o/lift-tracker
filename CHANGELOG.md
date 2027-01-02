@@ -6,6 +6,11 @@ All notable changes to Lift Tracker are documented here.
 
 No database change is needed.
 
+- **A new design from the ground up**, on every screen, for phone and desktop: black and white with heat for data. Blue is strength, orange training, pink body, green recovery, violet the plan. See `docs/DESIGN.md`.
+- All settings are on one page with a list of its parts next to it.
+- Sign-in says at once if a username is free, what a password still needs, and when Caps Lock is on.
+- **Updates** can download by themselves and install while you are away from the app. Never during a workout. Release notes show afterwards.
+- Progress opens with twelve weeks you can slide along, and a tile for every subject.
 - **Taken?** One tap on a lift switches to its backup. The sets you did stay, the backup takes the rest with its own weight. One tap undoes it.
 - **Gyms.** Enter the plates, bars, dumbbells and machine stacks of each gym. Weights, steps, warm-ups and suggestions then only use what is there. Switch gyms from the workout menu.
 - Plates per side under the weight of every bar lift.

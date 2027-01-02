@@ -14,7 +14,9 @@
   import type { ScaleReading, ScaleStage, SettleMetric } from '$lib/scale/session';
   import { playSetLogged } from '$lib/sounds';
   import { fromDisplayMass, massRange, massUnit, toDisplayMass } from '$lib/units';
+  import DotNum from '$lib/ui/DotNum.svelte';
   import Field from '$lib/ui/Field.svelte';
+  import Glow from '$lib/ui/Glow.svelte';
   import Item from '$lib/ui/Item.svelte';
   import Notice from '$lib/ui/Notice.svelte';
   import Section from '$lib/ui/Section.svelte';
@@ -81,35 +83,40 @@
   }
   const BADGE = { USED: 'Last used', PAIRED: 'Paired', SAVED: 'Saved', NEARBY: 'Nearby' };
 </script>
+{#snippet face(warm: number)}<div class="field face"><Glow family="orchid" {warm} peaks={[.45, .9, .6]} name="scale" /><DotNum text={kg > 0 ? toDisplayMass(kg, units).toFixed(1) : '0.0'} size={72} label={`${kg > 0 ? toDisplayMass(kg, units).toFixed(1) : '0.0'} ${massUnit(units)}`} /><b>{massUnit(units)}</b></div>{/snippet}
 {#snippet actions()}
   {#if typing}<button type="button" class="btn" onclick={onclose}>Cancel</button><button type="button" class="btn solid" disabled={!can} onclick={save}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}</button>
   {:else if reading}<button type="button" class="btn" disabled={saving} onclick={again}>Measure again</button><button type="button" class="btn solid" disabled={!can} onclick={save}>{saving ? 'Saving…' : 'Save'}</button>
   {:else}<button type="button" class="btn" onclick={() => { client?.stop(); reset(); }}>Cancel</button>{/if}
 {/snippet}
-<Sheet title={editing ? 'Edit weigh-in' : 'Weigh in'} subtitle={!typing && label ? `${label}${battery != null ? ` · battery ${battery}%` : ''}` : ''} {onclose} busy={saving} footer={typing || reading || capturing ? actions : undefined}>
+<Sheet title={editing ? 'Edit weigh-in' : 'Weigh in'} subtitle={!typing && label ? `${label}${battery != null ? `, battery ${battery}%` : ''}` : ''} {onclose} busy={saving} footer={typing || reading || capturing ? actions : undefined}>
   <Notice text={error} />
   {#if typing}
     {#if editing}<p class="small">The {editing.source === 'scale' ? editing.device_label ?? 'scale' : 'typed'} reading from {formatMeasuredAt(editing.measured_at)}.</p>{:else if client && !client.supported()}<p class="small">{client.unsupportedReason() ?? 'Scales are not available here.'}</p>{/if}
     <!-- svelte-ignore a11y_autofocus -->
-    <Field label={`Weight (${massUnit(units)})`}><input class="big num" inputmode="decimal" autocomplete="off" autofocus placeholder="0.0" bind:value={weight} onkeydown={(e) => { if (e.key === 'Enter') void save(); }} /></Field>
+    <Field label={`Weight (${massUnit(units)})`}><input class="weight num" inputmode="decimal" autocomplete="off" autofocus placeholder="0.0" bind:value={weight} onkeydown={(e) => { if (e.key === 'Enter') void save(); }} /></Field>
     <Field label="Heart rate (bpm)" help="Optional"><input inputmode="numeric" autocomplete="off" bind:value={pulse} /></Field>
     <Field label="When"><input type="datetime-local" bind:value={when} /></Field>
     {#if weight && typedKg == null}<p class="small b">Enter a weight up to {massRange(units).max} {massUnit(units)}.</p>{:else if typedPulse === undefined}<p class="small b">Enter a pulse from 20 to 260, or leave it empty.</p>{:else if typedAt == null}<p class="small b">Choose a time up to now.</p>{/if}
     {#if !editing && client?.supported()}<button type="button" class="link" onclick={() => { typing = false; reset(); if (client?.canDiscover()) void client.scan(); }}>Use a Bluetooth scale</button>{/if}
   {:else if reading}
-    <p class="huge num" role="status">{toDisplayMass(kg, units).toFixed(1)} <span class="big">{massUnit(units)}</span></p>
+    {@render face(1)}
     <dl class="tiles">{#each results as row (row.metric.key)}<div title={`${row.metric.hint} ${TIER_HINT[row.tier]}`}><dt>{nice(row.metric.label)}</dt><dd>{row.text}</dd>{#if row.text !== 'not sent'}<span class="small">{TIER_LABEL[row.tier]}</span>{/if}</div>{/each}</dl>
     {#if !ready}<button type="button" class="btn wide" onclick={() => { onclose(); nav.go('you/body'); }}>Add sex, birth date and height for body fat and more</button>{/if}
     <button type="button" class="link" onclick={() => { weight = toDisplayMass(kg, units).toFixed(1); typing = true; }}>Numbers look wrong? Type them in</button>
   {:else if capturing}
-    <p class="huge num" class:off={locked == null && live.kg > 0}>{kg > 0 ? toDisplayMass(kg, units).toFixed(1) : '0.0'} <span class="big">{massUnit(units)}</span></p>
+    {@render face(locked != null ? .85 : live.kg > 0 ? .5 : .18)}
     <p role="status">{says}</p>
     <ul class="list"><li class="item"><span class="grow b">Weight</span>{locked != null ? 'Locked' : live.kg > 0 ? 'settling' : 'waiting'}</li><li class="item"><span class="grow b">Heart rate</span>{signal(settle.heart_rate, live.bpm, 'bpm')}</li><li class="item"><span class="grow b">Resistance</span>{signal(settle.impedance, live.ohms, 'Ω')}</li></ul>
   {:else}
     <p>Switch the scale on and step on it once to wake it.</p>
     <Section title="Scales">{#snippet action()}<button type="button" class="link small" disabled={scanning} onclick={() => client?.scan()}>{scanning ? 'Looking…' : 'Look again'}</button>{/snippet}
-      <ul class="list">{#each devices as device (device.id)}<Item title={deviceTitle(device)} sub={[BADGE[deviceBadge(device)], deviceTail(device)].filter(Boolean).join(' · ')} disabled={!client?.canPickById()} onclick={() => begin(device)} />{:else}<li class="item">{scanning ? 'Looking for scales…' : 'No scale found yet.'}</li>{/each}</ul></Section>
+      <ul class="list">{#each devices as device (device.id)}<Item title={deviceTitle(device)} sub={[BADGE[deviceBadge(device)], deviceTail(device)].filter(Boolean).join(', ')} disabled={!client?.canPickById()} onclick={() => begin(device)} />{:else}<li class="item">{scanning ? 'Looking for scales…' : 'No scale found yet.'}</li>{/each}</ul></Section>
     <button type="button" class="btn wide" onclick={() => begin()}>{client?.transportKind === 'sim' ? 'Use the simulated scale' : 'Choose from the Bluetooth list'}</button>
     <button type="button" class="btn wide" onclick={() => { typing = true; error = ''; }}>Type it in</button>
   {/if}
 </Sheet>
+<style>
+  .face { flex: none; height: 210px; display: flex; align-items: flex-end; gap: 10px; padding: 24px; } .face b { font-size: 1.2rem; font-weight: 520; line-height: 1; }
+  .weight { font-size: 2.6rem !important; font-weight: 440 !important; letter-spacing: -.045em; min-height: 78px !important; border-radius: 24px !important; text-align: center; }
+</style>

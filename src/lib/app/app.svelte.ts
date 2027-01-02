@@ -39,7 +39,6 @@ import type { BodyProfile, BodyProfileInput, BodyReading, BodyReadingInput } fro
 import { runDbActivityBatch } from '$lib/dbActivity';
 import { checkConnection } from '$lib/supabaseStatus';
 import { sanitizeStatLogValue } from '$lib/statSanitize';
-import { checkForPostUpdateChangelog, dismissUpdateThisLaunch, openInstallPermissionSettings, promptInstallApk, shouldShowUpdatePrompt, UpdaterNative, type UpdateInfo } from '$lib/updater';
 import { isNativeApp } from '$lib/native';
 import { AUTH_KEY, isSessionRevoked, storedSession } from '$lib/session';
 import { App } from '@capacitor/app';
@@ -66,23 +65,6 @@ export function createApp() {
 
   // Constants
   const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-
-  /** Render GitHub release notes (markdown) to sanitized HTML.
-   *  Falls back to basic <br> replacement if no DOM (SSR/build) or DOMPurify not ready.
-   */
-  async function renderChangelog(text: string): Promise<string> {
-    if (!text) return '';
-    try {
-      const [{ marked }, { default: DOMPurify }] = await Promise.all([
-        import('marked'),
-        import('dompurify'),
-      ]);
-      const rawHtml = marked.parse(text, { breaks: true, gfm: true }) as string;
-      return DOMPurify.sanitize(rawHtml, { ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a', 'code', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote'] });
-    } catch {
-      return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
-    }
-  }
 
   // "Today" must roll over at midnight. A module-load constant made the whole UI
   // (week strip, past/future gating, stats cutoffs, workout dates) stay on the
@@ -392,51 +374,6 @@ export function createApp() {
     return scheduleByDay.get(weekday)?.template_id ?? null;
   }
 
-  // Self-update (Android sideload only). Mirrors settings panel UX: centered + blur.
-  let showUpdatePrompt = $state(false);
-  let updateInfo = $state<UpdateInfo | null>(null);
-  let updateDownloadProgress = $state(0);
-  /** Once user taps Install we become unclosable until the OS install prompt or failure. */
-  let updateInstalling = $state(false);
-  let updateError = $state<string | null>(null);
-  /** Path returned by native downloadUpdate (e.g. "updates/lift-tracker-update.apk").
-   *  Lets us re-attempt *only* the install step after the user grants unknown-sources permission
-   *  and returns to the app, without re-downloading or hitting the updateInstalling guard.
-   */
-  let downloadedApkPath = $state<string | null>(null);
-
-  /** Reactive flag for the pre-download permission gate UI state. */
-  let isWaitingForUpdatePermission = $derived(
-    updateInstalling &&
-    updateDownloadProgress === 0 &&
-    !!updateError &&
-    /unknown|permission|Install unknown apps/i.test(updateError)
-  );
-
-  // Post-update "what's new" shown on first launch of a new binary.
-  let showPostUpdate = $state(false);
-  let postUpdateVersion = $state('');
-  let postUpdateNotes = $state('');
-  let updateNotesHtml = $state('');
-  let postUpdateNotesHtml = $state('');
-
-  // Parse and sanitize update notes only when one of the update dialogs is shown.
-  $effect(() => {
-    const notes = updateInfo?.notes ?? '';
-    if (!notes) { updateNotesHtml = ''; return; }
-    let cancelled = false;
-    void renderChangelog(notes).then((html) => { if (!cancelled) updateNotesHtml = html; });
-    return () => { cancelled = true; };
-  });
-
-  $effect(() => {
-    const notes = postUpdateNotes;
-    if (!notes) { postUpdateNotesHtml = ''; return; }
-    let cancelled = false;
-    void renderChangelog(notes).then((html) => { if (!cancelled) postUpdateNotesHtml = html; });
-    return () => { cancelled = true; };
-  });
-
   let connectionOk = $state<boolean | null>(null);
 
   // State
@@ -538,53 +475,6 @@ export function createApp() {
   });
   let isAuthLoading = $state(true);
   let showBootScreen = $derived(isAuthLoading || (currentUser !== null && isLoading));
-
-  /** One-time startup update checks (Android native only). Non-blocking.
-   *  ONLY after the user is logged in (currentUser) AND all their data has finished loading (hasInitialLoad)
-   *  AND the main menu is fully visible (post boot, post reveal).
-   */
-  let didRunStartupUpdateCheck = false;
-  $effect(() => {
-    if (didRunStartupUpdateCheck) return;
-    if (!isNativeApp()) return;
-
-    // Strict guard: must be logged in + data loaded + main UI ready
-    if (!currentUser || !hasInitialLoad || isLoading || showBootScreen) return;
-
-    didRunStartupUpdateCheck = true;
-
-    // Small delay so the main menu has time to fully settle and render before the update prompt (or post-update "UPDATED" screen) appears.
-    // This prevents it from feeling like "the first thing" on app open.
-    setTimeout(() => {
-      // Fire and forget — we show modals when data arrives.
-      // Errors (e.g. no network, GitHub rate limit) are non-fatal; we just skip the prompt.
-      void (async () => {
-        try {
-          // Post-update changelog takes precedence in presentation order (only shows on fresh binary).
-          const post = await checkForPostUpdateChangelog();
-          if (post && !showUpdatePrompt) {
-            postUpdateVersion = post.version;
-            postUpdateNotes = post.notes ?? '';
-            showPostUpdate = true;
-            return; // don't also nag about "update available" on the same launch
-          }
-
-          const info = await shouldShowUpdatePrompt();
-          if (info) {
-            updateInfo = info;
-            updateDownloadProgress = 0;
-            updateInstalling = false;
-            updateError = null;
-            downloadedApkPath = null;
-            showUpdatePrompt = true;
-          }
-        } catch (e) {
-          // Silent — update is a nice-to-have. "Failed to fetch" etc. will appear in console only.
-          console.error('[updater] startup check failed (non-fatal)', e);
-        }
-      })();
-    }, 250);
-  });
 
   let signingIn = $state(false);
   let authError = $state<string | null>(null);
@@ -4249,182 +4139,6 @@ export function createApp() {
     }
   }
 
-  // --- Self-update flow (matches account menu UX: centered dialog + blur backdrop) ---
-
-  function closeUpdatePrompt() {
-    if (updateInstalling) return; // unclosable while downloading/installing
-    if (updateInfo) {
-      dismissUpdateThisLaunch(updateInfo.version);
-    }
-    showUpdatePrompt = false;
-    // keep info around briefly in case of quick re-trigger; cleared on next check
-  }
-
-  async function startUpdateInstall() {
-    if (!updateInfo) return;
-    // Block only while a non-error "in progress" (e.g. actively downloading).
-    // If we have a permission error (updateError set) we *want* to allow re-tapping INSTALL
-    // to retry just the installApk step (after user returns from settings).
-    if (updateInstalling && !updateError) return;
-
-    updateError = null;
-    updateInstalling = true;
-    if (!downloadedApkPath) {
-      updateDownloadProgress = 0;
-    }
-
-    if (!isNativeApp()) {
-      // Website / browser demo path: trigger a real file download using
-      // a temporary <a> element. This avoids CORS problems with fetch()
-      // on GitHub asset URLs. The browser will handle the download.
-      try {
-        const link = document.createElement('a');
-        link.href = updateInfo.downloadUrl;
-        link.download = `lift-tracker-v${updateInfo.version}.apk`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        // fake cool delay to start the "download" a bit late
-        await new Promise(r => setTimeout(r, 750));
-
-        updateDownloadProgress = 0;
-
-        // play the progress
-        for (let p = 0; p <= 100; p += 5) {
-          updateDownloadProgress = p;
-          await new Promise(r => setTimeout(r, 70));
-        }
-
-        // stop instantly at 100%
-        updateDownloadProgress = 100;
-
-        setTimeout(() => {
-          updateInstalling = false;
-          downloadedApkPath = null;
-        }, 150);  // tiny pause so UI shows 100% briefly before hiding
-      } catch (e: any) {
-        updateError = 'Could not start download. Please visit the releases page manually.';
-        updateInstalling = false;
-        downloadedApkPath = null;
-      }
-      return;
-    }
-
-    // === Pre-flight permission check (the key improvement) ===
-    // We check *before* downloading so the user never wastes bandwidth on an APK
-    // they can't install yet. If the permission is missing we send them to settings
-    // immediately and keep the dialog in the "installing" (unclosable) state with
-    // guidance. When they return and tap INSTALL again we re-check and only then
-    // start the real download.
-    try {
-      // The method may not exist if running against an old native plugin build.
-      // Guard + try/catch so we degrade gracefully (the final installApk still enforces).
-      const canInstallFn = (UpdaterNative as any).canInstallFromUnknownSources;
-      let canInstall = true;
-      if (typeof canInstallFn === 'function') {
-        const res = await canInstallFn();
-        canInstall = !!res?.canInstall;
-      }
-      if (!canInstall) {
-        updateError = 'Lift Tracker needs permission to install updates from unknown sources.';
-        updateInstalling = true;
-        updateDownloadProgress = 0;
-        downloadedApkPath = null;
-        try {
-          await openInstallPermissionSettings();
-        } catch {}
-        return;
-      }
-    } catch (permErr) {
-      // If the check call itself fails (very old plugin, etc.) we fall through.
-      // The final installApk still enforces the permission as a safety net.
-      console.warn('[updater] permission pre-check failed, will let installApk enforce it', permErr);
-    }
-
-    // Permission OK at this moment.
-
-    // If we already successfully downloaded on a previous attempt in this prompt
-    // (edge case), just re-try the *install* handoff.
-    if (downloadedApkPath) {
-      try {
-        await promptInstallApk(downloadedApkPath);
-        updateInstalling = false;
-        // On success the OS package installer activity should appear and cover us.
-        // Leave the dialog in the installing state (unclosable) briefly.
-      } catch (e: any) {
-        const msg = String(e?.message || e || 'Install failed');
-        if (msg.includes('permission_required')) {
-          // Should be rare now that we pre-check, but handle gracefully.
-          updateError = 'Please allow "Install unknown apps" for Lift Tracker in the settings screen, then return here and tap INSTALL.';
-          try {
-            await openInstallPermissionSettings();
-          } catch {}
-        } else {
-          updateError = msg;
-          updateInstalling = false;
-          downloadedApkPath = null;
-        }
-      }
-      return;
-    }
-
-    let downloadListener: PluginListenerHandle | undefined;
-
-    // Native Android path (real sideloaded APK flow) - full download + install.
-    try {
-      // Listen for progress from the native plugin (emitted during downloadUpdate)
-      const progressListener = (data: { progress?: number }) => {
-        if (data.progress != null) {
-          updateDownloadProgress = Math.min(100, Math.max(0, data.progress));
-        }
-      };
-      downloadListener = await UpdaterNative.addListener('downloadProgress', progressListener);
-
-      const result = await UpdaterNative.downloadUpdate({
-        url: updateInfo.downloadUrl,  // use the direct browser download URL for the binary
-        expectedSize: updateInfo.size || 0,
-      });
-
-      // Remember the path so that a later (very unexpected) permission error can be recovered.
-      downloadedApkPath = result.path;
-
-      // Download done — stop instantly at 100%
-      updateDownloadProgress = 100;
-
-      // now really hand off to native installer.
-      // The modal stays visible (unclosable) until the activity switch.
-      await promptInstallApk(result.path);
-      updateInstalling = false;
-
-      // If we reach here without exception, the intent was launched.
-      // We leave the sheet up briefly; the OS installer will cover the screen.
-      // On next fresh launch of the *new* version the post-update changelog will appear.
-    } catch (e: any) {
-      const msg = String(e?.message || e || 'Update failed');
-      if (msg.includes('permission_required')) {
-        // This can still happen in rare races (permission revoked between check and install).
-        updateError = 'Please allow "Install unknown apps" for Lift Tracker in the settings screen, then return here and tap INSTALL.';
-        // Proactively surface the OS settings.
-        try {
-          await openInstallPermissionSettings();
-        } catch {}
-        // Keep installing=true + downloadedApkPath (we may have partially downloaded) so user can retry.
-      } else if (msg.toLowerCase().includes('parsing') || msg.toLowerCase().includes('corrupted') || msg.toLowerCase().includes('size mismatch')) {
-        updateError = msg + ' Tap "Download manually from GitHub" below as a fallback.';
-        updateInstalling = false;
-        downloadedApkPath = null;
-      } else {
-        updateError = msg;
-        // Allow the user to dismiss on error so they aren't stuck.
-        updateInstalling = false;
-        downloadedApkPath = null;
-      }
-    } finally {
-      await downloadListener?.remove().catch(() => {});
-    }
-  }
-
   // Timer pause/resume: save accurate state on background and recalculate from wall-clock on resume.
   // This ensures timers don't drift when the app is backgrounded or the process is suspended.
   if (isNativeApp()) {
@@ -4443,56 +4157,6 @@ export function createApp() {
           flushWorkoutProgressSave();
         }
       }).catch(() => {});
-    }
-  }
-
-  // One-time resume listener for a smoother permission flow:
-  // After the user grants "Install unknown apps" in settings and returns to the app,
-  // we automatically re-invoke startUpdateInstall(). Because we now do the permission
-  // pre-check *before* downloading, this will start the download (and later the real
-  // package installer) without the user having to tap the button a second time.
-  if (isNativeApp()) {
-    // Guard so we don't attach multiple listeners across HMR / re-renders.
-    const w = (typeof window !== 'undefined' ? (window as any) : {}) as any;
-    if (!w.__LIFT_UPDATER_RESUME_LISTENER) {
-      w.__LIFT_UPDATER_RESUME_LISTENER = true;
-      App.addListener('resume', () => {
-        // Only auto-advance if we are visibly waiting for the unknown-sources permission
-        // for the current update prompt (no download has started yet).
-        if (
-          showUpdatePrompt &&
-          updateInstalling &&
-          updateError &&
-          /unknown|permission|Install unknown apps/i.test(updateError) &&
-          !downloadedApkPath
-        ) {
-          // Small delay lets the activity / view settle after returning from settings.
-          setTimeout(() => {
-            if (showUpdatePrompt && updateInstalling && !downloadedApkPath) {
-              void UpdaterNative.canInstallFromUnknownSources().then(({canInstall}) => {
-                if (canInstall && showUpdatePrompt && updateInstalling) void startUpdateInstall();
-                else updateInstalling = false;
-              }).catch(() => { updateInstalling = false; });
-            }
-          }, 220);
-        }
-      }).catch(() => {
-        /* non-fatal */
-      });
-    }
-  }
-
-  function closePostUpdate() {
-    showPostUpdate = false;
-    // lastSeenVersion was already recorded by the check helper.
-  }
-
-  function openGitHubReleases() {
-    const url = updateInfo?.tag
-      ? `https://github.com/Kono-o/lift-tracker/releases/tag/${updateInfo.tag}`
-      : 'https://github.com/Kono-o/lift-tracker/releases';
-    if (typeof window !== 'undefined') {
-      window.open(url, '_blank');
     }
   }
 
@@ -4696,16 +4360,6 @@ export function createApp() {
     get preferences() { return preferences; },
     get extraReminders() { return extraReminders; },
     get preciseAlarms() { return preciseAlarms; },
-    get showUpdatePrompt() { return showUpdatePrompt; },
-    get updateInfo() { return updateInfo; },
-    get updateDownloadProgress() { return updateDownloadProgress; },
-    get updateInstalling() { return updateInstalling; },
-    get updateError() { return updateError; },
-    get isWaitingForUpdatePermission() { return isWaitingForUpdatePermission; },
-    get showPostUpdate() { return showPostUpdate; },
-    get postUpdateVersion() { return postUpdateVersion; },
-    get updateNotesHtml() { return updateNotesHtml; },
-    get postUpdateNotesHtml() { return postUpdateNotesHtml; },
     get connectionOk() { return connectionOk; },
     get selectedDate() { return selectedDate; },
     get selectedDateStr() { return selectedDateStr; },
@@ -4816,7 +4470,7 @@ export function createApp() {
     get openLog() { return openLog; }, set openLog(value) { openLog = value; },
     get statSaveError() { return statSaveError; }, set statSaveError(value) { statSaveError = value; },
     get bodySaveError() { return bodySaveError; }, set bodySaveError(value) { bodySaveError = value; },
-    setPreference, setPreferences, toggleNotificationPreference, toggleReminderDay, changeReminder, changeReminderDay, templateIdForDate, plannedTemplateId, startUpdateInstall, closeUpdatePrompt, closePostUpdate, openGitHubReleases, selectDate, retrySelectedDayLog, completionStatusForLog, refreshBodyReadings, persistBodyReading, removeBodyReading, persistBodyProfile, shuffleAvatarSeed, handleUsernameAuth, setAuthMode, commitAccountNameEdit, handleChangePassword, handleSignOut, handleDeleteAccount, setDaySwap, shownSet, isWaiting, showPrBadge, lastTimeLine, getSetBubbleStatus, isSetUnlockedForLogging, setWorkingWeight, liftFromLogs, changeSession, patchLiveSet, clearLiveSet, addLiveSet, removeLiveSet, swapLift, useBackup, setBackup, goToPlace, refitSession, leaveOutLift, addLift, trimSession, showLog, amendLog, setSessionNote, setLiftNote, setLiftPain, ownExercise, persistStatLogEntry, persistStatTodayLog, setStatTodayInputDraft, deleteStatLogEntry, resolveChange, flushChanges, startWithExample, loadData, refresh, startWorkout, startFree, anotherSession, viewSession, finishWorkout, retryFinish, discardFinish, quickLog, logTarget, startTimedSet, toggleExerciseTimer, stopAndSaveTimedSet, cancelActiveTimer, activateOrSwitchTimeSet, adjustRest, stopRestTimer, beginSkipRevert, beginCancelRevert, beginEraseRevert, undoRestLog, durationSecondsFromLog, activateRoutine, setTrackedStats, setTemplates, setLibrary, setRoutineList,
+    setPreference, setPreferences, toggleNotificationPreference, toggleReminderDay, changeReminder, changeReminderDay, templateIdForDate, plannedTemplateId, selectDate, retrySelectedDayLog, completionStatusForLog, refreshBodyReadings, persistBodyReading, removeBodyReading, persistBodyProfile, shuffleAvatarSeed, handleUsernameAuth, setAuthMode, commitAccountNameEdit, handleChangePassword, handleSignOut, handleDeleteAccount, setDaySwap, shownSet, isWaiting, showPrBadge, lastTimeLine, getSetBubbleStatus, isSetUnlockedForLogging, setWorkingWeight, liftFromLogs, changeSession, patchLiveSet, clearLiveSet, addLiveSet, removeLiveSet, swapLift, useBackup, setBackup, goToPlace, refitSession, leaveOutLift, addLift, trimSession, showLog, amendLog, setSessionNote, setLiftNote, setLiftPain, ownExercise, persistStatLogEntry, persistStatTodayLog, setStatTodayInputDraft, deleteStatLogEntry, resolveChange, flushChanges, startWithExample, loadData, refresh, startWorkout, startFree, anotherSession, viewSession, finishWorkout, retryFinish, discardFinish, quickLog, logTarget, startTimedSet, toggleExerciseTimer, stopAndSaveTimedSet, cancelActiveTimer, activateOrSwitchTimeSet, adjustRest, stopRestTimer, beginSkipRevert, beginCancelRevert, beginEraseRevert, undoRestLog, durationSecondsFromLog, activateRoutine, setTrackedStats, setTemplates, setLibrary, setRoutineList,
   };
 }
 

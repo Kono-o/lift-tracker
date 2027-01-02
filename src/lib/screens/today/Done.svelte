@@ -38,5 +38,5 @@
 <div class="act">{#if today}<Bar label="Train again" onclick={() => more = true} right={{ icon: 'plus', label: 'Add', onclick: () => foot.adding = true }} />
 {:else}<Bar label="Add another workout" onclick={() => sheets.open({ kind: 'add_log', date, plan: null })} />{/if}</div>
 {#if more}<Sheet title="Another workout" onclose={() => more = false}><ul class="list">{#each app.trainableTemplates as t (t.id)}<Item title={nice(t.name)} sub={many(t.exercises.length, 'exercise')} onclick={() => start(t)} />{/each}<Item title="Empty workout" sub="Add exercises as you go" onclick={() => { more = false; void app.startFree(); }} /></ul></Sheet>{/if}
-<style>.told { display: flex; flex-direction: column; gap: 10px; padding: 12px var(--side) 6px; } .act { display: contents; } @media (min-width: 900px) { .act { display: block; max-width: 480px; } } .after { display: flex; flex-direction: column; gap: 2px; } .state { display: flex; align-items: center; gap: 8px; font-weight: 520; }</style>
+<style>.told { display: flex; flex-direction: column; gap: 10px; padding: 46px var(--side) 6px; } .act { display: contents; } @media (min-width: 900px) { .told { padding-top: 12px; } .act { display: block; max-width: 480px; } } .after { display: flex; flex-direction: column; gap: 2px; } .state { display: flex; align-items: center; gap: 8px; font-weight: 520; }</style>
 

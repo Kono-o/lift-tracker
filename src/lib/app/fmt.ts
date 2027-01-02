@@ -1,8 +1,9 @@
 /** Words and numbers the way every screen writes them. */
 import { addDays, daysBetween, parseDateStr, toDateStr } from '$lib/dates';
+import { dateText, numberText } from '$lib/intl';
 import { muscleName } from '$lib/training/library';
 
-const day = (date: string, how: Intl.DateTimeFormatOptions) => parseDateStr(date)?.toLocaleDateString(undefined, how) ?? '';
+const day = (date: string, how: Intl.DateTimeFormatOptions) => { const at = parseDateStr(date); return at ? dateText(at, how) : ''; };
 export const dateLong = (date: string) => day(date, { weekday: 'long', month: 'long', day: 'numeric' });
 export const dateShort = (date: string) => day(date, { month: 'short', day: 'numeric', ...(date.slice(0, 4) !== toDateStr(new Date()).slice(0, 4) ? { year: 'numeric' } : {}) });
 export const weekday = (date: string, how: 'short' | 'long' | 'narrow' = 'short') => day(date, { weekday: how });
@@ -21,7 +22,7 @@ export const weekOrder = (start: 0 | 1) => Array.from({ length: 7 }, (_, i) => (
 export const clock = (minutes: number | null | undefined) => {
 	if (minutes == null) return '';
 	const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
-	return new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+	return dateText(new Date(2000, 0, 1, Math.floor(m / 60), m % 60), { hour: 'numeric', minute: '2-digit' });
 };
 export const toMinutes = (time: string): number | null => /^\d{2}:\d{2}/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null;
 export const toTime = (minutes: number | null | undefined) => minutes == null ? '' : `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -36,7 +37,7 @@ export const timer = (seconds: number) => {
 	const s = Math.max(0, Math.round(seconds)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
 	return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(s % 60).padStart(2, '0')}`;
 };
-export const many = (n: number, one: string, more = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : more}`;
+export const many = (n: number, one: string, more = one + 's') => `${numberText(n)} ${n === 1 ? one : more}`;
 export const percent = (share: number, sign = false) => `${sign && share > 0 ? '+' : ''}${Math.round(share * 1000) / 10}%`;
 export const round = (n: number, digits = 1) => Math.round(n * 10 ** digits) / 10 ** digits;
 export const muscles = (ids: number[]) => ids.map(muscleName).join(', ');

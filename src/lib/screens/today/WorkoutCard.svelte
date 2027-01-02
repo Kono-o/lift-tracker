@@ -17,6 +17,6 @@
 <section class="stack" aria-label={nice(template.name)}>
   {#if stage.mine}<Stand host={stage.host}>{@render body()}</Stand>{:else}<div class="field"><Glow family="iris" />{@render body()}</div>{/if}
   {@render children?.()}
-  {#if template.exercises.length}<LiftList exercises={template.exercises} {brief} />{/if}
+  {#if template.exercises.length}<div class:clear={tall}><LiftList exercises={template.exercises} {brief} /></div>{/if}
 </section>
-<style>.field { display: flex; min-height: 300px; }</style>
+<style>.field { display: flex; min-height: 300px; } @media (max-width: 899.98px) { .clear { padding-top: 34px; } }</style>

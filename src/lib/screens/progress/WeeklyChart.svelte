@@ -4,7 +4,6 @@
   import Stand from '$lib/ui/Stand.svelte';
   import { useStage } from '$lib/app/stage.svelte';
   import { toDisplayLoad, type LoadUnits } from '$lib/units';
-  import { haptic } from '$lib/haptics';
   /** Twelve weeks as glass pillars in the page's field. Slide a finger along them to read any week. */
   let { weeks, units }: { weeks: Week[]; units: LoadUnits } = $props();
   const modes = [['volume', 'Volume'], ['sets', 'Sets'], ['minutes', 'Time'], ['sessions', 'Workouts']] as const;
@@ -25,7 +24,7 @@
   <p class="read"><b class="num">{figure[0]}</b><span>{figure[1]} {when}</span></p>
   <div class="plot">
     {#each values as v, i (weeks[i].start)}<span class:at={i === at}><i style:height={`${v ? Math.max(12, v / high * 100) : 6}%`}></i></span>{/each}
-    <input type="range" aria-label="Training week" aria-valuetext={`${dateShort(weeks[at].start)}, ${figure.join(' ')}`} min="0" max="11" step="1" bind:value={at} oninput={() => haptic('select')} />
+    <input type="range" aria-label="Training week" aria-valuetext={`${dateShort(weeks[at].start)}, ${figure.join(' ')}`} min="0" max="11" step="1" bind:value={at} />
   </div>
 </div>{/snippet}
 {#if stage.mine}<Stand host={stage.host}>{@render body()}</Stand>{:else}<div class="field">{@render body()}</div>{/if}

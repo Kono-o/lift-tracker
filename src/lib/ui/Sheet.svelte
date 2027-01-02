@@ -2,7 +2,6 @@
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
   import Glyph from '$lib/ui/Glyph.svelte';
-  import { haptic } from '$lib/haptics';
   import { closeStage } from '$lib/app/stage.svelte';
   import { calm, type Family } from './heat';
   /** Everything that opens over a page: full height from the bottom on phones, centred on desktop. Escape, Android back and a tap outside close it. */
@@ -34,8 +33,8 @@
     const up = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       id = -1;
-      if (e.type === 'pointerup' && (by > 120 || (speed > .5 && by > 24))) { haptic('impact'); close(); setTimeout(() => { if (dialog?.isConnected) dialog.style.transform = ''; }, 280); }
-      else { dialog.style.transition = 'transform .35s var(--spring)'; dialog.style.transform = ''; }
+      if (e.type === 'pointerup' && (by > 120 || (speed > .5 && by > 24))) { close(); setTimeout(() => { if (dialog?.isConnected) dialog.style.transform = ''; }, 280); }
+      else { dialog.style.transition = 'transform .35s var(--out)'; dialog.style.transform = ''; }
     };
     head.addEventListener('pointerdown', down); head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
   }

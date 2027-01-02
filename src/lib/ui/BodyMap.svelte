@@ -11,14 +11,15 @@
   // The drawings are our own files; only the fills are added.
   const paint = (svg: string) => svg.replace(/<g id="muscle-(\d+)" class="muscle-overlay"/g, (_, m) => `<g class="muscle" style="fill:${fill(levels.get(Number(m)) ?? 0)}"`);
 </script>
-{#await load() then sides}
+{#await load()}<div class="map" aria-hidden="true"><div class="blank"></div><div class="blank"></div></div>
+{:then sides}
   <div class="map" role="img" aria-label={label}>
     {#each sides as side}<div><span class="glow" aria-hidden="true">{@html paint(side)}</span>{@html paint(side)}</div>{/each}
   </div>
 {:catch}<!-- The list says the same. -->{/await}
 <style>
   .map { display: flex; justify-content: center; gap: 12%; }
-  .map > div { position: relative; flex: 0 1 138px; }
+  .map > div { position: relative; flex: 0 1 138px; } .blank { aspect-ratio: 200 / 369; }
   /* The same drawing out of focus underneath: warmth spreading past the skin. */
   .glow { position: absolute; inset: 0; filter: blur(14px) saturate(1.3); opacity: .75; pointer-events: none; } .glow :global(.body-silhouette) { opacity: 0; }
   .map :global(svg) { width: 100%; height: auto; position: relative; }

@@ -3,6 +3,7 @@
  * *local* calendar day (YYYY-MM-DD), never a UTC day, so all conversions go
  * through these helpers.
  */
+import { dateText } from './intl';
 
 /** YYYY-MM-DD for the local calendar day of `d`. */
 export function toDateStr(d: Date): string {
@@ -67,5 +68,5 @@ export function getISOWeekNumber(d: Date): number {
 
 export function shortDateLabel(dateStr: string): string {
 	const d = parseDateStr(dateStr) ?? new Date(dateStr + 'T00:00:00');
-	return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+	return dateText(d, { month: 'short', day: '2-digit' }, 'en-US');
 }

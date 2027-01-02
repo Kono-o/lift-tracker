@@ -31,6 +31,6 @@
 <style>
   .clock { position: relative; z-index: 3; flex: 1; display: flex; flex-direction: column; justify-content: space-between; animation: in .45s var(--out); } @keyframes in { from { opacity: 0; transform: translateY(14px); } }
   .count { display: flex; flex-direction: column; align-items: center; gap: 16px; margin: auto 0; } .what { display: flex; gap: 8px; font-size: 1.2rem; font-weight: 520; } .what b { color: var(--now); font-weight: 560; } .turn { padding: 4px 30px; cursor: ew-resize; } .wave { width: 100%; margin-top: 8px; }
-  .next { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 28px 24px; text-align: left; text-shadow: 0 1px 22px rgb(0 40 40 / .35); } .next b { font-size: clamp(2.1rem, 10vw, 2.7rem); font-weight: 560; letter-spacing: -.05em; line-height: 1.04; } .next span { display: flex; align-items: center; gap: 3px; font-size: 1.05rem; font-weight: 500; }
+  .next { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 28px 24px; text-align: left; } .next b { font-size: clamp(2.1rem, 10vw, 2.7rem); font-weight: 560; letter-spacing: -.05em; line-height: 1.04; } .next span { display: flex; align-items: center; gap: 3px; font-size: 1.05rem; font-weight: 500; }
   @media (min-width: 900px) { .clock { flex-direction: row; align-items: flex-end; } .next { order: -1; padding: 0 0 28px 34px; } .count { margin: 0 34px 22px auto; gap: 8px; align-items: flex-end; } .wave { width: 420px; margin: 0; } }
 </style>

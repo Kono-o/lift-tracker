@@ -19,7 +19,7 @@ describe('haptics coalescing', () => {
 		haptic('impact');
 		await new Promise((r) => setTimeout(r, 0));
 		expect(vibrate).toHaveBeenCalledTimes(1);
-		expect(vibrate).toHaveBeenCalledWith([12, 60, 18]);
+		expect(vibrate).toHaveBeenCalledWith([10, 60, 14]);
 	});
 
 	it('respects the preference gate', async () => {

@@ -4,6 +4,18 @@ All notable changes to Lift Tracker are documented here.
 
 ## [Unreleased]
 
+No database change is needed.
+
+- **Much smoother.** Backgrounds and tiles no longer draw all the time, so the app does nothing while you look at it, and swipes, tabs and scrolling keep up with your finger.
+- **Far less vibration.** Only for a logged set, start, finish, the end of a rest, an error and the wheels. Taps, tabs and cards are silent, and the vibrations that are left are shorter.
+- **Pages stay where they are.** Today, past days and the bottom bar no longer jump while data loads, and logging a set no longer moves the page.
+- The keyboard no longer squeezes the page or lifts the bottom bar.
+- The offline note waits a few seconds, so it no longer blinks on every short gap.
+- Opens faster with a slow connection.
+- Without a routine, Today shows one clear next step.
+- Lines under a finished, coming or empty day are no longer cut off by the bar.
+- A finished workout counts and lists only the lifts you really did.
+
 ## [1.1.0] - 2027-01-02
 
 No database change is needed.

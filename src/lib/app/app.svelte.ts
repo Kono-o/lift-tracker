@@ -339,7 +339,6 @@ export function createApp() {
       setPreference('reminder_days', [TODAY_WEEKDAY]);
     }
     setPreference(key, true);
-    void hapticLight();
   }
 
   function toggleReminderDay(day: number) {
@@ -1863,7 +1862,6 @@ export function createApp() {
     }
     changeSession(next);
     if (own) openLift = { id: own.id, name: own.name };
-    void hapticSuccess();
   });
 
   /**
@@ -1898,7 +1896,6 @@ export function createApp() {
     }
     openLift = null;
     selectLift(own.id);
-    void hapticSuccess();
     showUndoToast({ label: `${own.name} instead`, onUndo: () => {
       if (workoutState !== 'active' || workoutStartedAt !== before.started) return;
       // Sets logged since then are worth more than the undo.
@@ -1940,7 +1937,6 @@ export function createApp() {
     if (activeWorkoutTemplate.exercises.some((ex) => ex.id === own.id) || sessionBase?.exercises.some((ex) => ex.id === own.id))
       throw new Error(`${own.name} is already in today's plan. Restore it from the list above, or swap it back.`);
     changeSession({ ...sessionDetail, added: [...sessionDetail.added, own.id] });
-    void hapticSuccess();
   });
 
   /** The plan with swaps and additions but nothing cut, keyed the way it is shown. */
@@ -1988,7 +1984,6 @@ export function createApp() {
     if (!currentUser) return;
     const date = REAL_TODAY_STR, owner = currentUser.id;
 
-    void hapticLight();
     let request: Promise<unknown>;
     if (sessionNo > 1 && templateId) {
       const item = coaching.todo.find((i) => i.planned?.day?.id === sessionTemplateId)?.planned;
@@ -2252,7 +2247,6 @@ export function createApp() {
       if (owner !== currentUser?.id) return;
       await loadData({ preserveSession: true });
       selectDate(REAL_TODAY);
-      void hapticSuccess();
     } catch (err) {
       if (owner === currentUser?.id) workoutActionError = isRetryable(err) ? 'You need a connection to set up a routine.' : formatDbError(err);
     } finally {
@@ -2333,7 +2327,6 @@ export function createApp() {
           })
           .then((row) => {
             bodyReadings = mergeBodyReading(bodyReadings, row);
-            void hapticSuccess();
           })
           .catch((err) => {
             bodySaveError = formatDbError(err);
@@ -2641,7 +2634,7 @@ export function createApp() {
   }
 
   /** True from opening on saved data until the server's first answer. */
-  let openedEarly = false;
+  let openedEarly = $state(false);
 
   let lastBoot = $state.raw<SessionBootstrap | null>(null);
   function cacheRoutine() {
@@ -2675,13 +2668,13 @@ export function createApp() {
     const userId = currentUser?.id ?? null;
     let slow: ReturnType<typeof setTimeout> | undefined;
     if (isInitial) {
-      // A weak signal can take half a minute to fail. Don't make the lifter wait for that.
+      // A weak signal can take half a minute to fail, and even a good one takes a moment. Open on what this device knows.
       if (userId) slow = setTimeout(() => {
         if (currentUser?.id !== userId || hasInitialLoad || !openFromCache(userId, preserveSession)) return;
         openedEarly = hasInitialLoad = true;
         isInitial = isLoading = false;
         isSyncing = true;
-      }, navigator.onLine === false ? 0 : 1500);
+      }, navigator.onLine === false ? 0 : 500);
       isLoading = true;
       bootMessage = 'Loading your workout data…';
     } else {
@@ -3097,7 +3090,6 @@ export function createApp() {
     writeActiveSessionBackup();
     ensureActiveSessionHeartbeat();
     void persistWorkoutProgressNow();
-    void hapticLight();
   }
 
   /** DB rejects duration_seconds = 0 on completed workouts. */
@@ -3505,7 +3497,6 @@ export function createApp() {
       beginCancelRevert();
     } else if (command === 'skip') {
       stopRestTimer();
-      void hapticLight();
     } else if (command === 'toggle' && activeTimerExerciseId) {
       toggleExerciseTimer();
     } else if (command === 'saveTime' && activeTimerExerciseId) {
@@ -3561,7 +3552,8 @@ export function createApp() {
     } else {
       logTarget(exercise.id, index, reps ?? exercise.target_reps);
     }
-    document.getElementById('exercise-' + exercise.id)?.scrollIntoView({ block: 'nearest' });
+    // On a phone the lift is a whole screen and already in front; scrolling to it only nudges the page.
+    if (matchMedia('(min-width: 900px)').matches) document.getElementById('exercise-' + exercise.id)?.scrollIntoView({ block: 'nearest' });
   }
 
   function logTarget(exerciseId: string, setIndex: number, targetReps: number) {
@@ -3762,7 +3754,6 @@ export function createApp() {
   function adjustRest(seconds: number) {
     if (activeRestExerciseId == null || restTimerStartTimestamp == null) return;
     const left = restCurrentTargetSeconds - Math.floor((Date.now() - restTimerStartTimestamp) / 1000) + seconds;
-    void hapticLight();
     if (left <= 0) return stopRestTimer();
     restCurrentTargetSeconds += seconds;
     restCountdownSeconds = left;
@@ -4446,6 +4437,8 @@ export function createApp() {
     get changes() { return changes; },
     get starterBusy() { return starterBusy; },
     get offlineMode() { return offlineMode; },
+    /** On saved data, with the server's first answer still on its way. Too early to call anything missing or offline. */
+    get opening() { return openedEarly; },
     get lastSyncAt() { return lastSyncAt; },
     get lastBoot() { return lastBoot; },
     selectLift,

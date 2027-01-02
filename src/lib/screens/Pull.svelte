@@ -7,7 +7,7 @@
   const FAR = 72, N = 12;
   let by = $state(0), held = $state(false), busy = $state(false);
   const share = $derived(busy ? 1 : Math.min(1, by / FAR));
-  async function refresh() { busy = true; haptic('impact'); by = FAR * .9; await Promise.all([onrefresh(), new Promise((done) => setTimeout(done, 700))]).catch(() => undefined); busy = false; by = 0; }
+  async function refresh() { busy = true; by = FAR * .9; await Promise.all([onrefresh(), new Promise((done) => setTimeout(done, 700))]).catch(() => undefined); busy = false; by = 0; }
   onMount(() => {
     if (!matchMedia('(pointer: coarse)').matches) return;
     let start: { x: number; y: number } | null = null, ready = false;
@@ -26,8 +26,11 @@
       if (by >= FAR !== ready) { ready = !ready; if (ready) haptic('select'); }
     };
     const up = () => { if (held) { if (ready) void refresh(); else by = 0; } start = null; held = ready = false; };
-    addEventListener('touchstart', down, { passive: true }); addEventListener('touchmove', move, { passive: false }); addEventListener('touchend', up); addEventListener('touchcancel', up);
-    return () => { removeEventListener('touchstart', down); removeEventListener('touchmove', move); removeEventListener('touchend', up); removeEventListener('touchcancel', up); };
+    // Listening in a way that can stop a scroll makes every scroll wait for this page, so only do that at the very top.
+    let armed = false;
+    const arm = () => { const top = scrollY <= 0 || held; if (top === armed) return; armed = top; if (top) addEventListener('touchmove', move, { passive: false }); else removeEventListener('touchmove', move); };
+    arm(); addEventListener('scroll', arm, { passive: true }); addEventListener('touchstart', down, { passive: true }); addEventListener('touchend', up); addEventListener('touchcancel', up);
+    return () => { removeEventListener('scroll', arm); removeEventListener('touchstart', down); removeEventListener('touchmove', move); removeEventListener('touchend', up); removeEventListener('touchcancel', up); };
   });
 </script>
 {#if by > .5 || busy}<div class="pull" class:held class:busy role="status" aria-label={busy ? 'Refreshing' : undefined} style:transform={`translate(-50%, ${by - 30}px)`}>

@@ -24,6 +24,11 @@ function audioContext(): AudioContext | null {
   return ctx;
 }
 
+/** Starting the sound engine takes a moment. Done while nothing else happens, the first set of a workout does not wait for it. */
+export function warmSounds(): void {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => audioContext(), { timeout: 3000 });
+}
+
 interface ToneOptions {
   frequency: number;
   start?: number;

@@ -1,6 +1,5 @@
 <script lang="ts" generics="T extends string | number | null">
   /** One choice out of a few, all in view. The marker slides to the one you take, and can be dragged along. `wrap` is for longer lists. */
-  import { haptic } from '$lib/haptics';
   let { label, options, value, onpick, wrap = false, disabled = false, hide = false, inline = false }: {
     label: string; options: readonly (readonly [T, string])[]; value: T | undefined; onpick: (value: T) => void; wrap?: boolean; disabled?: boolean; /** Switches what is on show, in plain words. The label is only read aloud. */ hide?: boolean; /** Label and choices on one line, for a list of settings. */ inline?: boolean;
   } = $props();
@@ -12,7 +11,7 @@
   function slide(e: PointerEvent) {
     if (wrap || disabled || !e.buttons || !bar) return;
     const n = [...bar.querySelectorAll('button')].findIndex((el) => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX < r.right; });
-    if (n >= 0 && n !== shown) { over = n; haptic('select'); }
+    if (n >= 0 && n !== shown) { over = n; }
   }
   function drop(e: PointerEvent) { const n = over; over = -1; if (n >= 0 && n !== at && e.type === 'pointerup') onpick(options[n][0]); }
 </script>

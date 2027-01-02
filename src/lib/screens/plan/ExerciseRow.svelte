@@ -46,6 +46,6 @@
   {/if}
 </li>
 <style>
-  li { display: flex; flex-direction: column; gap: 18px; transition: padding .3s var(--out); } .open { padding: 6px 0 30px; }
+  li { display: flex; flex-direction: column; gap: 18px; } .open { padding: 6px 0 30px; }
   .head { display: flex; align-items: center; gap: 12px; min-height: 72px; transition: opacity .2s; } .head:active { opacity: .6; } .head .grow { display: flex; flex-direction: column; gap: 2px; } .head .b { font-size: 1.1rem; letter-spacing: -.015em; transition: font-size .3s var(--out); } .open .head .b { font-size: 1.5rem; font-weight: 520; line-height: 1.15; } .head > :global(svg) { color: var(--soft); }
 </style>

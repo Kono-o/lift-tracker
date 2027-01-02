@@ -1,6 +1,5 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { haptic } from '$lib/haptics';
   import Glyph from '$lib/ui/Glyph.svelte';
   import type { Exercise } from '$lib/db';
   import { useApp } from '$lib/app/app.svelte';
@@ -15,6 +14,7 @@
   import { choose, confirm } from '$lib/ui/ask.svelte';
   import Glow from '$lib/ui/Glow.svelte';
   import Empty from '$lib/ui/Empty.svelte';
+  import { warmSounds } from '$lib/sounds';
   import { calm } from '$lib/ui/heat';
   import { ignite } from '$lib/ui/ignite';
   import Item from '$lib/ui/Item.svelte';
@@ -79,13 +79,12 @@
     const n = Math.max(0, Math.min(deck.children.length - 1, Math.round(deck.scrollLeft / stride)));
     if (n === front) return;
     front = n;
-    haptic('select');
     const lift = template?.exercises[n];
     if (lift && lift.id !== due) app.selectLift(lift.id);
   }
   let names = $state<HTMLElement>();
   $effect(() => { const el = names?.children[front] as HTMLElement | undefined; if (el && names) names.scrollTo({ left: el.offsetLeft - (names.clientWidth - el.offsetWidth) / 2, behavior: calm() ? 'instant' : 'smooth' }); });
-  $effect(() => () => app.selectLift(null));
+  $effect(() => { const wait = setTimeout(warmSounds, 900); return () => { clearTimeout(wait); app.selectLift(null); }; });
   // Follow the next planned set without interrupting a horizontal swipe.
   $effect(() => {
     const id = due;
@@ -186,7 +185,7 @@
 {#if editing && edited}{#key `${editing.id}-${editing.index}`}<SetSheet exercise={edited} index={editing.index} onclose={() => editing = null} onmore={() => { const ex = edited!; editing = null; lift(ex); }} />{/key}{/if}
 <style>
   /* On a phone the field stands still while the lifts slide across it. What is over the field and what is under it belong to the same slide. */
-  .session { position: relative; --sky: max(430px, calc(100svh - var(--safe-t) - var(--dock, 156px) - var(--above, 0px) - 32px)); }
+  .session { position: relative; --sky: max(430px, calc(var(--screen, 100svh) - var(--safe-t) - var(--dock, 156px) - var(--above, 0px) - 32px)); }
   .top { height: var(--sky); } small { margin-left: 4px; font-size: 1.05rem; font-weight: 480; opacity: .8; } .done { min-height: 42px; padding-inline: 17px; background: rgb(0 0 0 / .34); } .tally { display: none; }
   /* Every set of the workout on one line: what is done and where you are. */
   .map { position: relative; z-index: 3; display: flex; gap: 10px; margin: 8px 28px 0; } .map button { position: relative; flex: 1 1 0; display: flex; gap: 5px; padding: 5px 0; } .map button::after { content: ''; position: absolute; inset: -12px -5px; }
@@ -198,7 +197,7 @@
   .lift { display: flex; flex-direction: column; scroll-margin: 120px 0 190px; }
   .front { position: relative; height: calc(var(--sky) - 84px); display: flex; flex-direction: column; justify-content: flex-end; gap: clamp(8px, 2.2svh, 22px); padding: 0 0 12px; transition: opacity .35s; } .counting .front { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
   .stats { position: absolute; right: 26px; top: 12px; display: grid; gap: clamp(8px, 1.9svh, 20px); text-align: right; } .stats > * { display: flex; flex-direction: column; align-items: flex-end; text-align: right; } dd { font-size: clamp(1.9rem, 4.3svh, 2.5rem); font-weight: 350; letter-spacing: -.05em; line-height: 1; } dt { margin-top: 2px; font-size: .9rem; line-height: 1.25; opacity: .86; } .side { max-width: 10em; text-wrap: balance; font-size: .9rem; font-weight: 500; letter-spacing: -.01em; line-height: 1.25; opacity: .86; }
-  .head { padding: 0 28px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; text-shadow: 0 1px 22px rgb(60 10 0 / .28); transition: opacity .2s; } .head:active { opacity: .7; }
+  .head { padding: 0 28px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; transition: opacity .2s; } .head:active { opacity: .7; }
   .name { max-width: 7.6em; font-size: clamp(2.2rem, 10.8vw, 2.95rem); line-height: .98; font-weight: 560; letter-spacing: -.05em; overflow-wrap: anywhere; text-wrap: balance; } .long { font-size: clamp(1.8rem, 8.4vw, 2.3rem); max-width: 8.6em; } .goal { margin-top: 7px; font-weight: 500; line-height: 1.3; } .tags { gap: 6px; margin-top: 3px; } .tags .tag { background: rgb(0 0 0 / .3); }
   .details { display: flex; align-items: center; gap: 2px; min-height: 24px; font-weight: 580; }
   .rest { display: flex; flex-direction: column; gap: 12px; padding: 62px 28px 4px; }
@@ -215,7 +214,7 @@
     .session { gap: 14px; --sky: 320px; } .top { min-height: 320px !important; } .tally { display: block; margin: auto 34px 30px; font-size: 1.1rem; font-weight: 500; } .map { margin: 14px 34px 0; } h1 { font-size: 1.6rem !important; } .counting .tally { visibility: hidden; }
     .lifts { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); overflow: visible; gap: 12px; align-items: start; } .none { grid-column: 1 / -1; padding: 0; }
     .lift { padding: 20px 22px 12px; border-radius: 30px; background: #0f0f11; transition: background-color .3s; } .lift.now { background: #19191c; }
-    .front { height: auto; gap: 8px; padding: 0; opacity: 1 !important; visibility: visible !important; } .stats { display: none; } .head { padding: 0; text-shadow: none; } .name, .long { font-size: 1.7rem; max-width: none; }
+    .front { height: auto; gap: 8px; padding: 0; opacity: 1 !important; visibility: visible !important; } .stats { display: none; } .head { padding: 0; } .name, .long { font-size: 1.7rem; max-width: none; }
     .rest { padding: 6px 0 0; } .set-bubble { background: #232327; } .set-bubble--logged { background: #fff; } .set-bubble--logged.short { background: #b9b9bf; }
     .words { position: static; } .left { order: 0; justify-content: center; gap: 34px; }
   }

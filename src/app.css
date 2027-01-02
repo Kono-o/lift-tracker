@@ -76,6 +76,8 @@ legend { font-weight: 520; font-size: .93rem; margin-bottom: 8px; }
 
 /* ---- controls ---- */
 button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
+/* Holding a finger on something is not a request to select or drag it, and Android buzzes when it does. */
+html.native { user-select: none; -webkit-user-select: none; } html.native :is(a, img) { -webkit-user-drag: none; } html.native :is(input, textarea, pre, code) { user-select: text; -webkit-user-select: text; }
 button { background: none; border: 0; cursor: pointer; text-align: inherit; touch-action: manipulation; }
 button:disabled, .off { opacity: .38; cursor: default; }
 .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; min-width: 40px; padding: 7px 16px; border-radius: 99px; background: var(--control); color: var(--fg); font-weight: 540; text-align: center; text-decoration: none; line-height: 1.15; transition: transform .22s var(--out), background-color .2s, color .2s, opacity .2s; }
@@ -136,7 +138,7 @@ input[type='file'] { max-width: 100%; }
 /* The field of heat a page opens with. It runs off the top and both sides of a phone, and stands on its own on a desktop. */
 .sky { position: relative; isolation: isolate; display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; margin: calc(-1 * var(--page-top, 0px)) -10px 0; border-radius: 0 0 38px 38px; background: #030002; }
 /* One whole phone screen: the field, a line to switch with and the bar. */
-.sky.tall { min-height: max(430px, calc(100svh - var(--safe-t) - var(--dock, 156px) - var(--above, 0px) - 32px)); }
+.sky.tall { min-height: max(430px, calc(var(--screen, 100svh) - var(--safe-t) - var(--dock, 156px) - var(--above, 0px) - 32px)); }
 .sky-top { position: relative; z-index: 3; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 16px 0 28px; }
 .sky-top :is(h1, .name) { font-size: 1.14rem; line-height: 1.2; font-weight: 580; letter-spacing: -.025em; }
 .round { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: rgb(0 0 0 / .34); color: #fff; text-decoration: none; transition: transform .25s var(--spring), background-color .2s; } .round:active { transform: scale(.9); } .round:hover { background: rgb(0 0 0 / .55); }

@@ -21,6 +21,6 @@
   .what { max-width: 26rem; } .what p { margin-top: 5px; font-size: 1.05rem; line-height: 1.3; font-weight: 500; } .name + p { margin-top: 9px !important; }
   .name { font-size: clamp(2.5rem, 12.6vw, 3.5rem); font-weight: 560; letter-spacing: -.052em; line-height: .98; text-wrap: balance; overflow-wrap: anywhere; max-width: 74%; } .long .name { font-size: clamp(2rem, 10vw, 2.9rem); }
   .figure { display: flex; align-items: baseline; gap: 8px; margin: 0 !important; font-size: 5rem !important; font-weight: 350 !important; letter-spacing: -.065em; line-height: .95 !important; } .figure span { font-size: 1.2rem; font-weight: 500; letter-spacing: -.02em; }
-  .light { text-shadow: 0 1px 22px rgb(60 10 0 / .28); } .dark { color: #1b0500; }
+  .dark { color: #1b0500; }
   @media (min-width: 900px) { .face { padding: 18px 34px 30px; } .stats { display: flex; gap: 38px; right: 34px; top: auto; bottom: 30px; } .name { font-size: 4.4rem; max-width: none; } .long .name { font-size: 3.6rem; } .what { max-width: 58%; } dd { font-size: 2.9rem; } .figure { font-size: 6rem !important; } }
 </style>

@@ -72,11 +72,11 @@
   </section>
 </main>
 <style>
-  .art :global(.athlete) { mask-size: cover; }
+  .art :global(.athlete) { object-fit: cover; }
   main { min-height: 100dvh; display: flex; flex-direction: column; gap: 4px; padding: 0 0 calc(var(--safe-b) + 24px); max-width: 540px; margin: 0 auto; }
   .art { flex: 1 1 200px; min-height: 210px; max-height: 430px; display: flex; flex-direction: column; justify-content: space-between; padding: calc(var(--safe-t) + 16px) 28px 22px; border-radius: 0 0 38px 38px; --at: 40% 12%; }
   .flare { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; isolation: isolate; } .failed { animation: shake .45s var(--out); } @keyframes shake { 0% { transform: translateX(-14px); } 40% { transform: translateX(9px); } 75% { transform: translateX(-4px); } }
-  .brand { display: flex; align-items: center; gap: 10px; } .brand b { font-weight: 560; } .brand, .say { position: relative; z-index: 1; } .say p { font-size: 2.5rem; line-height: 1; font-weight: 560; letter-spacing: -.05em; text-shadow: 0 1px 22px rgb(60 10 0 / .4); overflow-wrap: anywhere; } .long p { font-size: 1.9rem; } .longer p { font-size: 1.35rem; }
+  .brand { display: flex; align-items: center; gap: 10px; } .brand b { font-weight: 560; } .brand, .say { position: relative; z-index: 1; } .say p { font-size: 2.5rem; line-height: 1; font-weight: 560; letter-spacing: -.05em; overflow-wrap: anywhere; } .long p { font-size: 1.9rem; } .longer p { font-size: 1.35rem; }
   .side { padding: 0 28px; display: flex; flex-direction: column; gap: 14px; } h1 { font-size: 1.7rem; }
   .modes { padding: 0; }
   form { display: flex; flex-direction: column; gap: 14px; } form > div { min-width: 0; } label { display: block; font-weight: 520; margin-bottom: 7px; }

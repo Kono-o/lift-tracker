@@ -2,6 +2,7 @@
   import Glyph from '$lib/ui/Glyph.svelte';
   import { useDays, STATE_NAMES, type DayState } from '$lib/app/days.svelte';
   import { useApp } from '$lib/app/app.svelte';
+  import { dateText } from '$lib/intl';
   import { dateLong, weekday } from '$lib/app/fmt';
   import { addDays, parseDateStr, toDateStr } from '$lib/dates';
   import { training } from '$lib/training/store.svelte';
@@ -24,7 +25,7 @@
   });
   const count = $derived(cells.filter((d) => d.startsWith(month) && ['done', 'partly'].includes(days.state(d))).length);
   const move = (by: number) => { const d = new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + by, 1); month = toDateStr(d).slice(0, 7); };
-  const NAMES = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'long' }));
+  const NAMES = Array.from({ length: 12 }, (_, i) => dateText(new Date(2000, i, 1), { month: 'long' }));
   const KEY: DayState[] = ['done', 'partly', 'planned', 'missed', 'skipped', 'rest'];
 </script>
 

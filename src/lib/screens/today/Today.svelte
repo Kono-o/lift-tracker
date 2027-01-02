@@ -2,7 +2,9 @@
   import { useApp } from '$lib/app/app.svelte';
   import { dateShort, near, weekday } from '$lib/app/fmt';
   import { to } from '$lib/app/nav.svelte';
+  import { wide } from '$lib/app/stage.svelte';
   import { coaching } from '$lib/coach/store.svelte';
+  import { training } from '$lib/training/store.svelte';
   import { parseDateStr } from '$lib/dates';
   import Glyph from '$lib/ui/Glyph.svelte';
   import Instrument from '$lib/ui/Instrument.svelte';
@@ -23,6 +25,10 @@
   const app = useApp(), date = $derived(app.selectedDateStr), today = $derived(app.REAL_TODAY_STR), live = $derived(app.isViewingToday && app.workoutState === 'active');
   const coach = $derived(coaching.ready ? coaching.coach : null), agenda = $derived(coach?.agenda.on(today) ?? null), several = $derived((agenda?.items.length ?? 0) > 1 || !!agenda?.items.some((i) => !i.planned?.main)), ready = $derived(coach && coach.facts.logs.length > 2 ? coach.readiness : null);
   let calendar = $state(false);
+  /** Right after the app opens, history and coach come in one after the other, and each adds lines above others. What is under the field waits for both, so it appears once and stays where it is; not for long, in case one of them has nothing to say. */
+  let waited = $state(false);
+  const settled = $derived(waited || (coaching.ready && training.ready));
+  $effect(() => { const wait = setTimeout(() => waited = true, 1500); return () => clearTimeout(wait); });
   const go = (day: string) => { const at = parseDateStr(day); if (at) app.selectDate(at); };
   function start(templateId: string) {
     const template = app.templates.find((t) => t.id === templateId), problem = template ? app.anotherSession(templateId) : 'This workout belongs to another routine.';
@@ -39,17 +45,17 @@
     <div class="two">
       <div class="stack">
         {#if app.isViewingToday}
-          {#if app.workoutState === 'done' || app.workoutState === 'skipped'}<Done logs={app.todayLogs} date={today} />{:else}<Idle ready={ready ? { score: ready.score, title: ready.title } : null} />{/if}
-          {#if several && agenda}<Section title="Today" href={to('plan', 'schedule')}><Agenda day={agenda} onstart={start} /></Section>{/if}
+          {#if app.workoutState === 'done' || app.workoutState === 'skipped'}<Done logs={app.todayLogs} date={today} />{:else}<Idle {settled} ready={ready ? { score: ready.score, title: ready.title } : null} />{/if}
+          {#if settled && several && agenda}<Section title="Today" href={to('plan', 'schedule')}><Agenda day={agenda} onstart={start} /></Section>{/if}
         {:else if app.isFuture}<Future {date} />
         {:else}<Past {date} />{/if}
       </div>
-      <div class="stack">
+      {#if settled}<div class="stack">
         {#if app.isViewingToday}<Asks />{/if}
         {#if !app.isFuture}<Numbers day={date} />{/if}
         {#if app.isViewingToday && ready}<Section title="Readiness" href={to('progress', 'recovery')} more="Why"><p class="num state">{ready.score}<span>{ready.title}</span></p><Instrument kind="wave" share={ready.score / 100} height={40} /><p class="small">{ready.advice}</p></Section>{/if}
-        <div class="desk-only"><Section title="Calendar"><Month selected={date} onpick={go} /></Section></div>
-      </div>
+        {#if wide.current}<Section title="Calendar"><Month selected={date} onpick={go} /></Section>{/if}
+      </div>{/if}
     </div>
   </Page>
   {#if calendar}<Sheet title="Calendar" onclose={() => calendar = false}><Month selected={date} onpick={(day) => { go(day); calendar = false; }} /></Sheet>{/if}

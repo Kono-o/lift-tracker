@@ -7,6 +7,8 @@
  * weights.
  */
 
+import { numberText } from "./intl";
+
 export type BodyUnits = "metric" | "imperial";
 
 const KG_PER_LB = 0.45359237;
@@ -91,7 +93,7 @@ export const formatLoad = (kg: number | null | undefined, units: LoadUnits, with
 
 /** Totals such as weekly volume: no decimals, grouped digits. */
 export const formatVolume = (kg: number, units: LoadUnits): string =>
-	`${Math.round(units === "lb" ? kgToLb(kg) : kg).toLocaleString("en-US")} ${units}`;
+	`${numberText(Math.round(units === "lb" ? kgToLb(kg) : kg), "en-US")} ${units}`;
 
 /* ---- Distance: stored in metres. Cardio reads in km or miles, carries in metres or yards. ---- */
 
@@ -105,4 +107,4 @@ export const fromDisplayDistance = (value: number, units: LoadUnits, long: boole
 	Math.round(value * METRES[distanceUnit(units, long)] * 100) / 100;
 /** Picks the longer unit from 1 km up unless told otherwise. */
 export const formatDistance = (metres: number, units: LoadUnits, long = metres >= 1000): string =>
-	`${toDisplayDistance(metres, units, long).toLocaleString("en-US")} ${distanceUnit(units, long)}`;
+	`${numberText(toDisplayDistance(metres, units, long), "en-US")} ${distanceUnit(units, long)}`;

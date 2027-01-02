@@ -1,5 +1,6 @@
 <script lang="ts">
   import { addDays, daysBetween } from '$lib/dates';
+  import { numberText } from '$lib/intl';
   import { dateShort, round, weekday } from '$lib/app/fmt';
   import { toDisplayLoad, type LoadUnits } from '$lib/units';
   import type { Chart } from '$lib/coach/charts';
@@ -57,7 +58,7 @@
   /** The fine ruler under every chart. */
   const rule = $derived.by(() => { const n = Math.max(1, Math.floor((width - L - R) / 7)); return Array.from({ length: n + 1 }, (_, i) => `M${(L + i * (width - L - R) / n).toFixed(1)} ${height - B + 1}v${i % 5 ? 4 : 7}`).join(''); });
   const name = (x: string) => x.length === 10 && /^\d{4}-/.test(x) ? dateShort(x) : x;
-  const text = (y: number) => say ? say(y) : `${round(y, Math.abs(y) < 10 ? 2 : 1).toLocaleString()} ${unitOf(unit)}`;
+  const text = (y: number) => say ? say(y) : `${numberText(round(y, Math.abs(y) < 10 ? 2 : 1))} ${unitOf(unit)}`;
   const chosen = $derived(at != null && xs.includes(at) ? at : null);
   const readout = $derived.by(() => {
     const x = chosen ?? xs.filter((v) => lines.some((s) => s.points.some((p) => p.x === v))).at(-1);

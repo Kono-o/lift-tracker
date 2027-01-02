@@ -16,6 +16,8 @@ const config: CapacitorConfig = {
 		androidScheme: 'https',
 		...(devServerUrl ? { url: devServerUrl, cleartext: devServerUrl.startsWith('http://') } : {}),
 	},
+	// Only for measuring on a phone: LIFT_INSPECT=1 npm run cap:sync. A release is built without it.
+	...(process.env.LIFT_INSPECT ? { android: { webContentsDebuggingEnabled: true } } : {}),
 	plugins: {
 		SplashScreen: {
 			launchAutoHide: true,

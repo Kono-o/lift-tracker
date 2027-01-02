@@ -22,9 +22,10 @@ export const closeStage = () => setContext(KEY, null);
 /** Hands something to the page around it. `mine` is false when there is no page or its field is taken: then draw it in place. */
 export function useStage(make: () => Show | null) {
 	const stage = getContext<Stage | null>(KEY) ?? null;
-	const entry: Entry = $state({ show: null });
+	const entry: Entry = $state({ show: null }), stands = $derived(!!make());
 	$effect.pre(() => { entry.show = make(); });
-	$effect.pre(() => stage?.join(entry));
+	// With nothing to show it must not stand in line either, or whoever comes after it never gets the field.
+	$effect.pre(() => stands ? stage?.join(entry) : undefined);
 	return { get mine() { return !!stage && stage.first === entry; }, get host() { return stage?.host ?? null; } };
 }
 /** From here on there is room for two columns and a mouse. */

@@ -5,7 +5,6 @@
   import { sheets } from '$lib/app/sheets.svelte';
   import { search } from '$lib/catalog/engine';
   import { coaching } from '$lib/coach/store.svelte';
-  import { haptic } from '$lib/haptics';
   import Glyph, { type GlyphName } from '$lib/ui/Glyph.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
   import { PAGES } from './pages';
@@ -36,7 +35,7 @@
   function run(row: Row | undefined) { if (!row) return; onclose(); setTimeout(row.go); }
   function key(e: KeyboardEvent) {
     const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (by) { e.preventDefault(); at = (at + by + rows.length) % Math.max(1, rows.length); haptic('select'); document.getElementById(`find-${at}`)?.scrollIntoView({ block: 'nearest' }); }
+    if (by) { e.preventDefault(); at = (at + by + rows.length) % Math.max(1, rows.length); document.getElementById(`find-${at}`)?.scrollIntoView({ block: 'nearest' }); }
     else if (e.key === 'Enter') { e.preventDefault(); run(rows[at]); }
   }
 </script>

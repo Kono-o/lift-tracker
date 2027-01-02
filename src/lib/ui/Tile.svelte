@@ -1,3 +1,6 @@
+<script lang="ts" module>
+  const files = import.meta.glob<string>('./tiles/*.webp', { eager: true, query: '?url', import: 'default' });
+</script>
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { Family } from './heat';
@@ -5,6 +8,7 @@
   let { title, about = '', heat, value = '', unit = '', say = '', foot = '', end = '', soft = false, disabled = false, label, onclick, href, children }: {
     title: string; /** What is measured, under the title. */ about?: string; heat: Family; value?: string | number | null; unit?: string; /** Words instead of a number. */ say?: string; foot?: string; end?: string; /** Dimmed, for tiles without a figure yet. */ soft?: boolean; disabled?: boolean; label?: string; onclick?: () => void; href?: string; /** An instrument. */ children?: Snippet;
   } = $props();
+  const light = $derived(`url(${files[`./tiles/${heat}${soft ? '-soft' : ''}.webp`]})`);
 </script>
 {#snippet inside()}
   <span class="name"><b>{title}</b>{#if about}<span class="about">{about}</span>{/if}</span>
@@ -12,15 +16,12 @@
   {#if children}<span class="art">{@render children()}</span>{/if}
   {#if foot || end}<span class="foot"><span>{foot}</span><span>{end}</span></span>{/if}
 {/snippet}
-{#if href}<a class="tile" class:soft data-heat={heat} {href} aria-label={label}>{@render inside()}</a>
-{:else if onclick}<button type="button" class="tile" class:soft data-heat={heat} {disabled} {onclick} aria-label={label}>{@render inside()}</button>
-{:else}<div class="tile" class:soft data-heat={heat}>{@render inside()}</div>{/if}
+{#if href}<a class="tile" data-heat={heat} style:--light={light} {href} aria-label={label}>{@render inside()}</a>
+{:else if onclick}<button type="button" class="tile" data-heat={heat} style:--light={light} {disabled} {onclick} aria-label={label}>{@render inside()}</button>
+{:else}<div class="tile" data-heat={heat} style:--light={light}>{@render inside()}</div>{/if}
 <style>
-  .tile { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 180px; padding: 14px 17px; border-radius: var(--r); text-align: left; text-decoration: none; color: #fff; background: var(--t-rim); transition: transform .35s var(--spring), filter .25s; }
-  /* Bright at the rim, and two soft blocks that fall away towards the middle. */
-  .tile::before, .tile::after { content: ''; position: absolute; z-index: -1; transform: translateZ(0); } .tile::before { inset: 12%; border-radius: 36px; background: var(--t-mid); filter: blur(18px); } .tile::after { inset: 26% 22%; border-radius: 40px; background: var(--t-core); filter: blur(20px); }
-  /* Nothing measured yet: the same tile with its light turned down. */
-  .soft { background: #141417; } .soft::before { background: var(--t-mid); opacity: .42; inset: 34% 20%; } .soft::after { opacity: 0; }
+  .tile { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 180px; padding: 14px 17px; border-radius: var(--r); text-align: left; text-decoration: none; color: #fff; background: var(--light) center / 100% 100% no-repeat, #141417; transition: transform .35s var(--spring), filter .25s; }
+  /* Bright at the rim, deep in the middle. Nothing measured yet: the same tile with its light turned down. Both are pictures, see scripts/build-tiles.mjs. */
   :is(a, button).tile:active:not(:disabled) { transform: scale(.965); } .tile:disabled { opacity: 1; }
   @media (hover: hover) { :is(a, button).tile:hover:not(:disabled) { filter: brightness(1.1); } }
   .name { display: flex; flex-direction: column; font-size: 1.04rem; line-height: 1.2; } .name b { font-weight: 600; } .about { color: rgb(255 255 255 / .66); font-weight: 530; }

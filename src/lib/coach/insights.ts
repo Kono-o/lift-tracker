@@ -1,5 +1,6 @@
 /** Short, specific things worth knowing today, most useful first. Rules only; each needs enough data to speak. */
 import { addDays, daysBetween } from '$lib/dates';
+import { dateText } from '$lib/intl';
 import { JOINTS } from '$lib/catalog/vocab';
 import { isFinished, muscleSets, weekStartOf, weekStreak } from '$lib/training/analytics';
 import { muscleName } from '$lib/training/library';
@@ -126,7 +127,7 @@ export function findInsights(coach: Coach, limit = coach.facts.athlete.tuning.ti
 	}
 	return out.filter((i) => !(tuning.mute as string[]).includes(i.kind)).sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id)).slice(0, limit);
 }
-const pretty = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString('en', { month: 'long', day: 'numeric' });
+const pretty = (date: string) => dateText(new Date(date + 'T12:00:00'), { month: 'long', day: 'numeric' }, 'en');
 
 const athleteScore = (coach: Coach, date: string) => coach.facts.athlete.tuning.discipline ? coach.disciplineOn(date).score : null;
 

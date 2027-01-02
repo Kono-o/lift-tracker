@@ -34,6 +34,6 @@
   .slot { display: contents; }
   small { margin-left: 8px; font-size: .96rem; font-weight: 500; letter-spacing: -.01em; opacity: .78; }
   .back { margin-left: -12px; } .acts { flex: none; gap: 8px; }
-  .big-name { margin-top: auto; padding: 34px 26px 22px 28px; text-shadow: 0 1px 22px rgb(20 0 0 / .25); } .big-name h1 { font-size: clamp(2.3rem, 11.4vw, 3.2rem); } .big-name.long h1 { font-size: clamp(1.9rem, 9vw, 2.6rem); } .big-name p { margin-top: 7px; max-width: 34rem; font-weight: 500; line-height: 1.3; }
+  .big-name { margin-top: auto; padding: 34px 26px 22px 28px; } .big-name h1 { font-size: clamp(2.3rem, 11.4vw, 3.2rem); } .big-name.long h1 { font-size: clamp(1.9rem, 9vw, 2.6rem); } .big-name p { margin-top: 7px; max-width: 34rem; font-weight: 500; line-height: 1.3; }
   @media (min-width: 900px) { .big-name { padding: 60px 34px 30px; } .big-name h1, .big-name.long h1 { font-size: 3.8rem; } .back { margin-left: -14px; } }
 </style>

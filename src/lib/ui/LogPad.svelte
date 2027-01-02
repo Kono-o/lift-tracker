@@ -12,12 +12,12 @@
     move: (steps, notch) => { lean = Math.max(-34, Math.min(34, steps * 9)); if (notch) off = Math.max(1 - reps, Math.round(steps)); },
     end: (ok) => { const n = shown; sliding = false; lean = 0; if (ok) { haptic('medium'); onlog(n); } off = 0; }
   });
-  function key(e: KeyboardEvent) { const by = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0; if (by) { e.preventDefault(); nudge(by); haptic('select'); } }
+  function key(e: KeyboardEvent) { const by = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0; if (by) { e.preventDefault(); nudge(by); } }
   export const nudge = (by: number) => { off = Math.max(1 - reps, off + by); };
   export const log = () => { const n = shown; off = 0; onlog(n); };
 </script>
 <Bar here left={{ icon: 'minus', label: 'One rep fewer', disabled: disabled || shown <= 1, onclick: () => nudge(-1) }} right={{ icon: 'plus', label: 'One rep more', disabled, onclick: () => nudge(1) }}>
-  <button type="button" class="pad" class:sliding data-haptic="off" {disabled} aria-label={`Log ${shown} reps`} title="Slide sideways or use the arrow keys to change the number" onkeydown={key} onclick={() => { haptic('medium'); log(); }} {@attach slide}>
+  <button type="button" class="pad" class:sliding {disabled} aria-label={`Log ${shown} reps`} title="Slide sideways or use the arrow keys to change the number" onkeydown={key} onclick={() => { haptic('medium'); log(); }} {@attach slide}>
     <span style:transform={`translateX(${lean}px)`}>Log <b class="num" class:off={off !== 0}>{shown}</b> {shown === 1 ? 'rep' : 'reps'}</span>
   </button>
 </Bar>

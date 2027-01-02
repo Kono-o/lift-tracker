@@ -9,8 +9,8 @@
   import Stand from './Stand.svelte';
   import Glyph from './Glyph.svelte';
   /** What to do next, always under the thumb: one flat bar with the action in the middle and a small one at each end. On a phone it stands above the tabs, on a desktop right where it is written. */
-  let { label = '', onclick, href, disabled = false, haptics = true, left, right, note = '', here = false, children }: {
-    label?: string; onclick?: (e: MouseEvent) => void; href?: string; disabled?: boolean; haptics?: boolean; left?: End; right?: End; /** A word or two after the label. */ note?: string; /** Draw it in place, on phones too. */ here?: boolean; /** Instead of the label. */ children?: Snippet;
+  let { label = '', onclick, href, disabled = false, left, right, note = '', here = false, children }: {
+    label?: string; onclick?: (e: MouseEvent) => void; href?: string; disabled?: boolean; left?: End; right?: End; /** A word or two after the label. */ note?: string; /** Draw it in place, on phones too. */ here?: boolean; /** Instead of the label. */ children?: Snippet;
   } = $props();
   const below = $derived(!here && !wide.current);
   /** Of several, the newest one is shown. */
@@ -19,12 +19,12 @@
 </script>
 {#snippet end(item: End)}
   {#snippet face()}{#if item.icon}<Glyph name={item.icon} size={25} />{:else}<span class="num">{item.text}</span>{/if}{/snippet}
-  {#if item.href}<a class="end" href={item.href} aria-label={item.label}>{@render face()}</a>{:else}<button type="button" class="end" data-haptic={item.off ? 'off' : undefined} disabled={item.disabled} aria-label={item.label} onclick={item.onclick}>{@render face()}</button>{/if}
+  {#if item.href}<a class="end" href={item.href} aria-label={item.label}>{@render face()}</a>{:else}<button type="button" class="end" disabled={item.disabled} aria-label={item.label} onclick={item.onclick}>{@render face()}</button>{/if}
 {/snippet}
 {#snippet bar()}
   <div class="bar">
     {#if left}{@render end(left)}{:else}<i></i>{/if}
-    {#if children}{@render children()}{:else if href}<a class="go" {href}>{label}{#if note}<span class="num">{note}</span>{/if}</a>{:else}<button type="button" class="go" data-haptic={haptics ? undefined : 'off'} {disabled} {onclick}>{label}{#if note}<span class="num">{note}</span>{/if}</button>{/if}
+    {#if children}{@render children()}{:else if href}<a class="go" {href}>{label}{#if note}<span class="num">{note}</span>{/if}</a>{:else}<button type="button" class="go" {disabled} {onclick}>{label}{#if note}<span class="num">{note}</span>{/if}</button>{/if}
     {#if right}{@render end(right)}{:else}<i></i>{/if}
   </div>
 {/snippet}

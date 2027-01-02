@@ -94,8 +94,9 @@ test('a workout finished offline survives a reload and syncs once', async ({ pag
   await page.reload();
   await expect(waiting(page)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Push' })).toBeVisible();
-  state.offline = false;
+  // The note waits a few seconds. Once the server is back the app may also be quicker than the tap.
   await page.getByRole('button', { name: /will sync later/ }).click();
+  state.offline = false;
   await page.getByRole('button', { name: /^(Sync now|Try again)$/ }).click();
   await expect(waiting(page)).toHaveCount(0);
   expect(state.calls.filter((call) => call.name === 'complete_workout_session')).toHaveLength(1);
@@ -222,8 +223,10 @@ test('a running workout opens without waiting for a slow or missing connection, 
   state.delay = 6000;
   await page.reload();
   await expect(page.locator('.set-bubble--logged')).toHaveCount(1, { timeout: 5000 });
-  await expect(page.locator('.offline-chip')).toBeVisible();
+  // Waiting for an answer is not being offline, so nothing pushes the page down meanwhile.
+  await page.waitForTimeout(5000);
   await expect(page.locator('.offline-chip')).toHaveCount(0);
+  await expect(page.locator('.set-bubble--logged')).toHaveCount(1);
 
   // No connection and nothing to renew the token with: still signed in, still able to train.
   state.delay = 0;

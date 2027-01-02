@@ -1,6 +1,5 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { haptic } from '$lib/haptics';
   import { calm } from './heat';
   import { scrub } from './scrub';
   /** The rim of a wheel with a value on every notch. Turn it, flick it, or use the arrow keys. Each notch can be felt. */
@@ -23,7 +22,7 @@
     let notch = Math.round(at);
     const run = () => {
       at += (to - at) * .2;
-      if (Math.round(at) !== notch) { notch = Math.round(at); if (turning) { haptic('select'); live?.(say(notch)); } }
+      if (Math.round(at) !== notch) { notch = Math.round(at); if (turning) live?.(say(notch)); }
       if (Math.abs(to - at) < .01) { at = to; done?.(); return; }
       frame = requestAnimationFrame(run);
     };
@@ -46,7 +45,7 @@
     const by = ({ ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: major, PageDown: -major } as Record<string, number>)[e.key];
     const to = e.key === 'Home' ? low : e.key === 'End' ? high : by ? (by > 0 ? Math.floor(notchOf(value)) : Math.ceil(notchOf(value))) + by : null;
     if (to == null || disabled) return;
-    e.preventDefault(); haptic('select'); onchange(say(Math.max(low, Math.min(high, to))));
+    e.preventDefault(); onchange(say(Math.max(low, Math.min(high, to))));
   }
 </script>
 <div class="dial" class:turning class:off={disabled} style:height={`${height}px`} role="slider" tabindex={disabled ? -1 : 0} aria-label={`${label} dial`} aria-valuenow={say(Math.round(at))} aria-valuemin={min} aria-valuemax={max} aria-valuetext={`${say(Math.round(at))} ${unit}`} aria-disabled={disabled}

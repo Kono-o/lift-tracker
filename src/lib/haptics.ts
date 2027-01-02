@@ -1,22 +1,17 @@
 /**
  * Haptics engine.
  *
- * One vocabulary for the whole app, so every surface feels the same:
+ * Silence is the rule: taps, tabs, pages, swipes and sheets do not vibrate. Only four things do:
  *
- *   select   – lightest tick: taps on any control, tab/segment/date changes, toggles
- *   impact   – light physical bump: opening sheets, starting a set or timer
- *   medium   – firmer bump: reorder pickup, hold-to-confirm engaging
- *   heavy    – drop/commit: reorder placed, hold completed
- *   success  – workout finished, item created, save confirmed
- *   warning  – destructive confirm, validation blocked
- *   error    – operation failed
+ *   select   – a notch under a moving finger: the weight wheel, sliding the reps
+ *   impact, medium – something was written down: a set, a rest made longer
+ *   heavy    – a workout starts
+ *   success, warning, error – how something ended that took a moment
  *
- * Calls in the same task are coalesced: only the strongest fires. That lets the
- * app-wide tap delegate (`installTapHaptics`) give every button a selection tick
- * while specific handlers (e.g. FINISH → success) override it without a double
- * buzz. Native uses Capacitor Haptics; Android browsers fall back to
- * `navigator.vibrate`; everything else is a silent no-op.
+ * Calls in the same task are coalesced: only the strongest fires. Android plays the effects its maker tuned (`FeelPlugin`),
+ * around ten milliseconds long; Android browsers fall back to `navigator.vibrate`; everything else is a silent no-op.
  */
+import { registerPlugin } from '@capacitor/core';
 import { isNativeApp } from '$lib/native';
 
 export type HapticKind = 'select' | 'impact' | 'medium' | 'heavy' | 'success' | 'warning' | 'error';
@@ -33,35 +28,25 @@ const PRIORITY: Record<HapticKind, number> = {
 
 /** Fallback vibration patterns (ms) for the Web Vibration API. Kept very short — long buzzes feel cheap. */
 const WEB_PATTERN: Record<HapticKind, number | number[]> = {
-	select: 6,
-	impact: 10,
-	medium: 16,
-	heavy: 24,
-	success: [12, 60, 18],
-	warning: [20, 80, 20],
-	error: [30, 60, 30, 60, 30],
+	select: 5,
+	impact: 9,
+	medium: 12,
+	heavy: 18,
+	success: [10, 60, 14],
+	warning: [14, 70, 14],
+	error: [18, 70, 18],
 };
 
 /** Ignore a same-or-weaker haptic this soon after the previous one (rapid repeats feel muddy). */
 const MIN_GAP_MS = 45;
 
-type CapHaptics = typeof import('@capacitor/haptics');
+const Feel = registerPlugin<{ tick(options: { kind: 'tick' | 'click' | 'heavy' | 'double' }): Promise<void> }>('Feel');
+const NATIVE = { select: 'tick', impact: 'tick', medium: 'click', heavy: 'heavy', success: 'click', warning: 'double', error: 'double' } as const;
 
 let enabled = true;
-let plugin: CapHaptics | null = null;
-let pluginLoad: Promise<CapHaptics | null> | null = null;
 let pending: HapticKind | null = null;
 let lastKind: HapticKind | null = null;
 let lastAt = 0;
-
-function loadPlugin(): Promise<CapHaptics | null> {
-	if (plugin) return Promise.resolve(plugin);
-	if (!isNativeApp()) return Promise.resolve(null);
-	pluginLoad ??= import('@capacitor/haptics')
-		.then((m) => (plugin = m))
-		.catch(() => null);
-	return pluginLoad;
-}
 
 function canVibrateWeb(): boolean {
 	return (
@@ -73,31 +58,9 @@ function canVibrateWeb(): boolean {
 }
 
 async function fire(kind: HapticKind): Promise<void> {
-	const h = plugin ?? (await loadPlugin());
 	try {
-		if (h) {
-			const { Haptics, ImpactStyle, NotificationType } = h;
-			switch (kind) {
-				case 'select':
-					await Haptics.selectionStart();
-					await Haptics.selectionChanged();
-					await Haptics.selectionEnd();
-					return;
-				case 'impact':
-					return await Haptics.impact({ style: ImpactStyle.Light });
-				case 'medium':
-					return await Haptics.impact({ style: ImpactStyle.Medium });
-				case 'heavy':
-					return await Haptics.impact({ style: ImpactStyle.Heavy });
-				case 'success':
-					return await Haptics.notification({ type: NotificationType.Success });
-				case 'warning':
-					return await Haptics.notification({ type: NotificationType.Warning });
-				case 'error':
-					return await Haptics.notification({ type: NotificationType.Error });
-			}
-		}
-		if (canVibrateWeb()) navigator.vibrate(WEB_PATTERN[kind]);
+		if (isNativeApp()) await Feel.tick({ kind: NATIVE[kind] });
+		else if (canVibrateWeb()) navigator.vibrate(WEB_PATTERN[kind]);
 	} catch {
 		/* haptics unavailable — never let feedback break an action */
 	}
@@ -128,34 +91,10 @@ export function haptic(kind: HapticKind = 'select'): void {
 /** Global preference gate — set once preferences load. */
 export function setHapticsEnabled(on: boolean): void {
 	enabled = !!on;
-	if (enabled) void loadPlugin();
 }
 
 export function hapticsEnabled(): boolean {
 	return enabled;
-}
-
-const TAP_SELECTOR =
-	'button, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"], a[href], summary, label:has(> input[type="checkbox"]), input[type="checkbox"], input[type="radio"], select';
-
-/**
- * App-wide tap feedback: every enabled control gets a selection tick on click.
- * Opt out per element with `data-haptic="off"`, or pick a stronger kind with
- * `data-haptic="impact|medium|heavy|success|warning|error"`.
- */
-export function installTapHaptics(root: Document | HTMLElement = document): () => void {
-	const onClick = (e: Event) => {
-		const target = e.target as Element | null;
-		const el = target?.closest?.(TAP_SELECTOR) as HTMLElement | null;
-		if (!el) return;
-		if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') return;
-		const optOut = el.closest('[data-haptic="off"]');
-		if (optOut) return;
-		const requested = el.dataset.haptic as HapticKind | undefined;
-		haptic(requested && requested in PRIORITY ? requested : 'select');
-	};
-	root.addEventListener('click', onClick, { capture: true });
-	return () => root.removeEventListener('click', onClick, { capture: true });
 }
 
 // ---------------------------------------------------------------------------

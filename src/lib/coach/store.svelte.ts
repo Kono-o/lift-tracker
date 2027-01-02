@@ -42,8 +42,10 @@ class CoachStore {
 	failed = $state(false);
 	athlete = $derived(readAthlete(this.rows.profile?.training));
 	block = $derived(readBlock(this.rows.blocks.find((b) => b.status === 'active')));
+	/** Everything the app handed over. That is a copy of the whole account, so it is made once, however many lifts ask. */
+	private known = $derived(this.given());
 	coach = $derived.by(() => {
-		const { rows, own } = this, given = this.given();
+		const { rows, own } = this, given = this.known;
 		if (!given) return null;
 		const units = given.preferences.load_units ?? 'kg', inTemplates = given.templates.flatMap((t) => t.exercises);
 		return new Coach(readFacts({
@@ -108,7 +110,7 @@ class CoachStore {
 	}
 
 	/** Advice for a lift at this moment. Null until the coach knows enough, or for a day that is not today. */
-	tipFor(ex: Exercise, detail: SessionDetail, reps: Record<string, number>, day: string, running: boolean) { const { coach } = this, tip = this.ready && coach && day === coach.facts.today ? tipFor(coach, ex, detail, reps, running) : null; return tip && fitTip(tip, ex, kit.place, this.given()?.preferences.load_units ?? 'kg'); }
+	tipFor(ex: Exercise, detail: SessionDetail, reps: Record<string, number>, day: string, running: boolean) { const { coach } = this, tip = this.ready && coach && day === coach.facts.today ? tipFor(coach, ex, detail, reps, running) : null; return tip && fitTip(tip, ex, kit.place, this.known?.preferences.load_units ?? 'kg'); }
 
 	/* ---- several sessions a day, and when they start ---- */
 	/** Workouts of today still to do, in order. Runs and walks are not among them: the phone notices those by itself. */

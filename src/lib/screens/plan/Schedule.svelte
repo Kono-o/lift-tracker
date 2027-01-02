@@ -1,5 +1,6 @@
 <script lang="ts">
   import { useApp } from '$lib/app/app.svelte';
+  import { wide } from '$lib/app/stage.svelte';
   import { clip, clock, dateLong, daysFrom, near, nearBy, nice, toMinutes, WEEKDAYS } from '$lib/app/fmt';
   import { nav, to } from '$lib/app/nav.svelte';
   import { sheets } from '$lib/app/sheets.svelte';
@@ -38,7 +39,7 @@
       <Section title="Usual start time" about="Used for days without a time of their own. Leave it empty and the app goes by when you tend to train."><Field label="Time"><input type="time" value={usual} onchange={(e) => { const value = e.currentTarget.value; void task.run(() => coaching.setTuning({ start_time: toMinutes(value) == null ? null : value }), 'Saved'); }} /></Field></Section>
       <Section title="Every week"><ul class="list">{#each weekly as p (p.id)}<li class="item"><span class="grow"><span class="b">{name(p)}</span><span class="small">{when(p)}{p.off ? ', off' : ''}</span></span><button type="button" class="link small" disabled={task.busy} onclick={() => drop(p)}>Delete</button></li>{:else}<li class="item small">Nothing beside your routine. Add a run, a walk or a second workout with Add.</li>{/each}</ul></Section>
       <ul class="list"><li><a class="item b" href={to('plan', app.activeRoutineId ? 'routine' : 'routines', ...(app.activeRoutineId ? [app.activeRoutineId] : []))}>Change which workout is on which day</a></li><li><a class="item b" href={to('you', 'pauses')}>Plan a break</a></li></ul>
-      <div class="desk-only"><Section title="Jump to"><Month selected={first} onpick={(d) => from = d} /></Section></div>
+      {#if wide.current}<Section title="Jump to"><Month selected={first} onpick={(d) => from = d} /></Section>{/if}
     </div></div>{/if}
 </Page>
 <style>.day { padding: 6px 0; border-top: var(--line); } .day > .row > .link { text-decoration: none; }</style>
